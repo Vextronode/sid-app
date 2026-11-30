@@ -553,6 +553,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'password.changed'])->group
     | notifikasi push di browser (destroy).
     */
     Route::prefix('push-subscriptions')->group(function () {
+        Route::get('/config', [PushSubscriptionController::class, 'config']);
         Route::post('/', [PushSubscriptionController::class, 'store']);
         Route::delete('/', [PushSubscriptionController::class, 'destroy']);
     });

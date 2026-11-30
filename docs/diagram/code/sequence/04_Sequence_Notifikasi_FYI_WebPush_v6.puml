@@ -33,7 +33,7 @@ participant "Layanan push browser" as PS
 
 == Berlangganan (sekali per perangkat) ==
 U -> FE : Aktifkan notifikasi
-FE -> FE : Notification.requestPermission()\nPushManager.subscribe(VITE_VAPID_PUBLIC_KEY)
+FE -> FE : Notification.requestPermission()\nPushManager.subscribe(kunci publik VAPID\ndari GET /api/push-subscriptions/config)
 FE -> PSC : POST /api/push-subscriptions {endpoint, keys, content_encoding}
 PSC -> PSC : updatePushSubscription (upsert per endpoint)\n+ device_label dari User-Agent (UA mentah tidak disimpan)
 

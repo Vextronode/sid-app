@@ -384,6 +384,8 @@ paths:
     $ref: 'paths/notifications/unread-count.yaml'
   /push-subscriptions:
     $ref: 'paths/push-subscriptions/push-subscriptions.yaml'
+  /push-subscriptions/config:
+    $ref: 'paths/push-subscriptions/push-config.yaml'
   /web-push-subscribers:
     $ref: 'paths/push-subscriptions/web-push-subscribers.yaml'
 

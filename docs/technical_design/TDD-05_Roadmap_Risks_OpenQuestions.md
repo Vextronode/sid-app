@@ -118,7 +118,7 @@ Bagian ini mendokumentasikan keterbatasan teknis yang sudah dapat diprediksi seb
 | Struktur jenis surat (template, isian, aksi data, flow) diisi developer via seeder | Staf SIDUTama tidak bisa mandiri menambah/mengubah jenis surat | Petugas menghubungi developer; Petugas hanya mengatur masa berlaku, kategori (menentukan Kasi/Kaur), status aktif (UC-21) |
 | Snapshot/PDF membutuhkan Kepala Desa aktif | Surat approved lama tanpa snapshot tidak dapat diunduh (404) selama jabatan Kades kosong | Pastikan Kades selalu ditetapkan; snapshot dibuat saat final approve bila Kades ada |
 | Surat ditahan bila RT di wilayah pemohon kosong | Surat menunggu sampai RT ditetapkan | Staf SIDUTama dinotifikasi; RT baru langsung diberi tahu |
-| Web Push butuh VAPID di backend & `VITE_VAPID_PUBLIC_KEY` di build frontend | Tanpa keduanya push nonaktif | Image web saat ini dibangun tanpa VAPID |
+| Web Push butuh pasangan kunci VAPID di backend | Tanpa kunci push nonaktif (notifikasi in-app tetap) | Frontend membaca kunci publik saat runtime (`GET /api/push-subscriptions/config`); cukup isi `VAPID_*` di env backend / `deploy/sid.env` |
 | Optimasi gambar butuh ekstensi GD (WebP) | Tanpa dukungan, berkas disimpan apa adanya/fallback | Pasang `gd` dengan WebP di image PHP |
 | Cache halaman publik 10 menit | Perubahan via SQL langsung (tanpa event model) tidak menggugurkan cache | Ubah data lewat aplikasi, atau tunggu TTL |
 | Tipe surat dengan `template=NULL` tidak bisa dipakai warga | Warga tidak bisa submit surat yang belum ada template, kecuali layanan tanpa surat (`produces_letter = false`) | Guard di backend (`LetterType::isReady`) + badge "Draft" di admin page |

@@ -21,6 +21,16 @@ export function markAllNotificationsAsRead() {
   return api.post('/api/notifications/read-all')
 }
 
+// Kunci publik VAPID dibaca saat runtime dari backend; null = push belum
+// dikonfigurasi di server.
+export async function getPushPublicKey(): Promise<string | null> {
+  const response = await api.get<ResourceResponse<{ public_key: string | null }>>(
+    '/api/push-subscriptions/config',
+  )
+
+  return response.data.data.public_key
+}
+
 export function savePushSubscription(subscription: PushSubscriptionJSON) {
   return api.post('/api/push-subscriptions', subscription)
 }
