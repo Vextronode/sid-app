@@ -240,17 +240,15 @@ wait_healthy() {
   return 1
 }
 
-# check_reverb [detik]: bila env aktif memakai BROADCAST_CONNECTION=reverb, tunggu
-# sid_reverb sehat. Hanya PERINGATAN, tidak membuat deploy gagal: frontend tetap jalan
-# dengan polling, dan rollback ke rilis lama yang belum bisa menyalakan Reverb
+# check_reverb: bila env aktif memakai BROADCAST_CONNECTION=reverb, tunggu sid_reverb
+# sehat. Hanya PERINGATAN, tidak membuat deploy gagal: frontend tetap jalan dengan
+# polling, dan rollback ke rilis lama yang belum bisa menyalakan Reverb
 # (v0.8.0-v0.10.0, tanpa ext pcntl) tidak boleh ikut gagal karenanya.
 check_reverb() {
-  [ -n "${SID_ENV_FILE:-}" ] || return 0
   [ "$(env_get "$SID_ENV_FILE" BROADCAST_CONNECTION)" = "reverb" ] || return 0
-  wait_healthy "$SID_C_REVERB" "${1:-90}" && return 0
+  wait_healthy "$SID_C_REVERB" 90 && return 0
   warn "realtime aktif (BROADCAST_CONNECTION=reverb) tetapi $SID_C_REVERB tidak sehat: pembaruan realtime tidak jalan dan event broadcast menjadi job gagal di sid_worker. Perbaiki, atau matikan sementara dengan BROADCAST_CONNECTION=null lalu deploy ulang tag yang sama."
-  log_line "PERINGATAN $SID_C_REVERB tidak sehat tag=${SID_IMAGE_TAG:-?}"
-  return 0
+  log_line "PERINGATAN $SID_C_REVERB tidak sehat tag=$SID_IMAGE_TAG"
 }
 
 # Menjalankan lib.sh langsung = pembungkus docker compose dengan tag/mode aktif.
