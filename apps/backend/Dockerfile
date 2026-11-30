@@ -8,9 +8,12 @@ FROM composer:2.10.3 AS composer
 # 8.3.36: patch PHP2Shell (CVE-2026-109618, CVE-2026-109619).
 FROM php:8.3.36-fpm-trixie
 
-# Ekstensi tambahan (sisanya bawaan image resmi): pdo_pgsql, gd, zip, opcache.
+# Ekstensi tambahan (sisanya bawaan image resmi): pdo_pgsql, gd, zip, opcache,
+# pcntl, bcmath.
 # gd dengan WebP: logo dan foto hero desa disimpan sebagai WebP
 # (VillageImageOptimizer).
+# pcntl: sinyal untuk `reverb:start` (sid_reverb). bcmath: kalkulasi
+# minishlink/web-push; tanpanya library memicu notice yang menggagalkan job push.
 # Paket -dev dibuang lagi; pustaka runtime yang dibutuhkan .so ditandai manual
 # (pola docker-library), ditambah libfcgi-bin untuk healthcheck.
 RUN set -eux; \
@@ -20,7 +23,7 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends \
         libpq-dev libzip-dev libpng-dev libjpeg62-turbo-dev libfreetype-dev libwebp-dev; \
     docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp; \
-    docker-php-ext-install -j"$(nproc)" pdo_pgsql gd zip opcache; \
+    docker-php-ext-install -j"$(nproc)" pdo_pgsql gd zip opcache pcntl bcmath; \
     apt-mark auto '.*' > /dev/null; \
     apt-mark manual $savedAptMark > /dev/null; \
     find /usr/local/lib/php/extensions -type f -name '*.so' -exec ldd '{}' ';' \
