@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { removePushSubscription, savePushSubscription } from '../api'
+import { getPushPublicKey, removePushSubscription, savePushSubscription } from '../api'
 import { getApiErrorMessage, userFacingError } from '@/shared/lib/apiError'
 import { notifyError, notifySuccess } from '@/shared/lib/toast'
 
@@ -52,6 +52,10 @@ export default function useWebPushSubscription() {
   const [subscribed, setSubscribed] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // undefined = belum dimuat. Dimuat lebih dulu supaya requestPermission() di
+  // enable() tetap dipanggil langsung dari klik: beberapa browser menolak
+  // prompt izin yang muncul setelah menunggu request jaringan.
+  const [publicKey, setPublicKey] = useState<string | null>()
 
   // Pesan gagal tampil di popover sekaligus sebagai toast merah.
   const fail = useCallback((message: string) => {
@@ -85,16 +89,32 @@ export default function useWebPushSubscription() {
     }
   }, [supported])
 
+  useEffect(() => {
+    if (!supported) return
+
+    let active = true
+    getPushPublicKey()
+      .then((key) => {
+        if (active) setPublicKey(key)
+      })
+      // Gagal dimuat: enable() mencoba lagi saat tombol ditekan.
+      .catch(() => {})
+
+    return () => {
+      active = false
+    }
+  }, [supported])
+
   const enable = useCallback(async () => {
     if (!supported) return fail('Browser ini belum mendukung notifikasi push.')
-
-    const publicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY
-    if (!publicKey) return fail('Notifikasi push belum dikonfigurasi. Hubungi administrator.')
 
     setLoading(true)
     setError('')
 
     try {
+      const key = publicKey === undefined ? await getPushPublicKey() : publicKey
+      if (!key) throw userFacingError('Notifikasi push belum dikonfigurasi. Hubungi administrator.')
+
       const permission = await Notification.requestPermission()
       if (permission !== 'granted') {
         throw userFacingError(
@@ -109,7 +129,7 @@ export default function useWebPushSubscription() {
         (await registration.pushManager.getSubscription()) ??
         (await registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: decodeApplicationServerKey(publicKey),
+          applicationServerKey: decodeApplicationServerKey(key),
         }))
 
       await savePushSubscription(subscription.toJSON())
@@ -121,7 +141,7 @@ export default function useWebPushSubscription() {
     } finally {
       setLoading(false)
     }
-  }, [supported, fail])
+  }, [supported, publicKey, fail])
 
   const disable = useCallback(async () => {
     if (!supported) return false

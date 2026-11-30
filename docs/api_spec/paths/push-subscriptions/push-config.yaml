@@ -1,0 +1,35 @@
+get:
+  tags: [Epic 6 - Sistem Notifikasi]
+  summary: Kunci publik VAPID untuk berlangganan Web Push
+  description: |
+    Lintas-role. Dibaca frontend saat runtime (sebelum tombol aktifkan push
+    ditekan) untuk `PushManager.subscribe()`, karena image `sid-web` dibangun
+    sekali tanpa env per lingkungan. Nilainya `VAPID_PUBLIC_KEY` backend; kunci
+    publik VAPID memang tidak rahasia. `public_key: null` = push belum
+    dikonfigurasi di server.
+  operationId: getPushSubscriptionConfig
+  security:
+    - sanctumCookie: []
+  responses:
+    '200':
+      description: Konfigurasi Web Push
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: object
+                properties:
+                  public_key:
+                    type: string
+                    nullable: true
+          examples:
+            aktif:
+              value:
+                data: { public_key: "<VAPID_PUBLIC_KEY, base64url 87 karakter>" }
+            belum_dikonfigurasi:
+              value:
+                data: { public_key: null }
+    '401':
+      $ref: '../../responses/common.yaml#/Unauthenticated'

@@ -13,6 +13,18 @@ class PushSubscriptionController extends Controller
         protected PushSubscriptionService $pushSubscriptionService
     ) {}
 
+    /**
+     * Kunci publik VAPID untuk PushManager.subscribe() di browser. Dibaca saat
+     * runtime (bukan saat build) karena image sid-web dibangun sekali tanpa env
+     * per lingkungan. `null` = push belum dikonfigurasi di server.
+     */
+    public function config()
+    {
+        return response()->json([
+            'data' => ['public_key' => config('webpush.vapid.public_key') ?: null],
+        ]);
+    }
+
     public function store(StorePushSubscriptionRequest $request)
     {
         $this->pushSubscriptionService->subscribe($request->user(), $request->validated(), $request->userAgent());

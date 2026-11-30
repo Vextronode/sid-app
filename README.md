@@ -159,18 +159,9 @@ Setelah mengubah `.env`, jalankan `php artisan config:clear`.
 
 ### A3. Env frontend (`apps/frontend/.env`)
 
-**Minimal:**
-
 ```env
 VITE_APP_NAME=SIDUTama
 VITE_API_URL=http://127.0.0.1:8000
-```
-
-**Semua fitur** (tambahan):
-
-```env
-# Sama persis dengan VAPID_PUBLIC_KEY di apps/backend/.env.
-VITE_VAPID_PUBLIC_KEY=<public_key>
 ```
 
 Samakan `VITE_APP_NAME` dengan `SID_APP_NAME` backend, dan host `VITE_API_URL` dengan `APP_URL`. Variabel `VITE_*` dibaca saat start, jadi restart `npm run dev` setelah mengubahnya.
@@ -324,24 +315,13 @@ Cara mendapatkan nilainya:
 
 Nilai `VITE_*` ditanam saat `npm run build`, bukan dibaca saat runtime; mengubahnya berarti build ulang.
 
-**Minimal:**
-
 ```env
 VITE_APP_NAME=SIDUTama
 # Kosongkan bila SPA dan API satu origin (stack Docker): API memakai window.location.origin.
 VITE_API_URL=
 ```
 
-**Semua fitur** (tambahan):
-
-```env
-# Sama persis dengan VAPID_PUBLIC_KEY produksi.
-VITE_VAPID_PUBLIC_KEY=<public_key_produksi>
-```
-
-> Image `sid-web` dari `apps/frontend/Dockerfile` saat ini dibangun tanpa `VITE_VAPID_PUBLIC_KEY`, sehingga push nonaktif di stack Docker walaupun `VAPID_*` diisi di `deploy/sid.env`. Untuk mengaktifkannya, Dockerfile dan workflow rilis perlu menerima kunci publik tersebut sebagai build argument.
->
-> Realtime tidak butuh env frontend: alamat dan key Reverb dibaca saat runtime dari backend, jadi cukup isi `REVERB_*` di `deploy/sid.env`.
+> Realtime dan Web Push tidak butuh env frontend: alamat dan key Reverb serta kunci publik VAPID dibaca saat runtime dari backend, jadi cukup isi `REVERB_*` dan `VAPID_*` di `deploy/sid.env`.
 
 ### B3. Deploy pertama
 

@@ -21,6 +21,31 @@ class PushSubscriptionControllerTest extends TestCase
         ], $overrides);
     }
 
+    public function test_config_returns_the_vapid_public_key(): void
+    {
+        config(['webpush.vapid.public_key' => 'BPublicVapidKey']);
+
+        $this->actingAs(User::factory()->create())
+            ->getJson('/api/push-subscriptions/config')
+            ->assertOk()
+            ->assertExactJson(['data' => ['public_key' => 'BPublicVapidKey']]);
+    }
+
+    public function test_config_returns_null_when_vapid_is_not_configured(): void
+    {
+        config(['webpush.vapid.public_key' => '']);
+
+        $this->actingAs(User::factory()->create())
+            ->getJson('/api/push-subscriptions/config')
+            ->assertOk()
+            ->assertExactJson(['data' => ['public_key' => null]]);
+    }
+
+    public function test_config_requires_authentication(): void
+    {
+        $this->getJson('/api/push-subscriptions/config')->assertUnauthorized();
+    }
+
     public function test_store_creates_a_push_subscription_for_the_authenticated_user(): void
     {
         $user = User::factory()->create();

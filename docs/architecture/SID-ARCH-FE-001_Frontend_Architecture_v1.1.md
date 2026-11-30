@@ -193,7 +193,7 @@ Membangun form pengajuan dari `letter_type.form_fields` (text, textarea, date, n
 `SignatureRequestsCard` ("Permintaan Saksi": setujui dengan kata sandi/tolak/blokir permintaan saksi dan persetujuan; profil warga & pejabat), `LetterExtrasPanel` (status saksi, ganti saksi yang menolak/kedaluwarsa), `FulfillmentPanel` (tinjau & Terapkan perubahan data untuk Kasi/Kaur/Petugas), `LetterTypeSettingsPanel` (masa berlaku, kategori Persuratan Desa / Layanan Kependudukan dengan petugas yang mengikutinya, status aktif).
 
 ### 6.4 Web Push
-`useWebPushSubscription` + `WebPushControls`: meminta izin, `PushManager.subscribe()` dengan `VITE_VAPID_PUBLIC_KEY`, lalu `POST /api/push-subscriptions`; menonaktifkan memanggil `DELETE`. `push-handler.js` menampilkan notifikasi dan membuka URL same-origin saat diklik.
+`useWebPushSubscription` + `WebPushControls`: meminta izin, `PushManager.subscribe()` dengan kunci publik VAPID dari `GET /api/push-subscriptions/config` (dimuat sebelum tombol ditekan), lalu `POST /api/push-subscriptions`; menonaktifkan memanggil `DELETE`. `push-handler.js` menampilkan notifikasi dan membuka URL same-origin saat diklik.
 
 ### 6.5 Daftar berhalaman
 Bar pagination memakai `PageNumbers` (jendela tiga nomor bergeser dengan elipsis, `pageWindow.ts`), teks rentang `formatPageRange` ("1–50 dari 266 data"), dan `PageSizeSelect`. Pilihan baris per halaman (10/25/50; Kelola Berita 6/12/24) disimpan per daftar oleh `usePageSize` di `localStorage` (`sid-page-size:<daftar>`) dan dikirim sebagai `per_page` untuk daftar yang berpaginasi di server; mengganti pilihan kembali ke halaman 1.
@@ -244,7 +244,7 @@ Tailwind v4 CSS-first. Token warna aplikasi didefinisikan di `src/index.css` (`@
 
 ## 8. Build, PWA & Environment
 
-- `.env`: `VITE_APP_NAME`, `VITE_API_URL`, `VITE_VAPID_PUBLIC_KEY` (harus sama dengan backend). Realtime tidak butuh env frontend: alamat dan key Reverb dibaca saat runtime dari `GET /api/realtime/config`, jadi image `sid-web` tetap satu untuk semua lingkungan.
+- `.env`: `VITE_APP_NAME`, `VITE_API_URL`. Realtime dan Web Push tidak butuh env frontend: alamat dan key Reverb dibaca saat runtime dari `GET /api/realtime/config`, kunci publik VAPID dari `GET /api/push-subscriptions/config`, jadi image `sid-web` tetap satu untuk semua lingkungan.
 - Dev server `127.0.0.1:5173` mem-proxy `/api` dan `/sanctum` ke `127.0.0.1:8000`. WebSocket lokal langsung ke `php artisan reverb:start` (`127.0.0.1:8080`, dari `REVERB_CLIENT_*` backend).
 - PWA manifest (nama "SIDUTama Cibenda", ikon 192/512/maskable), `navigateFallback` ke `index.html` kecuali `/api`, `/sanctum`, `/storage`, `/up`; gambar di-cache `StaleWhileRevalidate` 7 hari; chunk pdfjs tidak di-precache.
 - Image Docker `sid-web` menyajikan hasil build lewat Nginx bersama proxy ke PHP-FPM (lihat `deploy/`).
