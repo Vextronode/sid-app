@@ -44,7 +44,6 @@ class LettersMigrationTest extends TestCase
     {
         $this->assertTrue(Schema::hasColumns('letters', [
             'applicant_nik',
-            'applicant_nik_hash',
             'applicant_address',
             'payload',
             'is_overdue',
@@ -297,7 +296,6 @@ class LettersMigrationTest extends TestCase
             'submitted_by' => User::factory()->create()->id,
             'applicant_name' => 'Test Applicant',
             'applicant_nik' => encrypt('3201012345670001'),
-            'applicant_nik_hash' => hash('sha256', '3201012345670001'),
             'purpose' => 'Keperluan pengujian',
             'flow_id' => $flowId,
             'submitted_at' => now(),

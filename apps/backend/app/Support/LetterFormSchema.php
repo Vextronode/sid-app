@@ -954,7 +954,7 @@ class LetterFormSchema
         if (! array_key_exists($key, $this->nikCitizens)) {
             $this->nikCitizens[$key] = Citizen::query()
                 ->where('village_id', $this->villageId)
-                ->where('nik_hash', hash('sha256', $nik))
+                ->whereNik($nik)
                 ->when(! $includeInactive, fn ($query) => $query->where('is_active', true))
                 ->with('family:id,no_kk')
                 ->first();
@@ -1564,7 +1564,7 @@ class LetterFormSchema
     private function adopteeRule(): \Closure
     {
         return function (string $attribute, mixed $value, \Closure $fail): void {
-            if ($this->applicant !== null && is_string($value) && hash('sha256', $value) === $this->applicant->nik_hash) {
+            if ($this->applicant !== null && is_string($value) && $this->applicant->hasNik($value)) {
                 $fail('Anak angkat tidak boleh pemohon sendiri.');
 
                 return;
@@ -1657,7 +1657,7 @@ class LetterFormSchema
     private function familyByNumber(mixed $number): ?Family
     {
         return is_string($number) && preg_match('/^\d{16}$/', $number) && $this->villageId !== null
-            ? Family::query()->where('village_id', $this->villageId)->where('no_kk_hash', hash('sha256', $number))->first()
+            ? Family::query()->where('village_id', $this->villageId)->whereNoKk($number)->first()
             : null;
     }
 
@@ -1762,7 +1762,7 @@ class LetterFormSchema
                 return;
             }
 
-            if ($this->applicant !== null && hash('sha256', $value) === $this->applicant->nik_hash) {
+            if ($this->applicant !== null && $this->applicant->hasNik($value)) {
                 $fail("{$who} tidak boleh pemohon sendiri.");
 
                 return;
@@ -1796,7 +1796,7 @@ class LetterFormSchema
                 return;
             }
 
-            if (($field['not_applicant'] ?? false) && $this->applicant !== null && hash('sha256', $value) === $this->applicant->nik_hash) {
+            if (($field['not_applicant'] ?? false) && $this->applicant !== null && $this->applicant->hasNik($value)) {
                 $fail('NIK ini milik Anda sendiri; isi NIK orang yang dimaksud.');
 
                 return;

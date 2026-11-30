@@ -31,11 +31,10 @@ class VillageOrgMemberService
 
     /**
      * Warga aktif desa ini pemilik NIK, untuk mengisi nama otomatis di form.
-     * Hash NIK dihitung sama seperti di seluruh aplikasi.
      */
     public function findCitizenByNik(User $user, string $nik): Citizen
     {
-        $citizen = $this->citizenRepository->findByNikHash(hash('sha256', $nik));
+        $citizen = $this->citizenRepository->findByNik($nik);
 
         if (! $citizen || $citizen->village_id !== $user->village_id || ! $citizen->is_active) {
             throw new HttpException(404, 'NIK tidak ditemukan di data warga desa ini.');

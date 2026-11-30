@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Search } from 'lucide-react'
 import { useAuth } from '@/features/auth/contexts/AuthContext'
 import { getCitizens } from '@/features/data-warga/api'
+import { CitizenSearchField } from '@/features/data-warga/components/CitizenSearchField'
+import { nikSearchError } from '@/features/data-warga/nikSearch'
 import FamilyManagementPanel from '@/features/data-warga/components/FamilyManagementPanel'
 import { WilayahFilterSelects } from '@/features/data-warga/components/WilayahFilterSelects'
 import { useFamilyList } from '@/features/data-warga/hooks/useFamilyList'
@@ -60,9 +61,13 @@ export default function DataWargaReadOnlyPage() {
   const [reloadKey, setReloadKey] = useState(0)
 
   const search = useDebouncedValue(keyword.trim())
+  // Pencarian NIK yang tidak bisa dilayani backend: pesannya tampil, request tidak dikirim.
+  const searchError = nikSearchError(search)
 
-  // Pencarian nama dan pagination diproses di server.
+  // Pencarian nama/NIK dan pagination diproses di server.
   useEffect(() => {
+    if (nikSearchError(search)) return
+
     let active = true
 
     getCitizens({ page, per_page: pageSize, ...(search ? { search } : {}), ...wilayahParams })
@@ -156,21 +161,14 @@ export default function DataWargaReadOnlyPage() {
                 className="sid-operator-filter-grid warga-filter"
                 onSubmit={(event) => event.preventDefault()}
               >
-                <div className="sid-operator-filter-field">
-                  <p>Pencarian Cepat</p>
-                  <div className="sid-operator-search">
-                    <Search size={16} />
-                    <input
-                      value={keyword}
-                      onChange={(event) => {
-                        setKeyword(event.target.value)
-                        setPage(1)
-                      }}
-                      placeholder="Cari NIK (16 digit) atau nama warga..."
-                      aria-label="Cari NIK (16 digit) atau nama warga"
-                    />
-                  </div>
-                </div>
+                <CitizenSearchField
+                  value={keyword}
+                  onChange={(value) => {
+                    setKeyword(value)
+                    setPage(1)
+                  }}
+                  error={searchError}
+                />
 
                 <WilayahFilterSelects {...wilayahFilter} levels={filterLevels} />
               </form>

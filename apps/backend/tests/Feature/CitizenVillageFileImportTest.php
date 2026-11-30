@@ -103,7 +103,7 @@ class CitizenVillageFileImportTest extends TestCase
 
     private function citizen(string $nik): Citizen
     {
-        return Citizen::query()->where('nik_hash', hash('sha256', $nik))->firstOrFail();
+        return Citizen::query()->where('nik_hash', $this->nikHash($nik))->firstOrFail();
     }
 
     public function test_imports_known_columns_from_a_village_voter_file(): void
@@ -134,7 +134,7 @@ class CitizenVillageFileImportTest extends TestCase
         $this->assertNull($citizen->last_education);
         $this->assertNull($citizen->occupation_id);
 
-        $family = Family::query()->where('no_kk_hash', hash('sha256', '3218201605130009'))->firstOrFail();
+        $family = Family::query()->where('no_kk_hash', $this->noKkHash('3218201605130009'))->firstOrFail();
         $this->assertSame($family->id, $citizen->family_id);
         $this->assertSame($rt->rw_id, $family->rw_id);
     }
@@ -209,7 +209,7 @@ class CitizenVillageFileImportTest extends TestCase
         $this->assertNull($this->citizen('3218200202900001')->family_role);
         $this->assertSame('kepala_keluarga', $this->citizen('3218204101500001')->family_role->value);
 
-        $family = Family::query()->where('no_kk_hash', hash('sha256', $kk))->firstOrFail();
+        $family = Family::query()->where('no_kk_hash', $this->noKkHash($kk))->firstOrFail();
         $this->assertSame('KEPALA', $family->headMember->name);
         $this->assertSame(4, $family->members()->count());
     }

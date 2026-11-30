@@ -13,7 +13,7 @@ Nama aplikasi yang tampil ke pengguna (judul, `<title>`, manifest PWA, label per
 - **Persetujuan:** alur default **RT → Kepala Desa/Sekretaris Desa (final)**. RW dan Kadus menerima pemberitahuan setelah RT menyetujui; Kasi Pemerintahan / Kaur TU & Umum menerima surat yang sudah final sesuai penugasan jenis suratnya (seluruh jenis surat bawaan A01–A11 ditugaskan ke Kaur TU & Umum). Saat final, sistem menerbitkan nomor surat dan membekukan snapshot render PDF.
 - **Deadline & pengingat:** tiap tahap punya batas waktu; surat yang lewat deadline ditandai overdue, dan scheduler mengirim satu pengingat ke approver `reminder_hours` sebelum deadline.
 - **Masa berlaku surat:** dicap saat final approve dari pengaturan jenis surat. Surat yang kedaluwarsa tetap tampil sebagai riwayat, tetapi pemohon tidak dapat lagi mengunduh atau mem-preview PDF-nya.
-- **Data kependudukan:** warga (termasuk 11 SHDK resmi Disdukcapil serta dokumen & keterangan tambahan untuk Biodata Keluarga: gelar, akta lahir/perkawinan/perceraian, kelainan fisik & mental), Kartu Keluarga, data sosio-ekonomi KK, wilayah Dusun/RW/RT, dan katalog pekerjaan, dengan impor Excel. NIK, No KK, nomor akta, dan keterangan penyandang cacat disimpan terenkripsi.
+- **Data kependudukan:** warga (termasuk 11 SHDK resmi Disdukcapil serta dokumen & keterangan tambahan untuk Biodata Keluarga: gelar, akta lahir/perkawinan/perceraian, kelainan fisik & mental), Kartu Keluarga, data sosio-ekonomi KK, wilayah Dusun/RW/RT, dan katalog pekerjaan, dengan impor Excel. NIK, No KK, nomor akta, dan keterangan penyandang cacat disimpan terenkripsi. NIK dan No KK dicari lewat blind index berkunci (HMAC-SHA256, kunci `BLIND_INDEX_KEY` terpisah dari `APP_KEY`), sehingga dump database saja tidak cukup untuk menebak NIK. Data Penduduk bisa dicari dengan NIK lengkap, 6 digit kode wilayah, atau 12 digit awal NIK.
 - **Log Aktivitas:** setiap perubahan data warga/KK oleh staf tercatat (nilai lama → baru, data sensitif disamarkan), bersama riwayat status semua surat, dalam satu halaman khusus Staf SIDUTama.
 - **Konten publik:** beranda, profil desa, berita berkategori, peraturan desa, struktur pemerintahan, BPD, LPM/Karang Taruna/PKK, dan informasi jenis surat.
 - **Notifikasi:** in-app (lonceng) dan Web Push (PWA).
@@ -69,7 +69,7 @@ Realtime butuh `php artisan reverb:start` dan `queue:work` (event diantrekan). B
 
 Email dikirim lewat API Mailtrap (paket `railsware/mailtrap-php`, mailer `mailtrap-sdk`) secara langsung, tanpa `queue:work`. Web Push selalu diantrekan, jadi butuh `queue:work` (atau `QUEUE_CONNECTION=sync` di lokal). Browser hanya mengizinkan push di HTTPS, `localhost`, atau `127.0.0.1`.
 
-Jangan commit token Mailtrap, `VAPID_PRIVATE_KEY`, `APP_KEY`, atau password database. Kunci publik VAPID dikirim ke browser lewat `GET /api/push-subscriptions/config` dan memang aman diketahui publik.
+Jangan commit token Mailtrap, `VAPID_PRIVATE_KEY`, `APP_KEY`, `BLIND_INDEX_KEY`, atau password database. Kunci publik VAPID dikirim ke browser lewat `GET /api/push-subscriptions/config` dan memang aman diketahui publik. `BLIND_INDEX_KEY` juga tidak boleh disimpan bersama backup database: siapa pun yang memegang keduanya bisa menebak NIK dari index.
 
 ## A. Dev lokal (testing)
 
@@ -82,6 +82,7 @@ cd apps\backend
 composer install
 copy .env.example .env
 php artisan key:generate
+php artisan blind-index:key   # salin hasilnya ke BLIND_INDEX_KEY di .env
 
 cd ..\frontend
 npm install
@@ -97,6 +98,8 @@ copy .env.example .env
 ```env
 # Sudah terisi oleh key:generate
 APP_KEY=base64:...
+# Dari php artisan blind-index:key (tidak ditulis otomatis). Terpisah dari APP_KEY.
+BLIND_INDEX_KEY=base64:...
 
 # Default npm run dev (port 5173). Jangan campur localhost dan 127.0.0.1.
 APP_URL=http://127.0.0.1:8000
@@ -188,6 +191,8 @@ php artisan sid:sync-reference-data
 
 `migrate:fresh --seed` juga memuat data acuan terbaru, tetapi mengulang data demo dari awal.
 
+Database lokal yang sudah berisi data dan tidak di-reset: setelah menarik migration blind index, atau setelah mengganti `BLIND_INDEX_KEY`/`BLIND_INDEX_PREFIX_BITS`, jalankan `php artisan migrate` lalu `php artisan blind-index:rehash --force` (hentikan server dan worker dulu). Tanpa itu, pencarian NIK/No KK tidak menemukan apa pun.
+
 ### A5. Jalankan
 
 Masing-masing di terminal terpisah dan biarkan terbuka:
@@ -245,6 +250,9 @@ APP_DEBUG=false
 # Dibuat SEKALI: echo "base64:$(openssl rand -base64 32)". Jangan diganti setelah
 # dipakai: semua sesi/cookie terenkripsi jadi tidak valid.
 APP_KEY=<APP_KEY>
+# Kunci blind index NIK/No KK, dibuat dengan cara yang sama tetapi TERPISAH dari APP_KEY.
+# Simpan di luar backup database. Mengganti kunci: lihat "Rotasi BLIND_INDEX_KEY" di B4.
+BLIND_INDEX_KEY=<BLIND_INDEX_KEY>
 
 # URL publik HTTPS tanpa garis miring akhir. SPA dan API satu origin.
 APP_URL=https://<hostname_publik>
@@ -359,13 +367,17 @@ bash deploy/scripts/lib.sh exec -u www-data sid_api php artisan sid:sync-referen
 bash deploy/scripts/deploy.sh <tag-sebelumnya> --no-pull # rollback manual (image lama masih ada)
 ```
 
-`deploy.sh` memeriksa konfigurasi, membangun/menarik image (gagal = stack berjalan tidak disentuh), menjalankan migrasi, menyalakan stack, dan smoke test. Bila smoke gagal, skrip otomatis kembali ke tag sebelumnya. Tag aktif ada di `deploy/.state/current_tag`, sebelumnya di `previous_tag`, riwayat di `deploy.log`. Skrip tidak pernah menghapus volume (`down -v`). Entrypoint container menjalankan `config:cache`, jadi perubahan env baru berlaku setelah deploy ulang tag yang sama.
+`deploy.sh` memeriksa konfigurasi (termasuk `APP_KEY` dan `BLIND_INDEX_KEY` tidak kosong), membangun/menarik image (gagal = stack berjalan tidak disentuh), menjalankan migrasi, menyalakan stack, dan smoke test. Bila smoke gagal, skrip otomatis kembali ke tag sebelumnya.
+
+**Rilis dengan migrasi blind index** (nama migration memuat `blind_index`) wajib memakai `--rehash`: `bash deploy/scripts/deploy.sh <tag> --build --rehash`. Skrip menghentikan `sid_api`, `sid_worker`, dan `sid_scheduler`, menjalankan migrasi dan `blind-index:rehash` dengan image baru, lalu menyalakan stack. Tanpa `--rehash`, deploy ditolak sebelum stack disentuh. Bila deploy `--rehash` gagal setelah rehash, rollback otomatis dilewati karena kode lama tidak cocok dengan index baru; perbaiki lalu deploy ulang tag yang sama (rehash aman diulang).
+
+**Rotasi `BLIND_INDEX_KEY`** (mis. kunci diduga bocor): buat kunci baru, isi di `sid.env` (dan `sid.neon.env`), lalu `bash deploy/scripts/deploy.sh <tag-aktif> --no-pull --rehash`. Kunci lama tidak diperlukan karena semua index dihitung ulang dari data terenkripsi (selama `APP_KEY` tetap). Bila kunci hilang, langkahnya sama. Tag aktif ada di `deploy/.state/current_tag`, sebelumnya di `previous_tag`, riwayat di `deploy.log`. Skrip tidak pernah menghapus volume (`down -v`). Entrypoint container menjalankan `config:cache`, jadi perubahan env baru berlaku setelah deploy ulang tag yang sama.
 
 | Kebutuhan | Perintah |
 | --- | --- |
 | Status dan log | `bash deploy/scripts/lib.sh ps`, `bash deploy/scripts/lib.sh logs --tail 100 sid_api` (juga `sid_worker`, `sid_scheduler`, `sid_reverb`, `sid_web`) |
 | Smoke test | `bash deploy/scripts/smoke.sh` (login ikut diuji bila `deploy/smoke.env` berisi `SID_SMOKE_USER`/`SID_SMOKE_PASS`; bila realtime aktif, handshake WebSocket `/app/` ikut dicek dan kegagalannya hanya **PERINGATAN**, bukan rollback) |
-| Kembalikan data demo (hanya `SID_ROLE=demo`) | `bash deploy/scripts/reset-demo.sh` (`--check` hanya memeriksa syarat). Semua sesi keluar |
+| Kembalikan data demo (hanya `SID_ROLE=demo`) | `bash deploy/scripts/reset-demo.sh` (`--check` hanya memeriksa syarat). Semua sesi keluar. Blind index dihitung ulang dengan `BLIND_INDEX_KEY` instance ini setelah restore |
 | Data acuan baru dari rilis (jenis surat baru, perubahan template/isian) | `bash deploy/scripts/lib.sh exec -u www-data sid_api php artisan sid:sync-reference-data --force` setiap selesai deploy; pengaturan desa tidak ditimpa |
 | Buat ulang golden dump (setelah migrasi/seed berubah) | `bash deploy/scripts/make-golden.sh` |
 | Backup database | `docker exec sid_db pg_dump -U sid -d sid -Fc > sid_$(date +%Y%m%d).dump`; ikut cadangkan volume `public` dan `private` (berkas unggahan) |
@@ -391,6 +403,8 @@ bash deploy/scripts/deploy.sh <tag-sebelumnya> --no-pull # rollback manual (imag
 | `operasi lain sedang berjalan (.state/lock ada)` | Skrip sebelumnya terhenti paksa | Pastikan tidak ada skrip berjalan, hapus `deploy/.state/lock/owner` lalu `rmdir deploy/.state/lock` |
 | Notifikasi/surat tidak langsung berubah (baru setelah ±30 detik); console browser: `WebSocket connection ... failed` | Proxy tim tidak meneruskan WebSocket, `sid_reverb` mati, atau `REVERB_*` kosong | `curl -s https://<host>/api/realtime/config` (harus `"enabled":true`); `lib.sh logs sid_reverb`; cek header `Upgrade`/`Connection` di proxy. Sementara bisa `BROADCAST_CONNECTION=null` |
 | `queue:failed` berisi `BroadcastEvent` | `sid_reverb` mati saat event dikirim | Hidupkan `sid_reverb`; job lama boleh dihapus (`queue:flush`) karena tampilan sudah disegarkan polling |
+| `ada migrasi blind index yang pending; ulangi dengan --rehash` | Rilis memuat migration blind index | Ulangi `deploy.sh` dengan `--rehash` (lihat B4) |
+| Cari NIK/No KK tidak menemukan warga yang ada | Index dihitung dengan kunci lain (kunci diganti tanpa rehash, atau restore dump dari instance lain) | Deploy ulang tag aktif dengan `--no-pull --rehash` |
 | Disk penuh | Image lama menumpuk | `docker system df`; hapus image SID lama satu per satu dengan `docker image rm <registry>/sid-api:<tag-lama>`. Jangan `prune` bila server dipakai sistem lain |
 
 Sebelum dipakai warga sungguhan: pastikan `sid_worker` berjalan (push, dan seluruh notifikasi peringatan SIGAP), situs disajikan lewat HTTPS, dan uji email berhasil.
@@ -428,6 +442,8 @@ npm run build
 | `php artisan integration:create <slug> --name=... --abilities=...` | Buat client integrasi pihak ketiga (Cimart, SIGAP) beserta token pertamanya (ditampilkan sekali) |
 | `php artisan integration:{enable,disable,rotate,tokens,revoke,abilities} <slug>` | Kelola client integrasi dari terminal (cadangan menu **Integrasi**); mengubah hak akses hanya lewat `integration:abilities` |
 | `php artisan disaster-alerts:prune` | Hapus peringatan SIGAP yang berakhir lebih dari 30 hari (normalnya otomatis harian lewat `schedule:work`) |
+| `php artisan blind-index:key` | Cetak kunci baru untuk `BLIND_INDEX_KEY` (tidak menulis ke `.env`) |
+| `php artisan blind-index:rehash [--force] [--chunk=500]` | Hitung ulang semua blind index NIK/No KK/NIK saksi dari data terenkripsi; wajib setelah kunci atau `BLIND_INDEX_PREFIX_BITS` diganti. Menolak berjalan di luar maintenance mode kecuali `--force`; aman diulang |
 
 ## Konvensi penting
 

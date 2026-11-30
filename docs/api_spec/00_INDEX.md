@@ -21,6 +21,12 @@
 lokal tanpa jaringan: semua YAML ter-parse, kedua path terdaftar, semua
 `$ref` resolve, `operationId` unik. `redocly lint` belum dijalankan ulang.
 
+**Perubahan 2026-11-26 (blind index NIK/No KK):** `GET /citizens` parameter
+`search` menerima NIK lengkap, 6 digit kode wilayah, atau 12-15 digit awalan
+(panjang angka lain 422); deskripsi `POST /citizens` dan `POST /families`
+menyebut blind index HMAC-SHA256 berkunci, bukan SHA-256. Tidak ada path baru.
+YAML yang diubah ter-parse; `redocly lint` belum dijalankan ulang.
+
 Fitur yang pernah ada di spec tetapi tidak ada di source dicatat di
 `../audit-docs/AUDIT_DOCS_BELUM_DIIMPLEMENTASI.md`.
 

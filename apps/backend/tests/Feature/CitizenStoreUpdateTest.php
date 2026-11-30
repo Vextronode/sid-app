@@ -85,7 +85,7 @@ class CitizenStoreUpdateTest extends TestCase
             ->assertJsonPath('data.residency_type', 'lokal')
             ->assertJsonPath('data.data_source', 'manual_input_desa');
 
-        $this->assertDatabaseHas('citizens', ['nik_hash' => hash('sha256', '3201012345670001')]);
+        $this->assertDatabaseHas('citizens', ['nik_hash' => $this->nikHash('3201012345670001')]);
         $this->assertDatabaseMissing('citizens', ['nik' => '3201012345670001']);
     }
 

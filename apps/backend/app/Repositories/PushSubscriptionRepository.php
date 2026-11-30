@@ -31,7 +31,7 @@ class PushSubscriptionRepository
             ->when($search !== '', function (Builder $query) use ($search) {
                 // NIK terenkripsi: 16 digit dicocokkan lewat nik_hash.
                 if (preg_match('/^\d{16}$/', $search)) {
-                    return $query->whereHas('citizen', fn (Builder $citizen) => $citizen->where('nik_hash', hash('sha256', $search)));
+                    return $query->whereHas('citizen', fn (Builder $citizen) => $citizen->whereNik($search));
                 }
 
                 $like = '%'.addcslashes(mb_strtolower($search), '\\%_').'%';

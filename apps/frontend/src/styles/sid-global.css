@@ -8259,6 +8259,24 @@
   color: var(--sid-text-muted);
 }
 
+/* Petunjuk / pesan di bawah kotak pencarian (mis. aturan pencarian NIK). */
+.sid-operator-search-hint,
+.sid-operator-search-error {
+  display: block;
+  margin-top: 0.375rem;
+
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.sid-operator-search-hint {
+  color: var(--sid-text-muted);
+}
+
+.sid-operator-search-error {
+  color: var(--sid-status-rejected-text);
+}
+
 .sid-operator-search input:focus,
 .sid-operator-filter-field select:focus {
   border-color: var(--sid-primary);

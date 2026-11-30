@@ -389,7 +389,7 @@ class CitizenService
 
     private function guardDuplicateNik(string $nik): void
     {
-        if ($this->citizenRepository->findByNikHash(hash('sha256', $nik))) {
+        if ($this->citizenRepository->findByNik($nik)) {
             throw ValidationException::withMessages([
                 'nik' => [self::DUPLICATE_NIK_MESSAGE],
             ]);

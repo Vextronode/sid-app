@@ -174,9 +174,9 @@ class CitizenImportTemplateTest extends TestCase
             ->assertJsonPath('data.error_count', 0)
             ->assertJsonPath('data.warnings', [['row' => 2, 'message' => 'Baris contoh dari template dilewati.']]);
 
-        $this->assertDatabaseMissing('citizens', ['nik_hash' => hash('sha256', CitizensTemplateExport::EXAMPLE_NIK)]);
+        $this->assertDatabaseMissing('citizens', ['nik_hash' => $this->nikHash(CitizensTemplateExport::EXAMPLE_NIK)]);
 
-        $citizen = Citizen::query()->where('nik_hash', hash('sha256', '3201010101900001'))->firstOrFail();
+        $citizen = Citizen::query()->where('nik_hash', $this->nikHash('3201010101900001'))->firstOrFail();
         $this->assertSame('1975-05-12', $citizen->date_of_birth->format('Y-m-d'));
         $this->assertSame('L', $citizen->gender);
         $this->assertSame('sma', $citizen->last_education->value);

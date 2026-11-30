@@ -78,13 +78,14 @@ class CitizenRepositoryTest extends TestCase
         $this->assertTrue($this->repository->existsActiveByRt($citizen->rt_id));
     }
 
-    public function test_it_finds_a_citizen_by_nik_hash(): void
+    public function test_it_finds_a_citizen_by_nik_through_the_blind_index(): void
     {
-        $citizen = Citizen::factory()->create();
+        $citizen = Citizen::factory()->create(['nik' => '3207010101900009']);
 
-        $result = (new CitizenRepository)->findByNikHash($citizen->nik_hash);
+        $result = (new CitizenRepository)->findByNik('3207010101900009');
 
         $this->assertTrue($result->is($citizen));
+        $this->assertNull((new CitizenRepository)->findByNik('3207010101900008'));
     }
 
     public function test_it_returns_only_members_of_the_requested_family(): void

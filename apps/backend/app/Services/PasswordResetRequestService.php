@@ -200,7 +200,7 @@ class PasswordResetRequestService
      */
     private function resolveUser(string $nik, string $dateOfBirth): User
     {
-        $citizen = $this->citizenRepository->findByNikHash(hash('sha256', $nik));
+        $citizen = $this->citizenRepository->findByNik($nik);
 
         $user = $citizen?->date_of_birth && Carbon::parse($dateOfBirth)->isSameDay($citizen->date_of_birth)
             ? User::query()->where('citizen_id', $citizen->id)->first()

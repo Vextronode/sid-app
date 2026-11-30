@@ -87,8 +87,6 @@ class LetterService
 
             'applicant_nik' => $citizen->nik,
 
-            'applicant_nik_hash' => $citizen->nik_hash,
-
             'applicant_address' => $citizen->address,
 
             // Keperluan dan catatan bukan lagi isian umum; bila sebuah jenis

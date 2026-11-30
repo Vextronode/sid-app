@@ -12,6 +12,7 @@ use App\Notifications\LetterStatusNotification;
 use App\Repositories\CitizenRepository;
 use App\Repositories\LetterRepository;
 use App\Repositories\UserRepository;
+use App\Support\BlindIndex;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,7 @@ class LetterSignatureService
         protected CitizenRepository $citizenRepository,
         protected UserRepository $userRepository,
         protected LetterRepository $letterRepository,
+        protected BlindIndex $blindIndex,
     ) {}
 
     /**
@@ -248,13 +250,15 @@ class LetterSignatureService
      * Syarat saksi: bukan pemohon sendiri, dan pemilik NIK yang ber-akun
      * tidak sedang membatasi atau memblokir pemohon. Tidak menulis apa pun.
      *
-     * @return array{nik_hash: string, citizen: ?Citizen, target: ?User}
+     * @return array{nik: string, nik_hash: string, citizen: ?Citizen, target: ?User}
      */
     private function checkWitness(Letter $letter, User $requester, string $nik, string $errorKey): array
     {
-        $nikHash = hash('sha256', $nik);
+        // Kunci blind index yang sama dengan citizens.nik_hash, agar
+        // pendingFor() bisa mencocokkan saksi dengan akun tanpa dekripsi.
+        $nikHash = $this->blindIndex->nik($nik);
 
-        if ($nikHash === $requester->citizen?->nik_hash) {
+        if ($requester->citizen?->hasNik($nik)) {
             throw ValidationException::withMessages([$errorKey => ['Saksi tidak boleh pemohon sendiri.']]);
         }
 
@@ -267,24 +271,26 @@ class LetterSignatureService
             }
         }
 
-        return ['nik_hash' => $nikHash, 'citizen' => $citizen, 'target' => $target];
+        return ['nik' => $nik, 'nik_hash' => $nikHash, 'citizen' => $citizen, 'target' => $target];
     }
 
     /**
-     * Mencatat saksi yang sudah lolos checkWitness().
+     * Mencatat saksi yang sudah lolos checkWitness(). NIK saksi ikut
+     * disimpan terenkripsi agar blind index-nya bisa dihitung ulang.
      *
      * @param  array{key: string, label: string, name_field: ?string, family_field: ?string}  $slot
-     * @param  array{nik_hash: string, citizen: ?Citizen, target: ?User}  $witness
+     * @param  array{nik: string, nik_hash: string, citizen: ?Citizen, target: ?User}  $witness
      */
     private function recordWitness(Letter $letter, User $requester, array $slot, array $witness): LetterSignature
     {
-        ['nik_hash' => $nikHash, 'citizen' => $citizen, 'target' => $target] = $witness;
+        ['nik' => $nik, 'nik_hash' => $nikHash, 'citizen' => $citizen, 'target' => $target] = $witness;
         $base = [
             'letter_id' => $letter->id,
             'slot_key' => $slot['key'],
             'slot_label' => $slot['label'],
             'signer_type' => LetterSignature::SIGNER_WITNESS,
             'requested_by' => $requester->id,
+            'target_nik' => $nik,
             'target_nik_hash' => $nikHash,
         ];
 
@@ -377,7 +383,7 @@ class LetterSignatureService
      */
     public function blockByNik(User $user, string $nik): SignatureBlock
     {
-        if (hash('sha256', $nik) === $user->citizen?->nik_hash) {
+        if ($user->citizen?->hasNik($nik)) {
             throw ValidationException::withMessages(['nik' => ['Anda tidak dapat memblokir diri sendiri.']]);
         }
 

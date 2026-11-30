@@ -58,7 +58,10 @@ cd apps\backend
 composer install
 copy .env.example .env
 php artisan key:generate
+php artisan blind-index:key
 ```
+
+`blind-index:key` hanya mencetak kunci baru (tidak menulis ke `.env`). Salin hasilnya ke `BLIND_INDEX_KEY` di `.env`; tanpa kunci ini, menyimpan dan mencari warga/KK gagal dengan pesan `BLIND_INDEX_KEY belum diatur`. Lihat "Blind index NIK dan No KK" di bawah.
 
 > Jangan memakai `composer setup` / `composer dev`. Keduanya bawaan template Laravel dan menjalankan `npm` di folder backend, padahal backend tidak punya `package.json` (`composer dev` juga memakai `--kill-others`, sehingga semua prosesnya ikut berhenti). Jalankan perintah di panduan ini secara manual.
 
@@ -96,6 +99,8 @@ MAILTRAP_INBOX_ID=
 | Variabel | Fungsi | Catatan |
 |---|---|---|
 | `SID_APP_NAME` | Nama aplikasi untuk pengguna: judul login, `<title>`, manifest PWA, dan label peran staf ("Staf {nama}") | Default `SIDUTama`. Samakan dengan `VITE_APP_NAME` |
+| `BLIND_INDEX_KEY` | Kunci blind index (HMAC-SHA256) untuk mencari NIK dan No KK yang tersimpan terenkripsi | Wajib. Buat dengan `php artisan blind-index:key` (format `base64:`, 32 byte). Terpisah dari `APP_KEY`; jangan disimpan bersama backup database. Mengganti kunci yang sudah dipakai wajib diikuti `php artisan blind-index:rehash` |
+| `BLIND_INDEX_PREFIX_BITS` | Panjang index prefix NIK (pencarian 6 dan 12 digit) dalam bit | Kosong = tidak dipotong (disarankan). Kelipatan 4, 4 sampai 256. Setelah mengubah, jalankan `php artisan blind-index:rehash` |
 | `APP_LOCALE`, `APP_FALLBACK_LOCALE`, `APP_FAKER_LOCALE` | Bahasa pesan validasi (`lang/id/validation.php`), pesan bawaan framework (`lang/id.json`, `lang/id/*.php`), email reset kata sandi, dan data palsu factory/seeder | Wajib `id`, `id` dan `id_ID` (sudah begitu di `.env.example`; `phpunit.xml` memaksa `APP_LOCALE` dan `APP_FALLBACK_LOCALE` = `id` untuk test). Nilai `en` membuat pesan validasi kembali berbahasa Inggris. Setelah mengubah, jalankan `php artisan config:clear` |
 | `QUEUE_CONNECTION` | Cara mengirim pekerjaan antrean (Web Push, notifikasi peringatan SIGAP, dan sinyal realtime) | `database` = diantrekan, butuh `queue:work`; `sync` = langsung dikirim tanpa worker. Lihat bagian 3 |
 | `BROADCAST_CONNECTION` | Realtime (Laravel Reverb): notifikasi, surat, dan peringatan bencana diperbarui tanpa menunggu polling | `reverb` = aktif, butuh `php artisan reverb:start` dan `queue:work`; `log`/`null` = mati, frontend tetap polling. Lihat "Kenapa ada server Reverb?" di bagian 3 |
@@ -119,6 +124,22 @@ php artisan storage:link
 ```
 
 > `migrate:fresh` menghapus seluruh tabel beserta datanya. Jangan jalankan pada database yang berisi data yang ingin dipertahankan. Setelah migration di-edit, jalankan ulang `migrate:fresh --seed`.
+
+### Blind index NIK dan No KK
+
+NIK dan No KK disimpan terenkripsi, jadi pencariannya memakai blind index berkunci: `citizens.nik_hash`, `nik_prefix6_hash`, `nik_prefix12_hash`, `families.no_kk_hash`, dan `letter_signatures.target_nik_hash`. Semuanya dihitung dari nilai asal dengan `BLIND_INDEX_KEY`. Hitung ulang semua index bila:
+
+- database yang sudah berisi data menarik migration blind index: `php artisan migrate`, lalu `php artisan blind-index:rehash --force`;
+- `BLIND_INDEX_KEY` atau `BLIND_INDEX_PREFIX_BITS` diganti;
+- database dipulihkan dari dump yang dibuat dengan kunci lain.
+
+```powershell
+php artisan blind-index:rehash --force
+```
+
+Tanpa rehash, pencarian NIK/No KK tidak menemukan apa pun dan impor bisa mencatat warga yang sama dua kali. Rehash menolak berjalan di luar maintenance mode (`php artisan down`) kecuali diberi `--force`; selama berjalan, hentikan dulu proses yang menulis data (server, `queue:work`, `schedule:work`). Command ini aman diulang, tidak menulis jejak audit, dan tidak mengubah `updated_at`. `migrate:fresh --seed` tidak memerlukan rehash.
+
+Pencarian di Data Penduduk: teks dicari di nama; angka dicari di NIK, yaitu NIK lengkap (16 digit), 6 digit kode wilayah (kecamatan), atau 12 sampai 15 digit awal. Angka 1-5 dan 7-11 digit ditolak dengan pesan. Pencarian KK dan pelanggan notifikasi tetap memakai nomor lengkap 16 digit.
 
 Seeder development membuat Desa Cibenda dengan 5 dusun asli (Patrol, Sinargalih, Cibenda, Budiasih, Sucen), masing-masing 5 RW dan setiap RW 5 RT. Seeder juga mengisi profil desa (visi, misi, sejarah), perangkat desa lengkap dengan foto, Ketua RW/RT dengan nama acak, 100 warga dalam beberapa KK, 10 berita, jenis jabatan, kategori berita, katalog pekerjaan, alur persetujuan (RT → Kepala Desa), pengaturan deadline, dan jenis surat. Foto perangkat dan berita disalin dari `database/seeders/assets/` ke disk `public`, jadi jalankan `php artisan storage:link` agar foto tampil.
 
@@ -176,7 +197,7 @@ Dalam satu transaksi, perintah ini:
 2. mengisi data acuan desa (`ReferenceDataSeeder`),
 3. membuat data warga, akun, dan jabatan Staf SIDUTama pertama dari `--nik`, `--name`, `--dob`, `--gender`, dan `--address`.
 
-Opsi wajib yang kosong ditanyakan di terminal; dengan `--no-interaction` perintah langsung gagal. Data yang tidak valid ditolak sebelum ada yang tersimpan, dan perintah ditolak bila desa sudah ada (identitas desa diubah dari Kelola Profil Desa). Username dibuat otomatis dan password sementara acak hanya ditampilkan sekali; akun wajib menggantinya saat login pertama.
+Opsi wajib yang kosong ditanyakan di terminal; dengan `--no-interaction` perintah langsung gagal. Data yang tidak valid ditolak sebelum ada yang tersimpan, dan perintah ditolak bila desa sudah ada (identitas desa diubah dari Kelola Profil Desa). Username dibuat otomatis dan password sementara acak hanya ditampilkan sekali; akun wajib menggantinya saat login pertama. `BLIND_INDEX_KEY` harus sudah terisi karena NIK warga staf langsung di-index; bila kosong, perintah gagal dengan pesan `BLIND_INDEX_KEY belum diatur` tanpa menyimpan apa pun.
 
 Di lokal, jalankan pada database kosong (`php artisan migrate:fresh` tanpa `--seed`; data lama terhapus), atau coba dulu di SQLite sekali pakai lewat `--env=testing` (bagian Test & Pemeriksaan Kode). Di server Docker, jalankan dengan awalan `bash deploy/scripts/lib.sh exec -u www-data sid_api` setelah `deploy/scripts/setup.sh` (README B3).
 
@@ -411,7 +432,7 @@ npm run build
 
 > Jangan menjalankan `php artisan migrate` manual untuk "mengecek" migration: perintah itu memakai database di `.env`. Cukup jalankan test.
 
-Untuk mencoba perintah artisan tanpa menyentuh database `.env`, buat `apps/backend/.env.testing` (tidak di-commit) dari `.env.example` dengan `APP_ENV=testing`, `DB_CONNECTION=sqlite`, `DB_DATABASE=database/testing.sqlite`, `SESSION_DRIVER=array`, `CACHE_STORE=array`, `QUEUE_CONNECTION=sync`, `BROADCAST_CONNECTION=null`, dan `MAIL_MAILER=array`, lalu isi kuncinya dengan `php artisan key:generate --env=testing`. Perintah dengan `--env=testing` (dijalankan dari `apps/backend`) memakai berkas SQLite sekali pakai itu, mis. `php artisan migrate:fresh --env=testing` lalu `php artisan sid:install --env=testing ...`. `php artisan test` juga memuat `.env.testing` bila ada, tetapi nilai di `phpunit.xml` (SQLite in-memory) tetap berlaku. Cek tujuan database dulu dengan `php artisan config:show database.default --env=testing` (harus `sqlite`).
+Untuk mencoba perintah artisan tanpa menyentuh database `.env`, buat `apps/backend/.env.testing` (tidak di-commit) dari `.env.example` dengan `APP_ENV=testing`, `DB_CONNECTION=sqlite`, `DB_DATABASE=database/testing.sqlite`, `SESSION_DRIVER=array`, `CACHE_STORE=array`, `QUEUE_CONNECTION=sync`, `BROADCAST_CONNECTION=null`, `MAIL_MAILER=array`, dan `BLIND_INDEX_KEY` (hasil `php artisan blind-index:key`), lalu isi `APP_KEY` dengan `php artisan key:generate --env=testing`. Perintah dengan `--env=testing` (dijalankan dari `apps/backend`) memakai berkas SQLite sekali pakai itu, mis. `php artisan migrate:fresh --env=testing` lalu `php artisan sid:install --env=testing ...`. `php artisan test` juga memuat `.env.testing` bila ada, tetapi nilai di `phpunit.xml` (SQLite in-memory) tetap berlaku. Cek tujuan database dulu dengan `php artisan config:show database.default --env=testing` (harus `sqlite`).
 
 ---
 
@@ -437,6 +458,8 @@ Untuk mencoba perintah artisan tanpa menyentuh database `.env`, buat `apps/backe
 | Akun baru tidak bisa login (`403` menunggu aktivasi) | Pendaftaran online belum disetujui petugas wilayah | Login sebagai RT wilayah warga (atau RW/Kadus/`demo_admin` bila jenjang di bawahnya kosong), setujui di Manajemen Akun → Aktivasi Akun |
 | Kamera tidak bisa dibuka di halaman Daftar / ganti foto | Browser menolak kamera di alamat non-HTTPS selain `localhost`/`127.0.0.1`, atau izin kamera ditolak | Buka lewat `127.0.0.1`/`localhost`, izinkan kamera di pengaturan situs |
 | Unduh PDF dengan pilihan kertas lain gagal (`Class "setasign\Fpdi\..." not found`) | Dependensi composer belum terpasang setelah pull | `composer install` di `apps\backend` |
+| `BLIND_INDEX_KEY belum diatur` saat menyimpan/mencari warga | `.env` belum berisi kunci blind index | `php artisan blind-index:key`, salin ke `BLIND_INDEX_KEY`, `php artisan config:clear` |
+| Cari NIK/No KK lengkap tidak menemukan warga yang ada | Index dihitung dengan kunci lain (kunci diganti, dump dari mesin lain, atau database lama sebelum blind index) | `php artisan blind-index:rehash --force` (hentikan server/worker dulu) |
 
 ---
 

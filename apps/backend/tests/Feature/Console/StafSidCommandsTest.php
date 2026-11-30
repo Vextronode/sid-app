@@ -66,7 +66,7 @@ class StafSidCommandsTest extends TestCase
             '--rt' => $rt->id,
         ])->assertExitCode(0);
 
-        $citizen = Citizen::query()->where('nik_hash', hash('sha256', '3201010101010001'))->firstOrFail();
+        $citizen = Citizen::query()->where('nik_hash', $this->nikHash('3201010101010001'))->firstOrFail();
         $this->assertSame($village->id, $citizen->village_id);
         $this->assertSame($rt->id, $citizen->rt_id);
         $this->assertSame('manual_input_desa', $citizen->data_source->value);

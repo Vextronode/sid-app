@@ -30,6 +30,7 @@ use App\Services\LetterFlowService;
 use App\Services\LetterService;
 use App\Services\LetterSignatureService;
 use App\Services\OfficialService;
+use App\Support\BlindIndex;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -57,7 +58,7 @@ class LetterServiceTest extends TestCase
             new ApprovalSettingService(new ApprovalSettingRepository),
             new LetterFlowService($officialService, new ApprovalFlowRepository, $statusLogRepository),
             new LetterAttachmentService,
-            new LetterSignatureService(new CitizenRepository, new UserRepository, $letterRepository),
+            new LetterSignatureService(new CitizenRepository, new UserRepository, $letterRepository, $this->app->make(BlindIndex::class)),
         );
     }
 
