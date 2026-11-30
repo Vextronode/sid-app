@@ -16,6 +16,16 @@ vi.mock('../api', () => ({ getPushPublicKey, savePushSubscription, removePushSub
 vi.mock('@/shared/lib/toast', () => ({ notifySuccess, notifyError }))
 
 import useWebPushSubscription, { SERVICE_WORKER_TIMEOUT_MS } from './useWebPushSubscription'
+
+// Menunggu kunci publik selesai dimuat DAN masuk ke state. Menunggu panggilannya
+// saja tidak cukup: result.current.enable bisa masih closure lama (kunci belum
+// termuat) sehingga enable() mengambil kunci lagi.
+async function waitForPublicKeyLoaded() {
+  await waitFor(() => expect(getPushPublicKey).toHaveBeenCalledOnce())
+  await act(async () => {
+    await getPushPublicKey.mock.results[0].value
+  })
+}
 import type { Mock } from 'vitest'
 
 const endpoint = 'https://push.example/subscription'
@@ -92,7 +102,7 @@ describe('useWebPushSubscription', () => {
   it('loads the public key before the click so enabling does not wait for the network', async () => {
     const { result } = renderHook(() => useWebPushSubscription())
 
-    await waitFor(() => expect(getPushPublicKey).toHaveBeenCalledOnce())
+    await waitForPublicKeyLoaded()
     await act(async () => {
       await result.current.enable()
     })
@@ -119,7 +129,7 @@ describe('useWebPushSubscription', () => {
     getPushPublicKey.mockResolvedValue(null)
     const { result } = renderHook(() => useWebPushSubscription())
 
-    await waitFor(() => expect(getPushPublicKey).toHaveBeenCalledOnce())
+    await waitForPublicKeyLoaded()
     await act(async () => {
       await result.current.enable()
     })
