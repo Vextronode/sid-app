@@ -26,6 +26,7 @@ use App\Observers\LetterRealtimeObserver;
 use App\Observers\PopulationAuditObserver;
 use App\Policies\RegionPolicy;
 use App\Support\AuditContext;
+use App\Support\BlindIndex;
 use App\Support\IntegrationAudit;
 use App\Support\OfficialPositionCatalog;
 use App\Support\PublicPageCache;
@@ -53,6 +54,13 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(OfficialPositionCatalog::class);
         $this->app->scoped(AuditContext::class);
+
+        // Kunci blind index dibaca saat pertama kali dipakai: aplikasi tetap
+        // menyala tanpa BLIND_INDEX_KEY, dan galatnya muncul di titik pakai.
+        $this->app->singleton(BlindIndex::class, fn () => BlindIndex::fromConfig(
+            config('blind_index.key'),
+            config('blind_index.prefix_bits'),
+        ));
     }
 
     /**
@@ -84,17 +92,19 @@ class AppServiceProvider extends ServiceProvider
             'letter', 'migrantWorker', 'user',
         ], '[\da-fA-F]{8}-[\da-fA-F]{4}-[\da-fA-F]{4}-[\da-fA-F]{4}-[\da-fA-F]{12}'));
 
+        // Batas per NIK memakai blind index (input mentah, sebelum validasi),
+        // sehingga NIK tidak tersimpan apa adanya di cache.
         RateLimiter::for('register', function (Request $request) {
             return [
                 Limit::perMinute(5)->by($request->ip()),
-                Limit::perHour(10)->by(hash('sha256', (string) $request->input('nik'))),
+                Limit::perHour(10)->by($this->app->make(BlindIndex::class)->rateLimitKey((string) $request->input('nik'))),
             ];
         });
 
         RateLimiter::for('password-reset-request', function (Request $request) {
             return [
                 Limit::perMinute(5)->by($request->ip()),
-                Limit::perHour(5)->by(hash('sha256', (string) $request->input('nik'))),
+                Limit::perHour(5)->by($this->app->make(BlindIndex::class)->rateLimitKey((string) $request->input('nik'))),
             ];
         });
 

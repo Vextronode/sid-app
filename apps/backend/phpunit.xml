@@ -36,6 +36,9 @@
         <env name="SESSION_DRIVER" value="array"/>
         <!-- Label "Staf {nama aplikasi}" di test tidak ikut .env lokal. -->
         <env name="SID_APP_NAME" value="SIDUTama" force="true"/>
+        <!-- Kunci blind index tetap khusus test (bukan rahasia): "sidutama-test-blind-index-key-32". -->
+        <env name="BLIND_INDEX_KEY" value="base64:c2lkdXRhbWEtdGVzdC1ibGluZC1pbmRleC1rZXktMzI=" force="true"/>
+        <env name="BLIND_INDEX_PREFIX_BITS" value="" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
