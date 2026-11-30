@@ -20,7 +20,9 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends \
         libpq-dev libzip-dev libpng-dev libjpeg62-turbo-dev libfreetype-dev libwebp-dev; \
     docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp; \
-    docker-php-ext-install -j"$(nproc)" pdo_pgsql gd zip opcache; \
+    # pcntl: sinyal untuk `reverb:start` (sid_reverb). bcmath: kalkulasi
+    # minishlink/web-push; tanpanya library memicu notice yang menggagalkan job push.
+    docker-php-ext-install -j"$(nproc)" pdo_pgsql gd zip opcache pcntl bcmath; \
     apt-mark auto '.*' > /dev/null; \
     apt-mark manual $savedAptMark > /dev/null; \
     find /usr/local/lib/php/extensions -type f -name '*.so' -exec ldd '{}' ';' \

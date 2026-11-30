@@ -177,6 +177,7 @@ start_stack() {
   fi
   wait_healthy "$SID_C_API" 180 || return 1
   wait_healthy "$SID_C_WEB" 60 || return 1
+  check_reverb 90
 }
 
 smoke() {

@@ -136,7 +136,8 @@ jobs:
           img="$SMOKE_IMAGE"
           docker run --rm "$img" php -v | head -n 1
           mods="$(docker run --rm "$img" php -m)"
-          for m in pdo_pgsql gd zip mbstring dom fileinfo curl openssl ctype tokenizer "Zend OPcache"; do
+          # pcntl wajib untuk reverb:start (sid_reverb); bcmath untuk web-push (sid_worker).
+          for m in pdo_pgsql gd zip mbstring dom fileinfo curl openssl ctype tokenizer pcntl bcmath "Zend OPcache"; do
             grep -qix "$m" <<< "$mods" || { echo "::error::ekstensi $m tidak ada"; exit 1; }
           done
           docker run --rm "$img" composer check-platform-reqs --no-dev

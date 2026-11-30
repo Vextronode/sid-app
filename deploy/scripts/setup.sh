@@ -44,6 +44,7 @@ if [ -n "$CUR" ]; then
   fi
   wait_healthy "$SID_C_API" 180 || die "$SID_C_API tidak sehat."
   wait_healthy "$SID_C_WEB" 60 || die "$SID_C_WEB tidak sehat."
+  check_reverb 90
   bash "$SID_SCRIPTS_DIR/smoke.sh"
   info "OK. Versi baru: bash deploy/scripts/deploy.sh <tag> --build --migrate"
   exit 0
