@@ -164,4 +164,38 @@ class DemoDataSeederTest extends TestCase
 
         $this->assertSame($before, $counts());
     }
+
+    /**
+     * DatabaseSeeder memakai WithoutModelEvents, jadi hook `saving` Citizen
+     * tidak jalan: seeder sendiri yang harus mengisi semua blind index NIK,
+     * termasuk prefix untuk pencarian sebagian.
+     */
+    #[Test]
+    public function seeded_citizens_have_every_nik_blind_index_and_can_be_found_by_prefix(): void
+    {
+        $citizens = Citizen::query()->get(['id', 'nik', 'nik_hash', 'nik_prefix6_hash', 'nik_prefix12_hash']);
+        $this->assertNotEmpty($citizens);
+
+        foreach ($citizens as $citizen) {
+            $this->assertSame(
+                Citizen::nikIndexes($citizen->nik),
+                $citizen->only(['nik_hash', 'nik_prefix6_hash', 'nik_prefix12_hash']),
+                "Blind index warga {$citizen->id} tidak lengkap.",
+            );
+        }
+
+        $admin = User::query()->where('username', 'demo_admin')->firstOrFail();
+        $target = $citizens->first();
+
+        $this->actingAs($admin)
+            ->getJson('/api/citizens?per_page=1&search='.DemoData::DISTRICT_CODE)
+            ->assertOk()
+            ->assertJsonPath('meta.total', $citizens->count());
+
+        $found = $this->actingAs($admin)
+            ->getJson('/api/citizens?per_page=100&search='.substr($target->nik, 0, 12))
+            ->assertOk()
+            ->json('data.*.id');
+        $this->assertContains($target->id, $found);
+    }
 }

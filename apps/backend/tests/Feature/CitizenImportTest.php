@@ -91,8 +91,8 @@ class CitizenImportTest extends TestCase
             ->assertJsonPath('data.error_count', 0)
             ->assertJsonPath('data.errors', []);
 
-        $this->assertDatabaseHas('citizens', ['nik_hash' => hash('sha256', '3201012345670001')]);
-        $this->assertDatabaseHas('citizens', ['nik_hash' => hash('sha256', '3201012345670002')]);
+        $this->assertDatabaseHas('citizens', ['nik_hash' => $this->nikHash('3201012345670001')]);
+        $this->assertDatabaseHas('citizens', ['nik_hash' => $this->nikHash('3201012345670002')]);
 
         // S-05: tiap baris tercatat sebagai `created` (source import) + satu ringkasan.
         $logs = Activity::query()->where('log_name', 'citizen')->get();
@@ -118,7 +118,7 @@ class CitizenImportTest extends TestCase
             ->assertJsonPath('data.warnings.0.message', 'Pekerjaan "Petani" tidak ada di Katalog Pekerjaan; kolom ini dikosongkan.');
 
         $this->assertDatabaseHas('citizens', [
-            'nik_hash' => hash('sha256', '3201012345670011'),
+            'nik_hash' => $this->nikHash('3201012345670011'),
             'occupation_id' => null,
         ]);
     }
@@ -167,7 +167,7 @@ class CitizenImportTest extends TestCase
             ->assertJsonPath('data.error_count', 1)
             ->assertJsonPath('data.errors.0.message', 'NIK sama dengan baris 2 di file ini.');
 
-        $this->assertSame(1, Citizen::query()->where('nik_hash', hash('sha256', '3201012345670001'))->count());
+        $this->assertSame(1, Citizen::query()->where('nik_hash', $this->nikHash('3201012345670001'))->count());
     }
 
     public function test_import_skips_duplicate_nik_already_in_database(): void
@@ -208,8 +208,8 @@ class CitizenImportTest extends TestCase
             ->assertJsonPath('data.success_count', 1)
             ->assertJsonPath('data.error_count', 1);
 
-        $this->assertDatabaseHas('citizens', ['nik_hash' => hash('sha256', '3201012345670001'), 'residency_type' => 'lokal']);
-        $this->assertDatabaseMissing('citizens', ['nik_hash' => hash('sha256', '3201012345670002')]);
+        $this->assertDatabaseHas('citizens', ['nik_hash' => $this->nikHash('3201012345670001'), 'residency_type' => 'lokal']);
+        $this->assertDatabaseMissing('citizens', ['nik_hash' => $this->nikHash('3201012345670002')]);
     }
 
     public function test_import_ignores_trailing_empty_rows(): void
@@ -267,7 +267,7 @@ class CitizenImportTest extends TestCase
 
         $this->assertSame([], $import->errorList());
         $this->assertSame(1, $import->successCount());
-        $this->assertDatabaseHas('citizens', ['nik_hash' => hash('sha256', '3201012345670001')]);
+        $this->assertDatabaseHas('citizens', ['nik_hash' => $this->nikHash('3201012345670001')]);
     }
 
     public function test_import_rejects_non_excel_file(): void

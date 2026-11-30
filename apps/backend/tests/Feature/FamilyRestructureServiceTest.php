@@ -189,7 +189,7 @@ class FamilyRestructureServiceTest extends TestCase
             ->postJson("/api/letters/{$letterId}/fulfillment", ['values' => ['no_kk' => '3218011304159999']])
             ->assertOk();
 
-        $newFamily = Family::query()->where('no_kk_hash', hash('sha256', '3218011304159999'))->firstOrFail();
+        $newFamily = Family::query()->where('no_kk_hash', $this->noKkHash('3218011304159999'))->firstOrFail();
         $dadan = $this->applicant['citizen']->fresh();
         $euis = $this->spouse['citizen']->fresh();
         $this->assertSame($newFamily->id, $dadan->family_id);

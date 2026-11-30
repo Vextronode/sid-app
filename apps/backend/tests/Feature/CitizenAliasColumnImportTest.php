@@ -98,7 +98,7 @@ class CitizenAliasColumnImportTest extends TestCase
             ['row' => 3, 'message' => 'Dusun "Dusun Antah" tidak ditemukan; dusun mengikuti RW 006 (Patrol).'],
         ], $response->json('data.warnings'));
 
-        $head = Citizen::query()->where('nik_hash', hash('sha256', '3201012345670001'))->firstOrFail();
+        $head = Citizen::query()->where('nik_hash', $this->nikHash('3201012345670001'))->firstOrFail();
         $this->assertSame('Engkos Kosasih', $head->name);
         $this->assertSame('1975-05-12', $head->date_of_birth->format('Y-m-d'));
         $this->assertSame('L', $head->gender);
@@ -115,7 +115,7 @@ class CitizenAliasColumnImportTest extends TestCase
         $this->assertSame($this->patrol->id, $head->hamlet_id);
         $this->assertSame('3201010000000001', $head->family->no_kk);
 
-        $wife = Citizen::query()->where('nik_hash', hash('sha256', '3201012345670002'))->firstOrFail();
+        $wife = Citizen::query()->where('nik_hash', $this->nikHash('3201012345670002'))->firstOrFail();
         $this->assertSame('P', $wife->gender);
         $this->assertNull($wife->religion);
         $this->assertSame('s1', $wife->last_education->value);
@@ -181,7 +181,7 @@ class CitizenAliasColumnImportTest extends TestCase
             ['row' => 5, 'message' => 'Pekerjaan "Tani" tidak ada di Katalog Pekerjaan; kolom ini dikosongkan.'],
         ], $response->json('data.warnings'));
 
-        $occupationOf = fn (string $nik) => Citizen::query()->where('nik_hash', hash('sha256', $nik))->value('occupation_id');
+        $occupationOf = fn (string $nik) => Citizen::query()->where('nik_hash', $this->nikHash($nik))->value('occupation_id');
         // Huruf besar/kecil & tanda baca diabaikan: "petani pekebun" = "Petani/Pekebun".
         $this->assertSame($farmer->id, $occupationOf('3201012345670001'));
         $this->assertNull($occupationOf('3201012345670002'));

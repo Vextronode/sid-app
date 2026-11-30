@@ -603,7 +603,7 @@ class SeededLetterRenderingTest extends TestCase
             ->postJson("/api/letters/{$letterId}/fulfillment", ['values' => ['nik' => '3207014110260001']])
             ->assertOk();
 
-        $child = Citizen::query()->where('nik_hash', hash('sha256', '3207014110260001'))->firstOrFail();
+        $child = Citizen::query()->where('nik_hash', $this->nikHash('3207014110260001'))->firstOrFail();
         $this->assertSame('Anak Contoh', $child->name);
         $this->assertSame('P', $child->gender);
         $this->assertSame('2026-10-01', $child->date_of_birth->format('Y-m-d'));

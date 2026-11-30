@@ -12,6 +12,7 @@ use App\Models\Rt;
 use App\Models\User;
 use App\Models\Village;
 use App\Support\AuditContext;
+use App\Support\BlindIndex;
 use App\Support\LetterFormSchema;
 use Database\Seeders\Support\DemoData;
 use Illuminate\Database\Seeder;
@@ -135,7 +136,7 @@ class DemoCitizenSeeder extends Seeder
 
         $noKk = sprintf('%s%s%04d', DemoData::DISTRICT_CODE, '150118', $familyNumber);
         $family = Family::query()->updateOrCreate(
-            ['no_kk_hash' => hash('sha256', $noKk)],
+            ['no_kk_hash' => app(BlindIndex::class)->noKk($noKk)],
             [
                 'village_id' => $this->village->id,
                 'no_kk' => $noKk,
@@ -216,9 +217,12 @@ class DemoCitizenSeeder extends Seeder
         $gender = $attributes['gender'];
         $nik = DemoData::nik($gender, $attributes['date_of_birth'], $this->sequence);
         $age = now()->diffInYears($attributes['date_of_birth'], true);
+        // DemoDataSeeder mematikan event model, jadi blind index NIK (lengkap
+        // dan prefix) diisi di sini, bukan oleh hook `saving` Citizen.
+        $indexes = Citizen::nikIndexes($nik);
 
         return Citizen::query()->updateOrCreate(
-            ['nik_hash' => hash('sha256', $nik)],
+            ['nik_hash' => $indexes['nik_hash']],
             [
                 'village_id' => $this->village->id,
                 'nik' => $nik,
@@ -231,12 +235,12 @@ class DemoCitizenSeeder extends Seeder
                 'domicile_status' => 'menetap',
                 'current_domicile' => $attributes['address'],
                 'residency_type' => mt_rand(1, 10) === 1 ? 'pendatang' : 'lokal',
-                // Kolom terenkripsi tanpa default di database; DatabaseSeeder
+                // Kolom terenkripsi tanpa default di database; DemoDataSeeder
                 // mematikan event model, jadi hook `saving` tidak mengisinya.
                 'has_disorder' => false,
                 'data_source' => 'manual_input_desa',
                 'is_active' => true,
-            ] + $attributes,
+            ] + $indexes + $attributes,
         );
     }
 

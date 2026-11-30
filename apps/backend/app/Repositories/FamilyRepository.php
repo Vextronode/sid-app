@@ -35,7 +35,7 @@ class FamilyRepository
             ->when($scope, fn ($query) => $scope->apply($query))
             ->when($search !== '', function ($query) use ($search) {
                 if (preg_match('/^\d{16}$/', $search)) {
-                    return $query->where('no_kk_hash', hash('sha256', $search));
+                    return $query->whereNoKk($search);
                 }
 
                 $pattern = '%'.addcslashes(mb_strtolower($search), '\\%_').'%';
@@ -100,9 +100,10 @@ class FamilyRepository
         return Family::query()->where('village_id', $villageId)->findOrFail($id);
     }
 
-    public function findByNoKkHash(string $noKkHash): ?Family
+    /** KK ber-No KK ini (16 digit) di desa mana pun, lewat blind index. */
+    public function findByNoKk(string $noKk): ?Family
     {
-        return Family::query()->where('no_kk_hash', $noKkHash)->first();
+        return Family::query()->whereNoKk($noKk)->first();
     }
 
     public function create(array $data): Family

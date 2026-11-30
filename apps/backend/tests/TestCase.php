@@ -9,10 +9,23 @@ use App\Models\Rt;
 use App\Models\Rw;
 use App\Models\User;
 use App\Models\Village;
+use App\Support\BlindIndex;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** Blind index NIK (nilai kolom nik_hash / target_nik_hash) dengan kunci test. */
+    protected function nikHash(string $nik): string
+    {
+        return $this->app->make(BlindIndex::class)->nik($nik);
+    }
+
+    /** Blind index No KK (nilai kolom no_kk_hash) dengan kunci test. */
+    protected function noKkHash(string $noKk): string
+    {
+        return $this->app->make(BlindIndex::class)->noKk($noKk);
+    }
+
     protected function makeStafSidActor(?string $villageId = null): User
     {
         return User::factory()->create([

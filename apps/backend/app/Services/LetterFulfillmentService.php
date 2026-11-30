@@ -923,10 +923,10 @@ class LetterFulfillmentService
         $field = $letter->letterType?->data_options['family']['join']['no_kk_field'] ?? null;
         $number = $field !== null ? (string) ($letter->payload[$field] ?? '') : '';
 
-        return $number === '' ? null : Family::query()
+        return preg_match('/^\d{16}$/', $number) ? Family::query()
             ->where('village_id', $letter->village_id)
-            ->where('no_kk_hash', hash('sha256', $number))
-            ->first();
+            ->whereNoKk($number)
+            ->first() : null;
     }
 
     /**
@@ -981,7 +981,7 @@ class LetterFulfillmentService
             $citizen = preg_match('/^\d{16}$/', $nik) ? Citizen::query()
                 ->with('occupation')
                 ->where('village_id', $letter->village_id)
-                ->where('nik_hash', hash('sha256', $nik))
+                ->whereNik($nik)
                 ->where('is_active', true)
                 ->first() : null;
 
@@ -1358,16 +1358,16 @@ class LetterFulfillmentService
     {
         return is_string($nik) && preg_match('/^\d{16}$/', $nik) ? Citizen::query()
             ->where('village_id', $letter->village_id)
-            ->where('nik_hash', hash('sha256', $nik))
+            ->whereNik($nik)
             ->where('is_active', true)
             ->first() : null;
     }
 
     private function familyByNumber(Letter $letter, mixed $number): ?Family
     {
-        return is_string($number) && $number !== '' ? Family::query()
+        return is_string($number) && preg_match('/^\d{16}$/', $number) ? Family::query()
             ->where('village_id', $letter->village_id)
-            ->where('no_kk_hash', hash('sha256', $number))
+            ->whereNoKk($number)
             ->first() : null;
     }
 
@@ -1438,11 +1438,11 @@ class LetterFulfillmentService
             // yang mengakui anak), kosong bila tidak terdata.
             if (isset($field['citizen_by_nik'])) {
                 $nik = (string) ($payload[$field['citizen_by_nik']] ?? '');
-                $value = $nik === '' ? null : Citizen::query()
+                $value = preg_match('/^\d{16}$/', $nik) ? Citizen::query()
                     ->where('village_id', $letter->village_id)
-                    ->where('nik_hash', hash('sha256', $nik))
+                    ->whereNik($nik)
                     ->where('is_active', true)
-                    ->value('id');
+                    ->value('id') : null;
             }
 
             // `map`: jawaban isian diterjemahkan ke nilai kolom (mis.
@@ -1500,13 +1500,13 @@ class LetterFulfillmentService
 
         $nik = $overrideNik ?: ($letter->payload[$subjectField] ?? null);
 
-        if (! is_string($nik) || $nik === '') {
+        if (! is_string($nik) || ! preg_match('/^\d{16}$/', $nik)) {
             return null;
         }
 
         return Citizen::query()
             ->where('village_id', $letter->village_id)
-            ->where('nik_hash', hash('sha256', $nik))
+            ->whereNik($nik)
             ->first();
     }
 

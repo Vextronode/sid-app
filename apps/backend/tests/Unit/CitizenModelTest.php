@@ -27,7 +27,7 @@ use Tests\TestCase;
  * Cakupan kondisi:
  *  - family() mengembalikan Family yang benar via family_id.
  *  - father()/mother() self-reference ke Citizen lain via father_id/mother_id.
- *  - nik di-cast encrypted, tapi nik_hash tetap ter-generate benar dari
+ *  - nik di-cast encrypted, tapi nik_hash (blind index) tetap ter-generate dari
  *    plaintext (bukan dari ciphertext) lewat booted() hook.
  *  - blood_type/residency_type/family_role di-cast ke enum PHP yang benar.
  */
@@ -133,7 +133,9 @@ class CitizenModelTest extends TestCase
         ]);
 
         $this->assertSame($nik, $citizen->nik);
-        $this->assertSame(hash('sha256', $nik), $citizen->nik_hash);
+        $this->assertSame($this->nikHash($nik), $citizen->nik_hash);
+        // Blind index berkunci, bukan SHA-256 tanpa kunci yang bisa ditebak ulang dari dump.
+        $this->assertNotSame(hash('sha256', $nik), $citizen->nik_hash);
 
         $rawStoredNik = DB::table('citizens')->where('id', $citizen->id)->value('nik');
         $this->assertNotSame($nik, $rawStoredNik);
@@ -157,5 +159,23 @@ class CitizenModelTest extends TestCase
 
         $this->assertSame(BloodType::O, $citizen->blood_type);
         $this->assertSame(ResidencyType::PENDATANG, $citizen->residency_type);
+    }
+
+    #[Test]
+    public function has_nik_compares_against_the_decrypted_nik(): void
+    {
+        $citizen = Citizen::create([
+            ...$this->baseCitizenData(),
+            'nik' => '3218030101010006',
+            'name' => 'Warga Pemohon',
+            'date_of_birth' => '1990-01-01',
+            'gender' => 'L',
+            'address' => 'Desa Cibenda',
+        ])->fresh();
+
+        $this->assertTrue($citizen->hasNik('3218030101010006'));
+        $this->assertFalse($citizen->hasNik('3218030101010007'));
+        $this->assertFalse($citizen->hasNik(''));
+        $this->assertFalse($citizen->hasNik($citizen->nik_hash));
     }
 }

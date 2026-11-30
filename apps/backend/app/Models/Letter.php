@@ -47,10 +47,6 @@ class Letter extends Model
         'fulfillment',
     ];
 
-    protected $guarded = [
-        'applicant_nik_hash',
-    ];
-
     /**
      * payload, snapshot, dan fulfillment memuat NIK/No KK pihak lain
      * (keluarga, saksi, penerima kuasa) serta perubahan data warga, jadi
@@ -91,12 +87,6 @@ class Letter extends Model
                 $letter->rt_id = $rtId;
                 $letter->rw_id = $area['rw_id'];
                 $letter->hamlet_id = $area['hamlet_id'];
-            }
-        });
-
-        static::saving(function (Letter $letter) {
-            if ($letter->isDirty('applicant_nik')) {
-                $letter->applicant_nik_hash = hash('sha256', $letter->applicant_nik);
             }
         });
     }

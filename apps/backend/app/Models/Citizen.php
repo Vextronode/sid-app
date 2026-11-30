@@ -12,6 +12,8 @@ use App\Enums\LastEducation;
 use App\Enums\Religion;
 use App\Enums\ResidencyType;
 use App\Enums\SyncStatus;
+use App\Support\BlindIndex;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +30,8 @@ class Citizen extends Model
         'village_id',
         'nik',
         'nik_hash',
+        'nik_prefix6_hash',
+        'nik_prefix12_hash',
         'name',
         'date_of_birth',
         'place_of_birth',
@@ -101,8 +105,10 @@ class Citizen extends Model
     protected static function booted(): void
     {
         static::saving(function (Citizen $citizen) {
+            // Blind index NIK lengkap dan prefix-nya (pencarian sebagian di
+            // Data Penduduk); NIK sendiri tersimpan terenkripsi.
             if ($citizen->isDirty('nik')) {
-                $citizen->nik_hash = hash('sha256', $citizen->nik);
+                $citizen->forceFill(self::nikIndexes($citizen->nik));
             }
 
             // Dusun warga selalu dusun milik RW dari RT-nya, bukan isian
@@ -120,6 +126,44 @@ class Citizen extends Model
                 $citizen->disability = null;
             }
         });
+    }
+
+    /**
+     * Semua kolom blind index NIK: lengkap dan kedua prefix. Satu sumber
+     * untuk hook `saving`, seeder (DatabaseSeeder mematikan event model,
+     * jadi hook tidak jalan), dan `blind-index:rehash`.
+     *
+     * @return array{nik_hash: string, nik_prefix6_hash: string, nik_prefix12_hash: string}
+     */
+    public static function nikIndexes(string $nik): array
+    {
+        $index = app(BlindIndex::class);
+
+        return [
+            'nik_hash' => $index->nik($nik),
+            'nik_prefix6_hash' => $index->nikPrefix($nik, 6),
+            'nik_prefix12_hash' => $index->nikPrefix($nik, 12),
+        ];
+    }
+
+    /**
+     * Warga ber-NIK ini, dicari lewat blind index (nik_hash). NIK harus
+     * 16 digit; pemanggil memvalidasinya lebih dulu (BlindIndex menolak
+     * nilai lain).
+     */
+    public function scopeWhereNik(Builder $query, string $nik): Builder
+    {
+        return $query->where('nik_hash', app(BlindIndex::class)->nik($nik));
+    }
+
+    /**
+     * Apakah NIK ini milik warga ini (mis. cek "saksi bukan pemohon
+     * sendiri"). Dibandingkan dengan NIK yang sudah didekripsi, tanpa
+     * blind index.
+     */
+    public function hasNik(string $nik): bool
+    {
+        return $this->nik !== null && hash_equals($this->nik, $nik);
     }
 
     public function village(): BelongsTo

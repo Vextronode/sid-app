@@ -37,7 +37,7 @@ class PopulationAuditService
 
     /** Kolom teknis yang tidak bermakna sebagai perubahan data. */
     private const IGNORED_FIELDS = [
-        'id', 'village_id', 'nik_hash', 'no_kk_hash', 'created_at', 'updated_at',
+        'id', 'village_id', 'nik_hash', 'nik_prefix6_hash', 'nik_prefix12_hash', 'no_kk_hash', 'created_at', 'updated_at',
         'surveyed_at', 'surveyed_by',
     ];
 

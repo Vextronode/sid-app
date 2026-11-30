@@ -44,7 +44,7 @@ class AuthService
      */
     public function registerWarga(array $data, UploadedFile $photo): User
     {
-        $citizen = $this->citizenRepository->findByNikHash(hash('sha256', $data['nik']));
+        $citizen = $this->citizenRepository->findByNik($data['nik']);
 
         if (! $citizen || ! $citizen->is_active) {
             $this->fail();

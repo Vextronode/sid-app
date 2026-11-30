@@ -235,7 +235,7 @@ class LetterFulfillmentTest extends TestCase
             ])
             ->assertOk();
 
-        $child = Citizen::query()->where('nik_hash', hash('sha256', '3207010101260001'))->firstOrFail();
+        $child = Citizen::query()->where('nik_hash', $this->nikHash('3207010101260001'))->firstOrFail();
         $this->assertSame('Anak Baru', $child->name);
         $this->assertSame($this->applicant['citizen']->rt_id, $child->rt_id);
         $this->assertSame($this->applicant['citizen']->address, $child->address);

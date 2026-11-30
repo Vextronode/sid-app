@@ -14,6 +14,7 @@ use App\Models\Rw;
 use App\Models\User;
 use App\Models\Village;
 use App\Models\VillageOrgPosition;
+use App\Support\BlindIndex;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -149,6 +150,31 @@ class SidInstallCommandTest extends TestCase
         $this->assertSame(1, Village::query()->count());
         $this->assertSame(1, Citizen::query()->count());
         $this->assertTrue(LetterType::query()->exists());
+    }
+
+    public function test_installed_staff_can_be_found_by_nik_through_the_blind_index(): void
+    {
+        $this->artisan('sid:install', $this->installOptions())->assertExitCode(0);
+
+        $citizen = Citizen::query()->whereNik('3201014403850002')->sole();
+        $this->assertSame(User::query()->sole()->citizen_id, $citizen->id);
+        $this->assertSame(
+            Citizen::nikIndexes('3201014403850002'),
+            $citizen->only(array_keys(Citizen::nikIndexes('3201014403850002'))),
+        );
+    }
+
+    public function test_install_without_blind_index_key_fails_without_saving_anything(): void
+    {
+        config(['blind_index.key' => null]);
+        $this->app->forgetInstance(BlindIndex::class);
+
+        $this->artisan('sid:install', $this->installOptions())
+            ->expectsOutputToContain('BLIND_INDEX_KEY belum diatur')
+            ->assertExitCode(1);
+
+        $this->assertNothingInstalled();
+        $this->assertSame(0, LetterType::query()->count());
     }
 
     private function installOptions(): array

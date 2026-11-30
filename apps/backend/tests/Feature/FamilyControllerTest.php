@@ -192,7 +192,7 @@ class FamilyControllerTest extends TestCase
 
         $family = Family::first();
 
-        $this->assertSame(hash('sha256', '3201011234560001'), $family->no_kk_hash);
+        $this->assertSame($this->noKkHash('3201011234560001'), $family->no_kk_hash);
     }
 
     public function test_duplicate_no_kk_is_rejected(): void
@@ -203,7 +203,7 @@ class FamilyControllerTest extends TestCase
         Family::factory()->create([
             'village_id' => $village->id,
             'no_kk' => '3201011234560001',
-            'no_kk_hash' => hash('sha256', '3201011234560001'),
+            'no_kk_hash' => $this->noKkHash('3201011234560001'),
         ]);
 
         $this->actingAs($user)
@@ -236,7 +236,7 @@ class FamilyControllerTest extends TestCase
         $family = Family::factory()->create([
             'village_id' => $village->id,
             'no_kk' => '3201011234560001',
-            'no_kk_hash' => hash('sha256', '3201011234560001'),
+            'no_kk_hash' => $this->noKkHash('3201011234560001'),
         ]);
 
         $this->actingAs($user)
