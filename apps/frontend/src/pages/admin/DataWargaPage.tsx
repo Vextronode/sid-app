@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Plus,
-  Search,
   UserPlus,
   FileSpreadsheet,
   Upload,
@@ -22,6 +21,8 @@ import { useWargaList } from '../../features/data-warga/hooks/useWargaList'
 import { useFamilyList } from '../../features/data-warga/hooks/useFamilyList'
 import FamilyManagementPanel from '../../features/data-warga/components/FamilyManagementPanel'
 import { WilayahFilterSelects } from '../../features/data-warga/components/WilayahFilterSelects'
+import { CitizenSearchField } from '@/features/data-warga/components/CitizenSearchField'
+import { nikSearchError } from '@/features/data-warga/nikSearch'
 import { WilayahCascadeFields } from '@/features/kelola-wilayah/components/WilayahCascadeFields'
 import { EMPTY_WILAYAH_CASCADE } from '@/features/kelola-wilayah/hooks/useWilayahCascade'
 import type { WilayahCascadeValue } from '@/features/kelola-wilayah/hooks/useWilayahCascade'
@@ -193,6 +194,8 @@ export default function DataWargaPage() {
   } = useWargaList()
 
   const [keyword, setKeyword] = useState('')
+  // Pencarian NIK yang tidak bisa dilayani backend: ditampilkan, tidak dikirim.
+  const [searchError, setSearchError] = useState<string | null>(null)
 
   // Modal Impor Excel
   const [isImportModalOpen, setIsImportModalOpen] = useState(false)
@@ -237,7 +240,9 @@ export default function DataWargaPage() {
 
   const handleSearchSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    setSearch(keyword)
+    const message = nikSearchError(keyword)
+    setSearchError(message)
+    if (!message) setSearch(keyword)
   }
 
   // Isian saat modal dibuka, pembanding untuk peringatan "Buang perubahan?".
@@ -632,17 +637,14 @@ export default function DataWargaPage() {
             {/* Filter */}
             <div className="sid-operator-filter-card">
               <form onSubmit={handleSearchSubmit} className="sid-operator-filter-grid warga-filter">
-                <div className="sid-operator-filter-field">
-                  <p>Pencarian Cepat</p>
-                  <div className="sid-operator-search">
-                    <Search size={16} />
-                    <input
-                      value={keyword}
-                      onChange={(e) => setKeyword(e.target.value)}
-                      placeholder="Cari NIK (16 digit) atau nama warga..."
-                    />
-                  </div>
-                </div>
+                <CitizenSearchField
+                  value={keyword}
+                  onChange={(value) => {
+                    setKeyword(value)
+                    setSearchError(null)
+                  }}
+                  error={searchError}
+                />
 
                 <WilayahFilterSelects
                   filters={filters}

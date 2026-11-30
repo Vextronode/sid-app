@@ -29,6 +29,9 @@ vi.mock('@/features/kelola-wilayah/api', () => ({
 }))
 
 import DataWargaReadOnlyPage from './DataWargaReadOnlyPage'
+import { NIK_SEARCH_HINT, NIK_SEARCH_MESSAGES } from '@/features/data-warga/nikSearch'
+
+const searchBox = () => screen.getByRole('textbox', { name: 'Cari nama atau NIK warga' })
 
 function renderPage() {
   return render(
@@ -91,6 +94,57 @@ describe('DataWargaReadOnlyPage', () => {
         'Halaman ini hanya untuk melihat data warga dan Kartu Keluarga di wilayah Anda.',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('explains which NIK searches are possible', async () => {
+    auth.role = 'rt'
+    renderPage()
+
+    expect(await screen.findByText(NIK_SEARCH_HINT)).toBeInTheDocument()
+  })
+
+  it('shows a message for a 9-digit NIK and does not send the request', async () => {
+    auth.role = 'rt'
+    renderPage()
+    await screen.findByText('Ani')
+
+    fireEvent.change(searchBox(), { target: { value: '320701150' } })
+
+    expect(await screen.findByText(NIK_SEARCH_MESSAGES.prefixLength)).toBeInTheDocument()
+    expect(searchBox()).toHaveAttribute('aria-invalid', 'true')
+    expect(api.getCitizens).not.toHaveBeenCalledWith(
+      expect.objectContaining({ search: '320701150' }),
+    )
+  })
+
+  it('sends a 6-digit region code search', async () => {
+    auth.role = 'rt'
+    renderPage()
+    await screen.findByText('Ani')
+
+    fireEvent.change(searchBox(), { target: { value: '320701' } })
+
+    await waitFor(() =>
+      expect(api.getCitizens).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: '320701', page: 1 }),
+      ),
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the error message returned by the API', async () => {
+    auth.role = 'rt'
+    api.getCitizens.mockImplementation((params: { search?: string }) =>
+      params.search
+        ? Promise.reject({ response: { data: { message: 'Pencarian ditolak server.' } } })
+        : Promise.resolve({ data: { data: [{ id: 'c-1', name: 'Ani' }], meta: { total: 1 } } }),
+    )
+    renderPage()
+    await screen.findByText('Ani')
+
+    fireEvent.change(searchBox(), { target: { value: 'Budi' } })
+
+    expect(await screen.findByText('Pencarian ditolak server.')).toBeInTheDocument()
   })
 
   it('shows the same family tab with area filters for RW', async () => {
