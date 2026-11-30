@@ -320,7 +320,7 @@ Tanpa realtime, browser menanyakan data berkala ke server (polling): jumlah noti
 Notifikasi in-app berjalan tanpa konfigurasi tambahan. Untuk push browser:
 
 1. `php artisan webpush:vapid` (menulis `VAPID_PUBLIC_KEY` dan `VAPID_PRIVATE_KEY` ke `apps/backend/.env`), lalu lengkapi `VAPID_SUBJECT`.
-2. Isi `VITE_VAPID_PUBLIC_KEY` di `apps/frontend/.env` dengan nilai `VAPID_PUBLIC_KEY` yang sama, lalu restart `npm run dev`.
+2. Frontend membaca `VAPID_PUBLIC_KEY` dari backend saat runtime (`GET /api/push-subscriptions/config`); tidak perlu env frontend.
 3. Jalankan `queue:work` (atau pakai `QUEUE_CONNECTION=sync`).
 4. Buka frontend lewat `127.0.0.1`/`localhost` (browser menolak push di IP LAN tanpa HTTPS), aktifkan push dari popover lonceng, dan izinkan notifikasi.
 
@@ -357,8 +357,6 @@ Isi `apps/frontend/.env`:
 # Samakan dengan SID_APP_NAME di backend.
 VITE_APP_NAME=SIDUTama
 VITE_API_URL=http://127.0.0.1:8000
-# Harus sama dengan VAPID_PUBLIC_KEY di apps/backend/.env (kosong = push nonaktif).
-VITE_VAPID_PUBLIC_KEY=
 ```
 
 > `.env.example` frontend dan backend sama-sama memakai `127.0.0.1`. Pilih satu host (`localhost` atau `127.0.0.1`) dan pakai konsisten di `VITE_API_URL`, `APP_URL`, `FRONTEND_URL`, `SANCTUM_STATEFUL_DOMAINS`, dan alamat yang dibuka di browser; mencampur keduanya membuat cookie sesi tidak terkirim.
@@ -428,7 +426,7 @@ Untuk mencoba perintah artisan tanpa menyentuh database `.env`, buat `apps/backe
 | Pesan validasi/error API masih berbahasa Inggris ("The name field is required.") | `APP_LOCALE`/`APP_FALLBACK_LOCALE` di `.env` masih `en` (dari `.env.example` lama) atau config ter-cache | Set `APP_LOCALE=id`, `APP_FALLBACK_LOCALE=id`, `APP_FAKER_LOCALE=id_ID`, lalu `php artisan config:clear` |
 | CORS error | `allowed_origins` tidak sesuai `FRONTEND_URL` | Cek `config/cors.php`, pastikan `supports_credentials: true` |
 | Foto perangkat/berita tidak tampil | Link storage belum dibuat | `php artisan storage:link` |
-| Push browser tidak muncul, lonceng muncul | Worker tidak jalan (`QUEUE_CONNECTION=database`) atau VAPID kosong | Jalankan `php artisan queue:work`; cek `VAPID_*` dan `VITE_VAPID_PUBLIC_KEY` |
+| Push browser tidak muncul, lonceng muncul | Worker tidak jalan (`QUEUE_CONNECTION=database`) atau VAPID kosong | Jalankan `php artisan queue:work`; cek `VAPID_*` |
 | Pengingat approval tidak pernah datang | `schedule:work` tidak jalan, atau setting tahap nonaktif | Jalankan `php artisan schedule:work`; uji dengan `php artisan approvals:send-reminders` |
 | Pengingat masa berlaku surat tidak datang | `schedule:work` tidak jalan, belum jam kirim desa, titik dimatikan di tab Pengingat Masa Berlaku (Alur & Jenis Surat), akun pemohon nonaktif, atau jatuh tempo titik sebelum surat disetujui | Jalankan `php artisan schedule:work`; uji dengan `php artisan letters:send-expiry-reminders` |
 | Perubahan kode tidak berefek di push/pengingat | Worker/scheduler memakai kode lama | Restart `queue:work` dan `schedule:work` |

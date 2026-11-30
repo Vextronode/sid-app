@@ -1,16 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({
+  get: vi.fn(),
   post: vi.fn(),
   delete: vi.fn(),
 }))
 
 vi.mock('@/lib/api', () => ({ default: api }))
 
-import { removePushSubscription, savePushSubscription } from './api'
+import { getPushPublicKey, removePushSubscription, savePushSubscription } from './api'
 
 describe('web push subscription API', () => {
   beforeEach(() => vi.clearAllMocks())
+
+  it('reads the VAPID public key from the backend at runtime', async () => {
+    api.get.mockResolvedValue({ data: { data: { public_key: 'BPublicVapidKey' } } })
+
+    await expect(getPushPublicKey()).resolves.toBe('BPublicVapidKey')
+    expect(api.get).toHaveBeenCalledWith('/api/push-subscriptions/config')
+  })
 
   it('sends the browser PushSubscription JSON without reshaping it', () => {
     const subscription = {

@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { savePushSubscription, removePushSubscription } = vi.hoisted(() => ({
+const { getPushPublicKey, savePushSubscription, removePushSubscription } = vi.hoisted(() => ({
+  getPushPublicKey: vi.fn(),
   savePushSubscription: vi.fn(),
   removePushSubscription: vi.fn(),
 }))
@@ -11,10 +12,20 @@ const { notifySuccess, notifyError } = vi.hoisted(() => ({
   notifyError: vi.fn(),
 }))
 
-vi.mock('../api', () => ({ savePushSubscription, removePushSubscription }))
+vi.mock('../api', () => ({ getPushPublicKey, savePushSubscription, removePushSubscription }))
 vi.mock('@/shared/lib/toast', () => ({ notifySuccess, notifyError }))
 
 import useWebPushSubscription, { SERVICE_WORKER_TIMEOUT_MS } from './useWebPushSubscription'
+
+// Menunggu kunci publik selesai dimuat DAN masuk ke state. Menunggu panggilannya
+// saja tidak cukup: result.current.enable bisa masih closure lama (kunci belum
+// termuat) sehingga enable() mengambil kunci lagi.
+async function waitForPublicKeyLoaded() {
+  await waitFor(() => expect(getPushPublicKey).toHaveBeenCalledOnce())
+  await act(async () => {
+    await getPushPublicKey.mock.results[0].value
+  })
+}
 import type { Mock } from 'vitest'
 
 const endpoint = 'https://push.example/subscription'
@@ -29,7 +40,7 @@ describe('useWebPushSubscription', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.stubEnv('VITE_VAPID_PUBLIC_KEY', 'BEl2ZXJpZnlwdXNoa2V5')
+    getPushPublicKey.mockResolvedValue('BEl2ZXJpZnlwdXNoa2V5')
     vi.stubGlobal('Notification', { requestPermission: vi.fn().mockResolvedValue('granted') })
     vi.stubGlobal('PushManager', {})
 
@@ -54,7 +65,6 @@ describe('useWebPushSubscription', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    vi.unstubAllEnvs()
     Reflect.deleteProperty(navigator, 'serviceWorker')
   })
 
@@ -89,10 +99,37 @@ describe('useWebPushSubscription', () => {
     expect(result.current.subscribed).toBe(false)
   })
 
-  it('reports missing public-key configuration without requesting permission', async () => {
-    vi.stubEnv('VITE_VAPID_PUBLIC_KEY', '')
+  it('loads the public key before the click so enabling does not wait for the network', async () => {
     const { result } = renderHook(() => useWebPushSubscription())
 
+    await waitForPublicKeyLoaded()
+    await act(async () => {
+      await result.current.enable()
+    })
+
+    expect(getPushPublicKey).toHaveBeenCalledOnce()
+    expect(registration.pushManager.subscribe).toHaveBeenCalledOnce()
+  })
+
+  it('fetches the public key again on click when the initial load failed', async () => {
+    getPushPublicKey.mockRejectedValueOnce(new Error('network'))
+    const { result } = renderHook(() => useWebPushSubscription())
+
+    await waitFor(() => expect(getPushPublicKey).toHaveBeenCalledOnce())
+    await act(async () => {
+      await result.current.enable()
+    })
+
+    expect(getPushPublicKey).toHaveBeenCalledTimes(2)
+    expect(savePushSubscription).toHaveBeenCalledWith(serializedSubscription)
+    expect(result.current.subscribed).toBe(true)
+  })
+
+  it('reports missing public-key configuration without requesting permission', async () => {
+    getPushPublicKey.mockResolvedValue(null)
+    const { result } = renderHook(() => useWebPushSubscription())
+
+    await waitForPublicKeyLoaded()
     await act(async () => {
       await result.current.enable()
     })
