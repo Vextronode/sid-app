@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Repositories\FamilyRepository;
 use App\Services\CitizenService;
 use App\Services\FamilyService;
+use App\Support\BlindIndex;
 use App\Support\CitizenDocumentRules;
 use App\Support\CitizenLabels;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -178,7 +179,7 @@ class CitizensImport implements OnEachRow, SkipsEmptyRows
             $noKk = $validated['no_kk'] ?? null;
             unset($validated['no_kk']);
 
-            $nikHash = hash('sha256', $validated['nik']);
+            $nikHash = app(BlindIndex::class)->nik($validated['nik']);
             if (isset($this->seenNiks[$nikHash])) {
                 $this->fail($rowNumber, "NIK sama dengan baris {$this->seenNiks[$nikHash]} di file ini.");
 

@@ -128,7 +128,7 @@ final class CitizenImportResolver
      */
     public function familyId(string $noKk, array $data): string
     {
-        $family = $this->familyRepository->findByNoKkHash(hash('sha256', $noKk));
+        $family = $this->familyRepository->findByNoKk($noKk);
 
         if ($family !== null) {
             if ($family->village_id !== $this->user->village_id) {

@@ -189,8 +189,11 @@ class DemoOfficialSeeder extends Seeder
             DemoData::reserveName($name);
         }
 
+        // Blind index NIK diisi di sini: DemoDataSeeder mematikan event model (lihat DemoCitizenSeeder).
+        $indexes = Citizen::nikIndexes($nik);
+
         return Citizen::query()->updateOrCreate(
-            ['nik_hash' => hash('sha256', $nik)],
+            ['nik_hash' => $indexes['nik_hash']],
             [
                 'village_id' => $this->village->id,
                 'nik' => $nik,
@@ -213,7 +216,7 @@ class DemoOfficialSeeder extends Seeder
                 'residency_type' => 'lokal',
                 'data_source' => 'manual_input_desa',
                 'is_active' => true,
-            ],
+            ] + $indexes,
         );
     }
 

@@ -83,8 +83,8 @@ post:
   summary: Tambah Kartu Keluarga (KK) baru
   description: |
     Aktor: Staf SIDUTama atau Kasi Pemerintahan.
-    BARU v5.0. no_kk dienkripsi AES-256 + di-hash SHA-256 (no_kk_hash),
-    pola dual-column sama seperti NIK. Setelah KK dibuat, tautkan anggota
+    BARU v5.0. no_kk dienkripsi AES-256 + blind index HMAC-SHA256 berkunci
+    (no_kk_hash), pola sama seperti NIK. Setelah KK dibuat, tautkan anggota
     lewat POST /families/{id}/members atau isi family_id saat create/update
     citizen.
   operationId: createFamily

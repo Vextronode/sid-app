@@ -22,7 +22,7 @@
 - Laravel Sanctum SPA cookie (HttpOnly) + XSRF token (`X-XSRF-TOKEN`); frontend tidak menyimpan token di localStorage.
 - Middleware grup: `auth:sanctum`, `account.active` (403 `account_inactive`), `password.changed` (403 `password_change_required` kecuali `GET /api/user`, `PUT /api/profile/password`, `/logout`), lalu `role:` per grup (403 `role_forbidden`). Role dibaca dari DB setiap request, sehingga perubahan peran (rotasi/turun jabatan) langsung berlaku tanpa memutus sesi; FE memakai `role_forbidden` untuk mengalihkan ke dashboard peran baru. Konteks resource di Policy (`LetterPolicy`, `OfficialPolicy`, `RegionPolicy`) dan Service.
 - Login dengan username; throttle 5 percobaan gagal per `username|IP`, lockout 1 jam; percobaan gagal dicatat `Log::warning` (username, IP, user agent).
-- Register: rate limit 5/menit per IP dan 10/jam per hash NIK; wajib NIK warga aktif + foto wajah dari kamera. Akun dibuat **nonaktif** dan baru aktif setelah petugas wilayah mencocokkan foto dengan warga yang dikenalnya. Semua kegagalan identitas dijawab satu pesan yang sama (tahan enumerasi NIK); NIK yang ditolak 3 kali diblokir dari pendaftaran online dan hanya dapat diaktifkan manual Staf SIDUTama di kantor desa.
+- Register: rate limit 5/menit per IP dan 10/jam per NIK (kunci cache berupa blind index berkunci, NIK tidak tersimpan apa adanya); wajib NIK warga aktif + foto wajah dari kamera. Akun dibuat **nonaktif** dan baru aktif setelah petugas wilayah mencocokkan foto dengan warga yang dikenalnya. Semua kegagalan identitas dijawab satu pesan yang sama (tahan enumerasi NIK); NIK yang ditolak 3 kali diblokir dari pendaftaran online dan hanya dapat diaktifkan manual Staf SIDUTama di kantor desa.
 - Lupa kata sandi: tautan email (akun ber-email), atau NIK + tanggal lahir yang disetujui Staf SIDUTama desa yang sama (throttle 5/menit per IP dan 5/jam per NIK). Kegagalan dijawab pesan yang sama; hanya pemegang token klaim (hash disimpan server, token di browser pengaju) yang dapat membuat kata sandi baru, maks 24 jam setelah disetujui. Akun Staf SIDUTama dikecualikan (pemulihan CLI).
 - API integrasi pihak ketiga (`/api/integrations/v1`): bearer token milik `IntegrationClient` (guard `integration`), ditolak di route internal dan sebaliknya; hak per endpoint lewat Sanctum abilities; 60 request/menit per client; aksi menu Integrasi Staf SIDUTama mewajibkan kata sandi ulang.
 - Session lifetime 120 menit (`SESSION_LIFETIME`), driver database.
@@ -39,12 +39,14 @@
 **Data at Rest (Aktif)**
 
 - Password: Argon2id (`HASH_DRIVER=argon2id`).
-- Field terenkripsi (`$casts encrypted`, AES-256-CBC): `citizens.nik`, `families.no_kk`, `families.family_address`, `letters.applicant_nik`, `letters.applicant_address`, nomor akta & disabilitas warga, kontak `citizen_businesses`, serta kontak/riwayat kerja/kontrak `migrant_workers`. `citizens.address` tidak dienkripsi.
+- Field terenkripsi (`$casts encrypted`, AES-256-CBC): `citizens.nik`, `families.no_kk`, `families.family_address`, `letters.applicant_nik`, `letters.applicant_address`, `letter_signatures.target_nik` (NIK saksi), nomor akta & disabilitas warga, kontak `citizen_businesses`, serta kontak/riwayat kerja/kontrak `migrant_workers`. `citizens.address` tidak dienkripsi.
+- Pencarian NIK dan No KK memakai blind index berkunci HMAC-SHA256 (`nik_hash`, `nik_prefix6_hash`, `nik_prefix12_hash`, `no_kk_hash`, `target_nik_hash`; rincian di TDD-03 S5). Kuncinya `BLIND_INDEX_KEY`, terpisah dari `APP_KEY` dan tidak pernah disimpan di database, sehingga dump database tidak cukup untuk menebak NIK dengan mencoba semua kemungkinan nilainya. Kunci turunan per jenis index (HKDF) membuat index NIK lengkap, prefix NIK, dan No KK tidak bisa dicocokkan satu sama lain. Kolom hash tidak keluar lewat API dan tidak dicatat di audit.
 - NIK / No. KK pihak lain di isian surat dikirim tersamar di API (`LetterIdentityMask`); nilai utuh dibuka lewat tombol lihat yang tercatat.
 - Berkas privat di disk `private_uploads` (lampiran surat, hasil dari instansi, foto pendaftaran akun dan foto permintaan ganti foto) hanya dilayani lewat endpoint terautentikasi dengan cek path folder dan `X-Content-Type-Options: nosniff`. Tidak ada TTD digital maupun stempel digital yang disimpan.
 - Berkas publik (disk `public`): logo & foto beranda desa, foto pejabat, foto anggota organisasi desa, foto profil akun warga, thumbnail berita — sengaja publik untuk halaman publik dan avatar header. Halaman publik organisasi hanya mengirim nama dan foto (tanpa WA/catatan).
 - `family_socioeconomics` belum dienkripsi (keputusan terbuka).
 - `APP_KEY` di `.env`; entrypoint Docker gagal bila kosong dan tidak pernah membuat ulang key.
+- `BLIND_INDEX_KEY` di `.env` (dibuat `php artisan blind-index:key`); `deploy.sh` menolak deploy dan entrypoint Docker gagal bila kosong, dan di luar Docker aplikasi gagal dengan pesan jelas saat blind index dipakai tanpa kunci. Kunci dapat dirotasi tanpa kunci lama: isi kunci baru lalu `blind-index:rehash` dengan layanan penulis dihentikan (`deploy.sh --rehash`).
 
 **Backend Security (Aktif)**
 
@@ -78,7 +80,7 @@
 | Akses data sensitif (membuka NIK / No KK utuh warga, KK, pemohon, atau isian surat) | activity log event `identity_viewed` (`IdentityRevealService`; dibatasi 60/menit) | **Aktif** |
 | CRUD data warga/KK manual, impor Excel, data sosio-ekonomi KK | activity log `citizen` / `family` (`PopulationAuditService`), event `created`/`updated`/`deleted`/`imported`/`socioeconomic_updated`; field berubah + nilai lama/baru, NIK/No KK/alamat KK disamarkan; dilihat di menu **Log Aktivitas**; tidak dibersihkan otomatis (bukti bila ada sengketa) | **Aktif** |
 
-**Backup & Recovery** — **Di luar source** (jadwal, enkripsi, dan lokasi backup tidak diatur aplikasi).
+**Backup & Recovery** — **Di luar source** (jadwal, enkripsi, dan lokasi backup tidak diatur aplikasi). Aturan yang berlaku apa pun prosedurnya: `BLIND_INDEX_KEY` tidak disimpan atau disalin ke tempat yang sama dengan berkas backup database. Setelah restore dump dari instance lain, jalankan `blind-index:rehash` (otomatis di `reset-demo.sh`).
 
 ### 1.2. Infrastruktur & Deployment
 
@@ -119,7 +121,8 @@
 | Pendaftaran memakai NIK orang lain | Penyerang mengetahui NIK warga | Foto wajah diperiksa petugas wilayah sebelum akun aktif; pesan gagal seragam; 3 penolakan memblokir NIK dari pendaftaran online |
 | Lupa sandi disalahgunakan | Penyerang tahu NIK + tanggal lahir korban | Wajib persetujuan Staf SIDUTama desa yang sama; token klaim hanya di perangkat pengaju; berlaku 24 jam; pengajuan baru menggantikan yang lama |
 | Token integrasi bocor | Pihak lain memanggil API integrasi | Token per client dengan ability terbatas, rate limit, dapat dirotasi/dicabut dan client dinonaktifkan dari menu Integrasi |
-| Database bocor | Akses DB langsung | Enkripsi field sensitif (TDD-03 S5) |
+| Database bocor | Akses DB langsung | Enkripsi field sensitif (TDD-03 S5); index pencarian NIK/No KK berupa HMAC berkunci, sehingga dump tidak bisa dicocokkan dengan tebakan NIK tanpa `BLIND_INDEX_KEY` |
+| Kunci blind index bocor | Penyerang memegang dump database dan `BLIND_INDEX_KEY` | Kunci disimpan terpisah dari backup; rotasi kunci + `blind-index:rehash` membuat index lama tidak berguna (kunci lama tidak diperlukan) |
 | Penyalahgunaan permintaan saksi | Spam/enumerasi NIK | Jawaban seragam, rate limit penolakan, blokir, kata sandi saat setuju |
 | Tanda tangan dipalsukan | PDF unduhan dicetak lalu diberi TTD palsu | PDF unduhan sengaja tanpa TTD/stempel; surat sah hanya cetakan ber-TTD & stempel basah dari kantor desa, nomor surat dapat dicek ke desa |
 | XSS lewat isian surat | Isian berisi HTML/skrip masuk PDF | Escape semua nilai isian sebelum disisipkan template |

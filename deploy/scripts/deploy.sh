@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Deploy SID berdasarkan tag image (dibangun CI, di-pull dari registry).
-#   bash deploy/scripts/deploy.sh <tag> [--build] [--migrate] [--yes] [--no-pull] [--db local|neon]
+#   bash deploy/scripts/deploy.sh <tag> [--build] [--migrate] [--rehash] [--yes] [--no-pull] [--db local|neon]
 #
 #   --build     bangun image di mesin ini dari source repo (tanpa GHCR/CI); Node/PHP hanya di Docker
 #   --migrate   jalankan migrasi (daftar pending + konfirmasi) dengan image baru sebelum up
 #               (deploy pertama mode local: migrasi otomatis tanpa konfirmasi)
+#   --rehash    rilis yang memuat migrasi blind index (menyiratkan --migrate): sid_api, sid_worker,
+#               dan sid_scheduler dihentikan, lalu migrasi + blind-index:rehash dengan image baru,
+#               baru kemudian up. Rollback otomatis ke tag lama dilewati (kode lama tidak cocok
+#               dengan index baru). Wajib bila ada migrasi blind index yang pending.
 #   --yes       tanpa konfirmasi interaktif
 #   --no-pull   pakai image yang sudah ada di mesin (uji/offline); tetap dicek keberadaannya
 #   --db MODE   local (default / mode terakhir) atau neon (fallback)
@@ -17,12 +21,13 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
-  sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 }
 
 TAG=""
 DO_MIGRATE=0
+DO_REHASH=0
 DO_PULL=1
 DO_BUILD=0
 FIRST_DEPLOY=0
@@ -30,6 +35,7 @@ DB_MODE_ARG=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --migrate) DO_MIGRATE=1 ;;
+    --rehash) DO_REHASH=1; DO_MIGRATE=1 ;;
     --yes) SID_ASSUME_YES=1 ;;
     --no-pull) DO_PULL=0 ;;
     --build) DO_BUILD=1; DO_PULL=0 ;;
@@ -79,6 +85,8 @@ check_placeholders "$SID_CONFIG_DIR/compose.env"
 check_placeholders "$SID_ENV_FILE"
 [ -n "$SID_REGISTRY" ] || die "SID_REGISTRY kosong di compose.env."
 [ -n "$(env_get "$SID_ENV_FILE" APP_KEY)" ] || die "APP_KEY kosong di $SID_ENV_FILE."
+[ -n "$(env_get "$SID_ENV_FILE" BLIND_INDEX_KEY)" ] \
+  || die "BLIND_INDEX_KEY kosong di $SID_ENV_FILE. Buat sekali (format sama dengan APP_KEY), simpan terpisah dari backup DB."
 
 if [ "$MODE" = "local" ]; then
   [ "$(env_get "$SID_ENV_FILE" DB_HOST)" = "sid_db" ] || die "mode local: DB_HOST harus sid_db."
@@ -153,6 +161,11 @@ if [ "$DO_MIGRATE" -eq 1 ]; then
     DB_EMPTY=1
     info "tabel migrations belum ada (DB belum pernah dimigrasi): SEMUA migrasi akan dijalankan."
   fi
+  # Migrasi blind index pada DB berisi data: index lama harus dihitung ulang sebelum aplikasi
+  # melayani request (pencarian kosong, impor ganda), dan kode lama tidak boleh menulis di sela-selanya.
+  if [ "$DO_REHASH" -eq 0 ] && [ "$DB_EMPTY" -eq 0 ] && printf '%s' "$status_out" | grep -q "blind_index"; then
+    die "ada migrasi blind index yang pending; ulangi dengan --rehash. Stack tidak disentuh."
+  fi
   if [ "$FIRST_DEPLOY" -eq 1 ]; then
     : # deploy pertama mode local: migrasi otomatis tanpa konfirmasi.
   elif [ "$DB_EMPTY" -eq 1 ] && [ -n "$PREV_TAG" ]; then
@@ -161,12 +174,28 @@ if [ "$DO_MIGRATE" -eq 1 ]; then
     warn "sudah pernah deploy ($PREV_TAG) tetapi DB (mode $MODE) KOSONG. Kemungkinan volume DB hilang atau DB_* menunjuk ke database yang salah."
     SID_ASSUME_YES=0 confirm "Yakin memigrasi DB kosong ini dari nol dengan image $TAG?" ya \
       || die "migrasi dibatalkan; stack tidak disentuh. Periksa volume/konfigurasi DB."
+  elif [ "$DO_REHASH" -eq 1 ]; then
+    confirm "Hentikan sid_api/sid_worker/sid_scheduler, lalu migrate --force + blind-index:rehash dengan image $TAG?" ya \
+      || die "migrasi dibatalkan pengguna; stack tidak disentuh."
   else
     confirm "Jalankan migrate --force dengan image $TAG?" ya || die "migrasi dibatalkan pengguna; stack tidak disentuh."
   fi
+  STOPPED_NOTE=""
+  if [ "$DO_REHASH" -eq 1 ]; then
+    info "menghentikan sid_api, sid_worker & sid_scheduler (tidak ada penulisan selama migrasi + rehash)..."
+    dc stop sid_api sid_worker sid_scheduler || die "gagal menghentikan layanan penulis; migrasi dibatalkan."
+    log_line "layanan penulis dihentikan untuk rehash tag=$TAG"
+    STOPPED_NOTE=" Layanan penulis MASIH BERHENTI."
+  fi
   dc run --rm --no-deps -T ${run_env[@]+"${run_env[@]}"} sid_api php artisan migrate --force \
-    || die "migrasi gagal; stack aplikasi tidak diganti (periksa log di atas)."
+    || die "migrasi gagal; stack aplikasi tidak diganti (periksa log di atas).$STOPPED_NOTE"
   log_line "migrasi OK tag=$TAG mode=$MODE"
+  if [ "$DO_REHASH" -eq 1 ]; then
+    info "blind-index:rehash (image $TAG)..."
+    dc run --rm --no-deps -T ${run_env[@]+"${run_env[@]}"} sid_api php artisan blind-index:rehash --force \
+      || die "blind-index:rehash gagal; layanan penulis MASIH BERHENTI. Rehash aman diulang: perbaiki penyebabnya, lalu deploy ulang $TAG dengan --rehash."
+    log_line "rehash OK tag=$TAG mode=$MODE"
+  fi
 fi
 
 # ---------- Up ----------
@@ -198,6 +227,12 @@ fi
 # ---------- Rollback otomatis ----------
 warn "deploy $TAG GAGAL."
 log_line "deploy GAGAL tag=$TAG mode=$MODE"
+# Setelah rehash, index sudah HMAC dan skema sudah berubah: kode tag lama akan mencari dengan
+# hash lama (pencarian kosong, impor ganda), jadi stack lama tidak dinyalakan otomatis.
+if [ "$DO_REHASH" -eq 1 ]; then
+  log_line "rollback otomatis DILEWATI (deploy --rehash) tag=$TAG"
+  die "deploy $TAG gagal setelah migrasi + rehash blind index. Rollback otomatis DILEWATI: kode ${PREV_TAG:-lama} tidak cocok dengan index baru. Periksa: bash deploy/scripts/lib.sh logs --tail 100, perbaiki, lalu deploy ulang $TAG."
+fi
 ROLLBACK_TAG="$PREV_TAG"
 if [ -z "$ROLLBACK_TAG" ] || [ "$ROLLBACK_TAG" = "$TAG" ]; then
   ROLLBACK_TAG="$(state_get previous_tag)"

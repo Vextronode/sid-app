@@ -116,7 +116,7 @@ class PopulationAuditObserverTest extends TestCase
         ]));
 
         $this->assertSame(0, Activity::query()->count());
-        $this->assertSame(hash('sha256', '3201011234560009'), $citizen->nik_hash);
+        $this->assertSame($this->nikHash('3201011234560009'), $citizen->nik_hash);
     }
 
     public function test_demo_seeder_run_on_its_own_does_not_log(): void

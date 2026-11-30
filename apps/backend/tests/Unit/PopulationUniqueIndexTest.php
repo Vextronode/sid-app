@@ -79,7 +79,7 @@ class PopulationUniqueIndexTest extends TestCase
         $user = $this->makeStafSidActor($existing->village_id);
 
         $repository = Mockery::mock(CitizenRepository::class)->makePartial();
-        $repository->shouldReceive('findByNikHash')->andReturnNull();
+        $repository->shouldReceive('findByNik')->once()->andReturnNull();
         $service = new CitizenService($repository, new PopulationAuditService, new AuditContext, new ReferenceRepository);
 
         $this->assertValidationErrorOn('nik', fn () => $service->create($this->citizenData(['nik' => '3207010101900001']), $user));
@@ -92,7 +92,7 @@ class PopulationUniqueIndexTest extends TestCase
         $user = $this->makeStafSidActor($existing->village_id);
 
         $repository = Mockery::mock(FamilyRepository::class)->makePartial();
-        $repository->shouldReceive('findByNoKkHash')->andReturnNull();
+        $repository->shouldReceive('findByNoKk')->once()->andReturnNull();
         $service = new FamilyService($repository);
 
         $this->assertValidationErrorOn('no_kk', fn () => $service->create([

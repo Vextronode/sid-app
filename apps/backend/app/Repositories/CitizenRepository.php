@@ -3,8 +3,10 @@
 namespace App\Repositories;
 
 use App\Models\Citizen;
+use App\Support\BlindIndex;
 use App\Support\PopulationScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 class CitizenRepository
@@ -19,10 +21,10 @@ class CitizenRepository
     /**
      * Daftar warga satu desa, berpaginasi; pencarian dan filter
      * Dusun/RW/RT dijalankan di database. RW dan Dusun dibaca lewat RT
-     * warga agar mengikuti hierarki wilayah. NIK terenkripsi sehingga tidak
-     * bisa dicari sebagian: 16 digit dicocokkan lewat nik_hash, teks lain
-     * dicari di nama. $scope (opsional) mempersempit ke wilayah pembaca
-     * (Data Penduduk RT/RW/Kadus).
+     * warga agar mengikuti hierarki wilayah. Pencarian berupa angka dicari
+     * di NIK lewat blind index (whereNikMatches), teks lain di nama. $scope
+     * (opsional) mempersempit ke wilayah pembaca (Data Penduduk RT/RW/Kadus)
+     * dan diterapkan sebelum pencarian.
      *
      * @param  array{search?: ?string, hamlet_id?: int|string|null, rw_id?: int|string|null, rt_id?: int|string|null, per_page?: int|string|null}  $filters
      */
@@ -34,8 +36,8 @@ class CitizenRepository
             ->where('village_id', $villageId)
             ->when($scope, fn ($query) => $scope->apply($query))
             ->when($search !== '', function ($query) use ($search) {
-                if (preg_match('/^\d{16}$/', $search)) {
-                    return $query->where('nik_hash', hash('sha256', $search));
+                if (ctype_digit($search)) {
+                    return $this->whereNikMatches($query, $search);
                 }
 
                 return $query->whereRaw(
@@ -60,13 +62,61 @@ class CitizenRepository
     }
 
     /**
+     * Pencarian NIK tanpa dekripsi massal (NIK tersimpan terenkripsi):
+     *  - 16 digit: nik_hash;
+     *  - tepat 6 digit (kode kecamatan): nik_prefix6_hash;
+     *  - 12-15 digit: nik_prefix12_hash dari 12 digit pertama, lalu NIK
+     *    kandidat didekripsi dan dicocokkan dengan seluruh input.
+     * Bila index prefix dipotong (BLIND_INDEX_PREFIX_BITS), hasil 6 dan 12
+     * digit juga hanya kandidat dan ikut dicocokkan ulang. Panjang lain
+     * ditolak IndexCitizenRequest; di sini tidak cocok dengan apa pun.
+     *
+     * @param  Builder<Citizen>  $query  sudah dibatasi desa dan cakupan pembaca
+     * @return Builder<Citizen>
+     */
+    private function whereNikMatches(Builder $query, string $digits): Builder
+    {
+        $length = strlen($digits);
+
+        if ($length === 16) {
+            return $query->whereNik($digits);
+        }
+
+        $prefix = match (true) {
+            $length === 6 => 6,
+            $length >= 12 && $length < 16 => 12,
+            default => null,
+        };
+
+        if ($prefix === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $index = app(BlindIndex::class);
+        $column = $query->qualifyColumn("nik_prefix{$prefix}_hash");
+        $hash = $index->nikPrefix($digits, $prefix);
+
+        if ($length === $prefix && ! $index->truncatesPrefix()) {
+            return $query->where($column, $hash);
+        }
+
+        $ids = (clone $query)
+            ->where($column, $hash)
+            ->get(['id', 'nik'])
+            ->filter(fn (Citizen $citizen): bool => str_starts_with((string) $citizen->nik, $digits))
+            ->modelKeys();
+
+        return $query->whereKey($ids);
+    }
+
+    /**
      * Warga aktif desa ini ber-NIK tersebut (pencarian lewat nik_hash).
      */
     public function findActiveInVillageByNik(string $villageId, string $nik): ?Citizen
     {
         return Citizen::query()
             ->where('village_id', $villageId)
-            ->where('nik_hash', hash('sha256', $nik))
+            ->whereNik($nik)
             ->where('is_active', true)
             ->with('family:id,no_kk')
             ->first();
@@ -79,14 +129,15 @@ class CitizenRepository
     {
         return Citizen::query()
             ->where('village_id', $villageId)
-            ->where('nik_hash', hash('sha256', $nik))
+            ->whereNik($nik)
             ->with('family:id,no_kk')
             ->first();
     }
 
-    public function findByNikHash(string $nikHash): ?Citizen
+    /** Warga ber-NIK ini (16 digit) di desa mana pun, lewat blind index. */
+    public function findByNik(string $nik): ?Citizen
     {
-        return Citizen::query()->where('nik_hash', $nikHash)->first();
+        return Citizen::query()->whereNik($nik)->first();
     }
 
     public function findOrFail(string $id): Citizen

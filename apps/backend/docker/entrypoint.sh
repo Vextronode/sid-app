@@ -25,6 +25,7 @@ fail() {
 
 # 1. Validasi env wajib (gagal cepat).
 [ -n "${APP_KEY:-}" ] || fail "APP_KEY kosong. Isi APP_KEY (base64:...) di file env; jangan dibuat ulang setelah dipakai."
+[ -n "${BLIND_INDEX_KEY:-}" ] || fail "BLIND_INDEX_KEY kosong. Isi BLIND_INDEX_KEY (base64:..., terpisah dari APP_KEY) di file env; mengganti kunci wajib diikuti blind-index:rehash."
 if [ "${DB_CONNECTION:-pgsql}" = "pgsql" ]; then
   for v in DB_HOST DB_PORT DB_DATABASE DB_USERNAME DB_PASSWORD; do
     eval "val=\${$v:-}"

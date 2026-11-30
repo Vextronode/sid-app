@@ -84,7 +84,7 @@ class RwControllerTest extends TestCase
         Citizen::create([
             'village_id' => $village->id,
             'nik' => '3218030101010002',
-            'nik_hash' => hash('sha256', '3218030101010002'),
+            'nik_hash' => $this->nikHash('3218030101010002'),
             'name' => 'Warga Aktif RW',
             'date_of_birth' => '1990-01-01',
             'gender' => 'L',

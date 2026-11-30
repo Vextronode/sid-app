@@ -61,7 +61,7 @@ class OfficialAssignmentService
 
         $citizen = Citizen::query()
             ->where('village_id', $actor->village_id)
-            ->where('nik_hash', hash('sha256', $nik))
+            ->whereNik($nik)
             ->first();
 
         if ($citizen === null) {
@@ -194,7 +194,7 @@ class OfficialAssignmentService
             }
 
             $citizen = Citizen::query()
-                ->where('nik_hash', hash('sha256', $data['nik']))
+                ->whereNik($data['nik'])
                 ->lockForUpdate()
                 ->first();
 

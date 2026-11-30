@@ -63,6 +63,12 @@ else
   gfail "DB_DATABASE='$DB_NAME' tidak valid/terlarang."
 fi
 if [[ "$DB_USER" =~ ^[A-Za-z0-9_]+$ ]]; then gok "DB_USERNAME valid"; else gfail "DB_USERNAME tidak valid."; fi
+# Index di dump dihitung ulang dengan kunci instance ini setelah restore.
+if [ -f "$ENV_FILE" ] && [ -n "$(env_get "$ENV_FILE" BLIND_INDEX_KEY)" ]; then
+  gok "BLIND_INDEX_KEY terisi"
+else
+  gfail "BLIND_INDEX_KEY kosong di sid.env."
+fi
 
 # Dump + checksum.
 if [ -n "$DUMP_ARG" ]; then
@@ -129,21 +135,26 @@ psql_admin() {
 }
 
 log_line "reset mulai db=$DB_NAME dump=$(basename "$DUMP") tag=$tag"
-info "1/5 hentikan sid_api, sid_scheduler & sid_worker..."
+info "1/6 hentikan sid_api, sid_scheduler & sid_worker..."
 # Scheduler & worker ikut dihentikan agar tidak menyentuh DB selama di-drop/restore.
 dc stop sid_api sid_scheduler sid_worker
 
-info "2/5 DROP DATABASE $DB_NAME WITH (FORCE)..."
+info "2/6 DROP DATABASE $DB_NAME WITH (FORCE)..."
 psql_admin -c "DROP DATABASE IF EXISTS \"$DB_NAME\" WITH (FORCE);"
 
-info "3/5 CREATE DATABASE $DB_NAME OWNER $DB_USER..."
+info "3/6 CREATE DATABASE $DB_NAME OWNER $DB_USER..."
 psql_admin -c "CREATE DATABASE \"$DB_NAME\" OWNER \"$DB_USER\";"
 
-info "4/5 pg_restore (dump dialirkan lewat stdin)..."
+info "4/6 pg_restore (dump dialirkan lewat stdin)..."
 docker exec -i "$SID_C_DB" pg_restore -U "$DB_USER" -d "$DB_NAME" --no-owner --no-acl --exit-on-error < "$DUMP" \
   || die "pg_restore gagal. DB $DB_NAME mungkin kosong/sebagian; ulangi reset-demo.sh. sid_api masih berhenti."
 
-info "5/5 nyalakan sid_api, sid_scheduler & sid_worker..."
+# Dump bisa dibuat dengan BLIND_INDEX_KEY lain: index dihitung ulang sebelum layanan menyala.
+info "5/6 blind-index:rehash (kunci blind index instance ini)..."
+dc run --rm --no-deps -T sid_api php artisan blind-index:rehash --force \
+  || die "blind-index:rehash gagal setelah restore; sid_api masih berhenti. Bila dump dibuat sebelum rilis blind index, buat ulang dengan make-golden.sh."
+
+info "6/6 nyalakan sid_api, sid_scheduler & sid_worker..."
 dc start sid_api sid_scheduler sid_worker || dc up -d --no-deps sid_api sid_scheduler sid_worker
 wait_healthy "$SID_C_API" 180 || die "sid_api tidak sehat setelah reset."
 wait_healthy "$SID_C_WEB" 60 || die "sid_web tidak sehat setelah reset."

@@ -123,9 +123,7 @@ class FamilyService
 
     private function guardDuplicateNoKk(string $noKk): void
     {
-        $hash = hash('sha256', $noKk);
-
-        if ($this->familyRepository->findByNoKkHash($hash)) {
+        if ($this->familyRepository->findByNoKk($noKk)) {
             throw ValidationException::withMessages([
                 'no_kk' => [self::DUPLICATE_NO_KK_MESSAGE],
             ]);

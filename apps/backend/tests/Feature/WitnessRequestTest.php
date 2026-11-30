@@ -9,6 +9,8 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Mockery;
 use Tests\Concerns\BuildsLetterScenario;
@@ -161,6 +163,74 @@ class WitnessRequestTest extends TestCase
         $this->actingAs($this->applicant['user'])
             ->getJson("/api/letters/{$letterId}/supporting-document")
             ->assertNotFound();
+    }
+
+    public function test_witness_nik_is_stored_encrypted_and_never_serialized(): void
+    {
+        $letterId = $this->submit()->assertCreated()->json('data.id');
+        $request = LetterSignature::query()->where('status', 'pending')->firstOrFail();
+
+        $raw = DB::table('letter_signatures')->where('id', $request->id)->value('target_nik');
+        $this->assertNotSame(self::WITNESS_NIK, $raw);
+        $this->assertSame(self::WITNESS_NIK, Crypt::decryptString($raw));
+        $this->assertSame(self::WITNESS_NIK, $request->target_nik);
+        $this->assertArrayNotHasKey('target_nik', $request->toArray());
+        $this->assertArrayNotHasKey('target_nik_hash', $request->toArray());
+
+        $signature = $this->actingAs($this->applicant['user'])
+            ->getJson("/api/letters/{$letterId}")
+            ->assertOk()
+            ->json('data.signatures.0');
+        $this->assertArrayNotHasKey('target_nik', $signature);
+        $this->assertArrayNotHasKey('target_nik_hash', $signature);
+
+        $pending = $this->actingAs($this->witness['user'])
+            ->getJson('/api/signature-requests')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->json('data.0');
+        $this->assertArrayNotHasKey('target_nik', $pending);
+        $this->assertArrayNotHasKey('target_nik_hash', $pending);
+    }
+
+    public function test_replacement_witness_cannot_be_the_applicant(): void
+    {
+        $letterId = $this->submit()->assertCreated()->json('data.id');
+
+        $this->actingAs($this->applicant['user'])
+            ->postJson("/api/letters/{$letterId}/signatures/nik_saksi", ['nik' => $this->applicant['citizen']->nik])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['nik' => 'Saksi tidak boleh pemohon sendiri.']);
+
+        // Permintaan lama tidak dibatalkan oleh pengganti yang ditolak.
+        $this->assertSame(1, LetterSignature::query()->where('status', 'pending')->count());
+    }
+
+    public function test_replacement_witness_keeps_the_new_nik_encrypted(): void
+    {
+        $other = $this->makeCitizenAccount($this->village, null, 'warga', ['nik' => '3207010101900002']);
+        $letterId = $this->submit()->assertCreated()->json('data.id');
+
+        $this->actingAs($this->applicant['user'])
+            ->postJson("/api/letters/{$letterId}/signatures/nik_saksi", ['nik' => '3207010101900002'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'pending');
+
+        $current = LetterSignature::query()->where('status', 'pending')->sole();
+        $this->assertSame('3207010101900002', $current->target_nik);
+        $this->assertSame($other['citizen']->nik_hash, $current->target_nik_hash);
+    }
+
+    public function test_a_resident_cannot_block_their_own_nik(): void
+    {
+        $this->actingAs($this->applicant['user'])
+            ->postJson('/api/signature-blocks', ['nik' => $this->applicant['citizen']->nik])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['nik' => 'Anda tidak dapat memblokir diri sendiri.']);
+
+        $this->actingAs($this->applicant['user'])
+            ->postJson('/api/signature-blocks', ['nik' => self::WITNESS_NIK])
+            ->assertSuccessful();
     }
 
     private function submit()

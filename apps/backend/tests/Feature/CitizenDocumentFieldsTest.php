@@ -112,7 +112,7 @@ class CitizenDocumentFieldsTest extends TestCase
             ->assertJsonPath('data.success_count', 1)
             ->assertJsonPath('data.error_count', 1);
 
-        $citizen = Citizen::query()->where('nik_hash', hash('sha256', '3201012345670011'))->firstOrFail();
+        $citizen = Citizen::query()->where('nik_hash', $this->nikHash('3201012345670011'))->firstOrFail();
         $this->assertSame('S.Kom.', $citizen->title_back);
         $this->assertSame('3207-LT-12051990-0002', $citizen->birth_certificate_number);
         $this->assertTrue($citizen->has_disorder);

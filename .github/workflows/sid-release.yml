@@ -150,6 +150,12 @@ jobs:
             echo "::error::entrypoint tidak menolak APP_KEY kosong"
             exit 1
           fi
+          # ... dan tanpa BLIND_INDEX_KEY (APP_KEY dummy; galat harus menyebut kuncinya, bukan sebab lain).
+          if out="$(docker run --rm -e APP_KEY=base64:dGVzdA== "$img" php artisan --version 2>&1)"; then
+            echo "::error::entrypoint tidak menolak BLIND_INDEX_KEY kosong"
+            exit 1
+          fi
+          grep -q "BLIND_INDEX_KEY kosong" <<< "$out" || { echo "::error::entrypoint gagal karena hal lain: $out"; exit 1; }
 
       - name: Smoke test sid-web
         if: matrix.image == 'sid-web'

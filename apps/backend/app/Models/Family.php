@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\FamilyStatus;
+use App\Support\BlindIndex;
 use Database\Factories\FamilyFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -38,10 +40,7 @@ class Family extends Model
         static::saving(function (Family $family) {
 
             if ($family->isDirty('no_kk')) {
-                $family->no_kk_hash = hash(
-                    'sha256',
-                    $family->no_kk
-                );
+                $family->no_kk_hash = app(BlindIndex::class)->noKk($family->no_kk);
             }
 
             // RW dan Dusun KK (ikut tercetak di surat) selalu induk dari
@@ -53,6 +52,16 @@ class Family extends Model
             }
 
         });
+    }
+
+    /**
+     * KK ber-No KK ini, dicari lewat blind index (no_kk_hash). No KK harus
+     * 16 digit; pemanggil memvalidasinya lebih dulu (BlindIndex menolak
+     * nilai lain).
+     */
+    public function scopeWhereNoKk(Builder $query, string $noKk): Builder
+    {
+        return $query->where('no_kk_hash', app(BlindIndex::class)->noKk($noKk));
     }
 
     public function village(): BelongsTo

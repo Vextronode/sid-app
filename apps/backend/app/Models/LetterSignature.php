@@ -41,6 +41,7 @@ class LetterSignature extends Model
         'method',
         'status',
         'requested_by',
+        'target_nik',
         'target_nik_hash',
         'signer_user_id',
         'signer_name',
@@ -49,7 +50,18 @@ class LetterSignature extends Model
         'response_notes',
     ];
 
+    /** NIK saksi dan blind index-nya tidak pernah ikut diserialisasi. */
+    protected $hidden = [
+        'target_nik',
+        'target_nik_hash',
+    ];
+
+    /**
+     * NIK saksi disimpan terenkripsi (seperti citizens.nik) sebagai sumber
+     * untuk menghitung ulang target_nik_hash saat kunci blind index diganti.
+     */
     protected $casts = [
+        'target_nik' => 'encrypted',
         'expires_at' => 'datetime',
         'responded_at' => 'datetime',
     ];
