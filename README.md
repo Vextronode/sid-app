@@ -69,7 +69,7 @@ Realtime butuh `php artisan reverb:start` dan `queue:work` (event diantrekan). B
 
 Email dikirim lewat API Mailtrap (paket `railsware/mailtrap-php`, mailer `mailtrap-sdk`) secara langsung, tanpa `queue:work`. Web Push selalu diantrekan, jadi butuh `queue:work` (atau `QUEUE_CONNECTION=sync` di lokal). Browser hanya mengizinkan push di HTTPS, `localhost`, atau `127.0.0.1`.
 
-Jangan commit token Mailtrap, `VAPID_PRIVATE_KEY`, `APP_KEY`, atau password database. Kunci publik VAPID memang tertanam di bundle frontend dan aman diketahui publik.
+Jangan commit token Mailtrap, `VAPID_PRIVATE_KEY`, `APP_KEY`, atau password database. Kunci publik VAPID dikirim ke browser lewat `GET /api/push-subscriptions/config` dan memang aman diketahui publik.
 
 ## A. Dev lokal (testing)
 
