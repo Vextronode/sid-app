@@ -135,14 +135,16 @@ Password menggunakan Argon2id. Seluruh role sistem disimpan di tabel ini.
 
 **Tabel: citizens**
 
-Kolom `nik` dienkripsi dengan cast Laravel `encrypted`; `address` disimpan sebagai teks biasa. Pencarian NIK menggunakan `nik_hash` (SHA-256 dari NIK plaintext). Setiap warga tercatat (lokal maupun pendatang) **selalu** punya NIK terverifikasi — tidak ada kategori "warga Non-NIK".
+Kolom `nik` dienkripsi dengan cast Laravel `encrypted`; `address` disimpan sebagai teks biasa. Pencarian NIK menggunakan blind index berkunci (HMAC-SHA256 dengan `BLIND_INDEX_KEY`, lihat "Blind Index NIK dan No KK"): `nik_hash` untuk NIK lengkap, `nik_prefix6_hash` dan `nik_prefix12_hash` untuk pencarian sebagian di Data Penduduk. Setiap warga tercatat (lokal maupun pendatang) **selalu** punya NIK terverifikasi — tidak ada kategori "warga Non-NIK".
 
 | Kolom | Tipe | Constraint | Keterangan |
 |---|---|---|---|
 | id | UUID | PK | Primary key |
 | village_id | UUID | FK → villages.id, NOT NULL | |
 | nik | TEXT | NOT NULL | AES-256 encrypted |
-| nik_hash | VARCHAR(255) | UNIQUE, NOT NULL | SHA-256 dari NIK plaintext, untuk indexing |
+| nik_hash | VARCHAR(255) | UNIQUE, NOT NULL | Blind index NIK lengkap (HMAC-SHA256, label `nik:full`) |
+| nik_prefix6_hash | VARCHAR(64) | NULL, INDEX | Blind index 6 digit awal NIK / kode kecamatan (`nik:prefix6`); dapat dipotong lewat `BLIND_INDEX_PREFIX_BITS` |
+| nik_prefix12_hash | VARCHAR(64) | NULL, INDEX | Blind index 12 digit awal NIK / kode wilayah + tanggal lahir (`nik:prefix12`); dapat dipotong |
 | name | VARCHAR(100) | NOT NULL | |
 | date_of_birth | DATE | NOT NULL | |
 | place_of_birth | VARCHAR(100) | NULL | |
@@ -190,7 +192,7 @@ Sengaja dibuat tipis — hanya berisi data yang sama untuk semua anggota keluarg
 |---|---|---|---|
 | id | UUID | PK | Primary key |
 | no_kk | TEXT | NOT NULL | AES-256 encrypted |
-| no_kk_hash | VARCHAR(255) | UNIQUE, NOT NULL | SHA-256, pola sama seperti `nik`/`nik_hash` |
+| no_kk_hash | VARCHAR(255) | UNIQUE, NOT NULL | Blind index No KK lengkap (HMAC-SHA256, label `no_kk:full`), pola sama seperti `nik`/`nik_hash` |
 | family_address | TEXT | NOT NULL | AES-256 encrypted, alamat resmi sesuai dokumen KK |
 | family_status | ENUM | NOT NULL, DEFAULT 'aktif' | `aktif` \| `pindah` \| `bubar` |
 | village_id | UUID | FK → villages.id, NOT NULL | |
@@ -374,7 +376,7 @@ Master data jenis surat. Struktur (template, isian, aksi data, flow) diisi devel
 
 **Tabel: letters**
 
-Tabel utama sistem. Kolom `applicant_nik` dienkripsi AES-256, `applicant_nik_hash` menyimpan SHA-256 untuk indexing dan pencarian.
+Tabel utama sistem. Kolom `applicant_nik` dienkripsi AES-256. Surat tertaut ke pemohon lewat `citizen_id`, jadi tidak ada index NIK pemohon (kolom `applicant_nik_hash` dihapus).
 
 | Kolom | Tipe | Constraint | Keterangan |
 |---|---|---|---|
@@ -390,7 +392,6 @@ Tabel utama sistem. Kolom `applicant_nik` dienkripsi AES-256, `applicant_nik_has
 | letter_number | VARCHAR(50) | UNIQUE, NULL | Diisi otomatis saat `status = 'approved'` (step `is_final=true`), kecuali jenis surat `issues_letter_number = false` (tetap NULL) |
 | applicant_name | VARCHAR(100) | NOT NULL | |
 | applicant_nik | TEXT | NOT NULL | AES-256 encrypted |
-| applicant_nik_hash | VARCHAR(64) | NOT NULL | SHA-256, untuk indexing & pencarian |
 | applicant_address | TEXT | NULL | AES-256 encrypted |
 | purpose | TEXT | NULL | Kolom legacy; pengajuan baru selalu NULL (keperluan menjadi isian `payload` bila dibutuhkan) |
 | payload | JSON | NULL | Isian form sesuai `letter_types.form_fields` |
@@ -535,7 +536,8 @@ Satu baris per percobaan mencatat saksi/persetujuan pada surat (tidak ada TTD di
 | method | VARCHAR(20) | NOT NULL | `consent` (warga ber-akun) \| `rt_check` (tanpa akun, diverifikasi RT) \| `manual` (di luar data penduduk) |
 | status | VARCHAR(20) | DEFAULT 'pending' | `pending` \| `signed` \| `rejected` \| `expired` \| `cancelled` |
 | requested_by | UUID | FK → users.id, ON DELETE CASCADE | Pemohon |
-| target_nik_hash | VARCHAR(64) | NULL | SHA-256 NIK saksi yang diminta |
+| target_nik | TEXT | NULL | NIK saksi, AES-256 encrypted; sumber untuk menghitung ulang `target_nik_hash` saat kunci diganti. NULL hanya pada saksi manual lama yang sudah diganti dan tidak terpulihkan |
+| target_nik_hash | VARCHAR(64) | NULL | Blind index NIK saksi, kunci yang sama dengan `citizens.nik_hash` (`nik:full`) sehingga permintaan cocok dengan akun saksi tanpa dekripsi |
 | signer_user_id | UUID | FK → users.id, NULL, ON DELETE SET NULL | |
 | signer_name | VARCHAR(100) | NULL | |
 | expires_at | TIMESTAMP | NULL | Batas permintaan (`LETTER_SIGNATURE_REQUEST_TTL_DAYS`, default 3 hari) |
@@ -977,7 +979,6 @@ Status: ✅ Aktif = ada di migration; 📋 Planned = rencana, belum di migration
 | idx_letters_flow_step | (flow_id, current_step_order) | ✅ Aktif | Resolve step aktif, paling kritis |
 | idx_letters_overdue | is_overdue | ✅ Aktif | Filter overdue |
 | idx_letters_status_expires | (status, expires_at) | ✅ Aktif | Kandidat pengingat masa berlaku (`approved`, `expires_at` ≤ sekarang + 31 hari) |
-| (auto) | applicant_nik_hash | ✅ Aktif | Pencarian NIK pemohon |
 | (auto unique) | letter_number | ✅ Aktif | Nomor surat unik |
 | idx_letters_submitter_created | (submitted_by, created_at) | ✅ Aktif (performa) | Daftar "surat saya" terbaru |
 | idx_letters_citizen | citizen_id | ✅ Aktif (performa) | Join ke citizens |
@@ -1018,7 +1019,9 @@ Status: ✅ Aktif = ada di migration; 📋 Planned = rencana, belum di migration
 
 | Index | Kolom | Status | Alasan |
 |---|---|---|---|
-| (auto unique) | nik_hash | ✅ Aktif | Validasi & pencarian NIK |
+| (auto unique) | nik_hash | ✅ Aktif | Validasi & pencarian NIK lengkap |
+| citizens_nik_prefix6_hash_index | nik_prefix6_hash | ✅ Aktif | Pencarian 6 digit kode kecamatan (Data Penduduk) |
+| citizens_nik_prefix12_hash_index | nik_prefix12_hash | ✅ Aktif | Pencarian 12-15 digit awal NIK (Data Penduduk) |
 | idx_citizens_village_active | (village_id, is_active) | ✅ Aktif (performa) | Daftar & jumlah warga aktif per desa |
 | idx_citizens_rt | rt_id | ✅ Aktif (performa) | Scope RT, filter daftar warga |
 | idx_citizens_hamlet | hamlet_id | ✅ Aktif (performa) | Scope Kadus |
@@ -1104,36 +1107,49 @@ Sistem mengelola data kependudukan warga (NIK, alamat) yang termasuk kategori da
 | letters | applicant_nik | NIK pemohon dalam permohonan surat |
 | letters | applicant_address | Alamat pemohon dalam permohonan surat |
 | users | password | Hash Argon2id (one-way hash, bukan enkripsi) |
-| letter_signatures | target_nik_hash | SHA-256 NIK target permintaan saksi (NIK plaintext tidak disimpan) |
+| letter_signatures | target_nik | NIK saksi; sumber untuk menghitung ulang blind index `target_nik_hash` |
 | citizen_businesses | email, phone | Kontak usaha warga, dikirim ke Cimart bila warga mendaftar |
 | migrant_workers | phone, email, work_history, guardian_address/phone/email, employer_address/contact, salary_facilities | Kontak, riwayat kerja, dan data kontrak CPMI |
 | password_reset_requests | claim_token_hash | SHA-256 token klaim (bukan enkripsi; token asli tidak disimpan) |
 
 Berkas privat (lampiran surat, hasil dari instansi, foto pendaftaran akun dan permintaan ganti foto) disimpan tidak terenkripsi di disk `private_uploads` (`storage/app/private`) dan hanya dilayani lewat endpoint terautentikasi. `letters.snapshot` menyimpan nama pejabat (dan NIK pejabat formulir Layanan Kependudukan yang memang tercetak), tanpa gambar TTD/stempel.
 
-**Strategi Dual-Column**
+**Blind Index NIK dan No KK**
 
-Kolom terenkripsi tidak dapat di-index secara langsung karena setiap proses enkripsi menghasilkan ciphertext berbeda meski plaintext sama. Untuk tetap mendukung pencarian:
+Kolom terenkripsi tidak dapat di-index secara langsung karena setiap proses enkripsi menghasilkan ciphertext berbeda meski plaintext sama. Pencarian memakai kolom pendamping berisi *blind index*: HMAC-SHA256 berkunci dari nilai asal, ditulis sebagai hex huruf kecil (64 karakter).
+
+Hash tanpa kunci (mis. SHA-256 biasa) tidak cukup untuk NIK dan No KK: keduanya berstruktur (kode wilayah, tanggal lahir, nomor urut), sehingga seluruh kemungkinan nilainya bisa dicoba dan dicocokkan dengan dump database dalam waktu singkat. Dengan HMAC, penebakan seperti itu memerlukan `BLIND_INDEX_KEY`, yang tidak pernah disimpan di database.
 
 | Kolom | Isi | Fungsi |
 |---|---|---|
-| nik / applicant_nik | AES-256 ciphertext | Penyimpanan aman, hanya bisa dibaca via Eloquent |
-| nik_hash / applicant_nik_hash | SHA-256 dari NIK plaintext | Indexing & pencarian, tidak bisa di-reverse |
+| nik / applicant_nik / letter_signatures.target_nik | AES-256 ciphertext | Penyimpanan aman, hanya bisa dibaca via Eloquent |
+| citizens.nik_hash, letter_signatures.target_nik_hash | HMAC NIK lengkap (`nik:full`) | Validasi unik & pencarian NIK; permintaan saksi dicocokkan dengan akun tanpa dekripsi |
+| citizens.nik_prefix6_hash | HMAC 6 digit awal NIK (`nik:prefix6`) | Pencarian kode kecamatan di Data Penduduk |
+| citizens.nik_prefix12_hash | HMAC 12 digit awal NIK (`nik:prefix12`) | Pencarian 12-15 digit awal di Data Penduduk |
 | no_kk (families) | AES-256 ciphertext | Penyimpanan aman No KK, pola sama dengan NIK |
-| no_kk_hash (families) | SHA-256 dari No KK plaintext | Indexing & pencarian No KK, tidak bisa di-reverse |
+| no_kk_hash (families) | HMAC No KK lengkap (`no_kk:full`) | Validasi unik & pencarian No KK |
+
+- **Kunci turunan per jenis index:** `hash_hkdf('sha256', BLIND_INDEX_KEY, 32, 'sid:bidx:v1:<label>')`, sehingga index NIK lengkap, prefix NIK, dan No KK tidak bisa dicocokkan satu sama lain. Kunci rate limiter (`register`, `password-reset-request`) memakai label `ratelimit`. Implementasi: `App\Support\BlindIndex`, scope `Citizen::whereNik()` dan `Family::whereNoKk()`.
+- **Pencarian Data Penduduk** (`CitizenRepository`, setelah `PopulationScope` membatasi wilayah pembaca): teks dicari di nama; 16 digit lewat `nik_hash`; tepat 6 digit lewat `nik_prefix6_hash`; 12-15 digit lewat `nik_prefix12_hash` lalu NIK kandidat didekripsi dan dicocokkan dengan seluruh input. 1-5, 7-11, dan lebih dari 16 digit ditolak `422` (`IndexCitizenRequest`), karena satu-satunya cara melayaninya adalah mendekripsi seluruh warga sekecamatan. Pencarian KK dan pelanggan notifikasi tetap 16 digit.
+- **Pemotongan prefix:** `BLIND_INDEX_PREFIX_BITS` (kelipatan 4; kosong = tidak dipotong) memotong kedua index prefix agar setiap nilai index dimiliki lebih banyak warga. Hasil pencarian prefix lalu diperlakukan sebagai kandidat yang dicocokkan ulang setelah dekripsi. Index lengkap tidak pernah dipotong karena dipakai unique constraint.
+- **Kolom hash tidak pernah keluar lewat API** dan tidak dicatat di jejak audit (`PopulationAuditService::IGNORED_FIELDS`; `LetterSignature` menyembunyikan `target_nik` dan `target_nik_hash`).
+- **Hitung ulang:** `php artisan blind-index:rehash` menghitung ulang semua index dari nilai asal yang didekripsi dengan `APP_KEY` (per batch, tanpa event model, tanpa mengubah `updated_at`; aman diulang). Wajib setelah `BLIND_INDEX_KEY` atau `BLIND_INDEX_PREFIX_BITS` diganti dan setelah restore dump dari instance lain. Pada database dari versi sebelum blind index berkunci, command ini juga mengisi `letter_signatures.target_nik` saksi lama dengan mencocokkan hash lama ke NIK warga desa atau ke isian surat; saksi manual lama yang sudah diganti tidak terpulihkan dan index-nya dikosongkan (baris itu tidak dipakai alur mana pun).
 
 **Urutan Proses saat Surat Baru Dibuat**
 
-1. Terima NIK dari request (plaintext)
-2. Generate SHA-256 dari NIK plaintext → simpan ke `applicant_nik_hash` (untuk indexing)
-3. Enkripsi NIK dengan AES-256 → simpan ke `applicant_nik`
+1. Pemohon diambil dari akun (`citizen_id`)
+2. NIK dan alamat pemohon dari data warga dienkripsi AES-256 → disimpan ke `applicant_nik` dan `applicant_address`
+3. Saksi pada isian surat dicatat di `letter_signatures` (NIK terenkripsi di `target_nik`, blind index di `target_nik_hash`)
 4. Simpan semua dalam satu `DB::transaction()`
 
 **Key Management**
 
 | Aspek | Kebijakan |
 |---|---|
-| Penyimpanan key | `APP_KEY` di `.env`, tidak pernah di-commit ke repository |
+| Penyimpanan key | `APP_KEY` dan `BLIND_INDEX_KEY` di `.env` / `deploy/sid.env`, tidak pernah di-commit ke repository |
+| Pemisahan key | `BLIND_INDEX_KEY` terpisah dari `APP_KEY` (dibuat dengan `php artisan blind-index:key`, `base64:` 32 byte) dan tidak disimpan di tempat yang sama dengan backup database |
 | Backup key | Disimpan terpisah dari server (password manager / vault) |
-| Rotasi key | Tidak boleh diregenerate di production — semua data terenkripsi tidak dapat didekripsi jika key berubah |
-| Environment | Key production berbeda dari key development/staging |
+| Rotasi `APP_KEY` | Tidak boleh diregenerate di production — semua data terenkripsi tidak dapat didekripsi jika key berubah |
+| Rotasi `BLIND_INDEX_KEY` | Boleh (mis. kunci diduga bocor): isi kunci baru lalu `blind-index:rehash` dengan layanan penulis dihentikan (`deploy.sh --rehash`). Kunci lama tidak diperlukan; bila kunci hilang, langkahnya sama |
+| Pemeriksaan deploy | `deploy.sh` menolak deploy dan entrypoint Docker gagal bila `APP_KEY` atau `BLIND_INDEX_KEY` kosong; di luar Docker, aplikasi gagal dengan pesan jelas saat blind index dipakai tanpa kunci |
+| Environment | Key production berbeda dari key development/staging; test memakai kunci tetap di `phpunit.xml` |

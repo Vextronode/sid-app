@@ -9,9 +9,13 @@ get:
     seluruh desa. RT/RW/Kadus tanpa penugasan wilayah aktif mendapat 403.
     Filter di luar cakupan menghasilkan daftar kosong.
     Warga satu desa akun login, urut nama lalu id, berpaginasi
-    di database. Pencarian nama case-insensitive (LIKE) dan filter wilayah
-    bertingkat Dusun/RW/RT; RW dan Dusun dibaca lewat RT warga. Filter yang
-    diisi bersamaan digabung dengan AND.
+    di database. `search` berupa teks dicari di nama (case-insensitive,
+    LIKE); berupa angka dicari di NIK lewat blind index (NIK tersimpan
+    terenkripsi): 16 digit = NIK lengkap, tepat 6 digit = kode wilayah
+    (kecamatan), 12-15 digit = awalan NIK. Panjang angka lain ditolak 422.
+    Cakupan pembaca diterapkan sebelum pencarian. Filter wilayah bertingkat
+    Dusun/RW/RT; RW dan Dusun dibaca lewat RT warga. Filter yang diisi
+    bersamaan digabung dengan AND.
     Respons ResourceCollection berpaginasi: `data`, `total` (jumlah seluruh
     hasil), serta `links`/`meta` paginator Laravel.
   operationId: listCitizens
@@ -21,10 +25,25 @@ get:
     - name: search
       in: query
       required: false
-      description: Cari nama warga (maks 100 karakter).
+      description: |
+        Nama warga, atau NIK (maks 100 karakter). Angka diperlakukan sebagai
+        NIK: 16 digit (lengkap), 6 digit (kode wilayah), atau 12-15 digit
+        (awalan). Ditolak 422 pada `errors.search`: 1-5 digit ("Masukkan
+        minimal 6 digit NIK."), 7-11 digit ("Masukkan 6 digit kode wilayah
+        atau minimal 12 digit NIK."), lebih dari 16 digit ("NIK terdiri dari
+        16 digit.").
       schema:
         type: string
         maxLength: 100
+      examples:
+        nama:
+          value: Siti
+        kodeWilayah:
+          value: '320701'
+        awalanNik:
+          value: '320701150190'
+        nikLengkap:
+          value: '3207011501900001'
     - name: hamlet_id
       in: query
       required: false
@@ -86,8 +105,9 @@ post:
   description: |
     Aktor: Staf SIDUTama atau Kasi Pemerintahan.
     UC-09 (Main Flow - Tambah Warga). NIK dienkripsi AES-256 (`nik`) dan
-    di-hash SHA-256 (`nik_hash`) untuk indexing, dijalankan dalam satu
-    `DB::transaction()`. BARU v5.0: `no_kk` DIHAPUS dari request ini -
+    dibuatkan blind index HMAC-SHA256 berkunci (`nik_hash`, serta
+    `nik_prefix6_hash`/`nik_prefix12_hash` untuk pencarian sebagian),
+    dijalankan dalam satu `DB::transaction()`. BARU v5.0: `no_kk` DIHAPUS dari request ini -
     gunakan `family_id` untuk menautkan ke KK yang sudah ada (buat KK
     baru dulu lewat `POST /families` jika belum ada). Field baru:
     family_role, father_id/mother_id, blood_type, residency_type,
