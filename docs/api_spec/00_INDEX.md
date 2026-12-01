@@ -38,7 +38,9 @@ YAML yang diubah ter-parse; `redocly lint` belum dijalankan ulang.
   `POST /public/citizen-data-submissions`, `POST /public/citizen-data-submissions/status`,
   dan `/citizen-data-submissions` (daftar, detail, foto, setujui, tolak) untuk
   Staf SIDUTama/Kasi Pemerintahan (`paths/citizen-data-submissions/`).
-  `data_source` warga mendapat nilai `pengajuan_online`.
+  `data_source` warga mendapat nilai `pengajuan_online`. Tiap pengajuan
+  punya kode pendek `PD-XXXX-XXXX` (`code`): cek status dari perangkat lain
+  dengan kode + No KK, dan filter `code` di daftar petugas.
 YAML yang diubah belum diperiksa `redocly lint`.
 
 Fitur yang pernah ada di spec tetapi tidak ada di source dicatat di

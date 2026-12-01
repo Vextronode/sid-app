@@ -57,14 +57,20 @@ store:
       yang mengajukan. Foto KTP wajib untuk anggota berusia 17 tahun ke atas
       atau yang pernah kawin. Scope `person` berisi tepat satu orang; scope
       `family` harus memuat tepat satu kepala keluarga. Maks 15 anggota.
+      `family_role` harus cocok dengan `gender` dan `marital_status`: suami
+      laki-laki dan istri perempuan, keduanya tidak `belum_kawin`; menantu,
+      orang tua, dan mertua tidak `belum_kawin` (422 pada `members.i.family_role`).
+      Isian teks juga melewati filter kata kasar/emoji (422 `inappropriate_content`).
 
       NIK yang sudah terdata tetap diterima (jawaban sama untuk semua NIK,
       supaya endpoint tidak dipakai menebak data); petugas melihat tandanya.
       Satu pengajuan menunggu per No KK. Foto disimpan di disk privat dan
       dihapus begitu pengajuan diputuskan. Respons memuat `token` klaim
-      (64 karakter) untuk `POST /public/citizen-data-submissions/status`;
-      server hanya menyimpan hash-nya. Staf SIDUTama dan Kasi Pemerintahan
-      menerima notifikasi `citizen_data_submission_submitted`.
+      (64 karakter, disimpan di perangkat pengaju; server hanya menyimpan
+      hash-nya) dan `data.code`, kode pengajuan pendek `PD-XXXX-XXXX` yang
+      dicatat warga untuk cek status dari perangkat lain (bersama No KK) dan
+      disebutkan ke petugas. Staf SIDUTama dan Kasi Pemerintahan menerima
+      notifikasi `citizen_data_submission_submitted`.
       Throttle `citizen-data-submission`: 3/menit dan 10/jam per IP.
     operationId: storeCitizenDataSubmission
     security: []
@@ -92,7 +98,7 @@ store:
                 maxItems: 15
                 items:
                   type: object
-                  required: [nik, name, date_of_birth, gender, family_role]
+                  required: [nik, name, date_of_birth, gender, marital_status, family_role]
                   properties:
                     nik: { type: string, pattern: '^[0-9]{16}$' }
                     name: { type: string, maxLength: 100 }
@@ -100,7 +106,7 @@ store:
                     date_of_birth: { type: string, format: date }
                     gender: { type: string, enum: [L, P] }
                     religion: { type: string, nullable: true }
-                    marital_status: { type: string, nullable: true }
+                    marital_status: { type: string }
                     last_education: { type: string, nullable: true }
                     family_role: { type: string }
                     occupation_id: { type: integer, nullable: true }
@@ -130,8 +136,13 @@ store:
 status:
   post:
     tags: [Epic 2 - Users, Citizens, Officials]
-    summary: Status pengajuan data penduduk (dengan token klaim)
-    description: Tanpa NIK/No KK; cukup nama anggota. Throttle 30/menit.
+    summary: Status pengajuan data penduduk (token klaim, atau kode + No KK)
+    description: |
+      Perangkat pengaju mengirim `token` klaim yang tersimpan. Perangkat lain
+      mengirim `code` (kode pengajuan; huruf kecil, spasi, dan tanpa tanda
+      hubung tetap dikenali) bersama `no_kk` yang diajukan; keduanya harus
+      cocok, dan kode atau No KK yang salah dijawab 404 dengan pesan yang
+      sama. Respons tanpa NIK/No KK, cukup nama anggota. Throttle 30/menit.
     operationId: getCitizenDataSubmissionStatus
     security: []
     requestBody:
@@ -139,10 +150,16 @@ status:
       content:
         application/json:
           schema:
-            type: object
-            required: [token]
-            properties:
-              token: { type: string, minLength: 64, maxLength: 64 }
+            oneOf:
+              - type: object
+                required: [token]
+                properties:
+                  token: { type: string, minLength: 64, maxLength: 64 }
+              - type: object
+                required: [code, no_kk]
+                properties:
+                  code: { type: string, maxLength: 20, example: "PD-7K3M-Q9XA" }
+                  no_kk: { type: string, pattern: '^[0-9]{16}$' }
     responses:
       '200':
         description: Berhasil
@@ -153,9 +170,9 @@ status:
               properties:
                 data: { $ref: '#/components/SubmissionStatus' }
       '404':
-        description: Token tidak dikenal
+        description: Token tidak dikenal, atau kode pengajuan/No KK tidak cocok
       '422':
-        description: Token tidak valid
+        description: Token, kode, atau No KK tidak diisi/tidak valid
         content:
           application/json:
             schema:
@@ -172,6 +189,7 @@ components:
   SubmissionStatus:
     type: object
     properties:
+      code: { type: string, nullable: true, example: "PD-7K3M-Q9XA", description: Kode pengajuan pendek. }
       status: { type: string, enum: [pending, approved, rejected] }
       scope: { type: string, enum: [person, family] }
       members:

@@ -12,6 +12,10 @@ list:
       - name: status
         in: query
         schema: { type: string, enum: [pending, approved, rejected] }
+      - name: code
+        in: query
+        description: Kode pengajuan yang disebutkan warga (huruf kecil dan tanpa tanda hubung tetap dikenali).
+        schema: { type: string, maxLength: 20 }
       - name: page
         in: query
         schema: { type: integer, minimum: 1 }
@@ -181,6 +185,7 @@ components:
     type: object
     properties:
       id: { type: integer }
+      code: { type: string, nullable: true, example: "PD-7K3M-Q9XA", description: Kode pengajuan pendek yang dipegang pengaju. }
       status: { type: string, enum: [pending, approved, rejected] }
       scope: { type: string, enum: [person, family] }
       no_kk: { type: string }
