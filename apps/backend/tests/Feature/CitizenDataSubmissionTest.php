@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\DataSource;
+use App\Events\CitizenDataSubmissionChanged;
 use App\Models\Citizen;
 use App\Models\CitizenDataSubmission;
 use App\Models\Family;
@@ -13,6 +14,7 @@ use App\Notifications\AccountApprovalNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -278,6 +280,26 @@ class CitizenDataSubmissionTest extends TestCase
         $this->assertFalse(Family::query()->whereNoKk(self::NO_KK)->exists());
         $this->assertFalse(Citizen::query()->whereNik('3207010101900011')->exists());
         $this->assertTrue($submission->fresh()->isPending());
+    }
+
+    public function test_reviewers_get_a_realtime_signal_when_a_submission_arrives_and_is_decided(): void
+    {
+        Event::fake([CitizenDataSubmissionChanged::class]);
+
+        $this->submit()->assertCreated();
+        $submission = CitizenDataSubmission::query()->sole();
+
+        Event::assertDispatchedTimes(CitizenDataSubmissionChanged::class, 1);
+
+        $this->actingAs($this->staf)
+            ->postJson("/api/citizen-data-submissions/{$submission->id}/reject", ['notes' => 'Foto KK tidak terbaca'])
+            ->assertOk();
+
+        Event::assertDispatchedTimes(CitizenDataSubmissionChanged::class, 2);
+        Event::assertDispatched(
+            CitizenDataSubmissionChanged::class,
+            fn (CitizenDataSubmissionChanged $event) => $event->submissionId === (string) $submission->id,
+        );
     }
 
     public function test_rejection_requires_notes_and_is_shown_to_the_submitter(): void

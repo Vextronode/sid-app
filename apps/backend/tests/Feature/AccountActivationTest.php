@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Events\AccountRequestChanged;
 use App\Models\AccountRegistration;
 use App\Models\Citizen;
 use App\Models\Official;
@@ -12,6 +13,7 @@ use App\Services\Auth\AuthService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -177,6 +179,27 @@ class AccountActivationTest extends TestCase
             ->assertJsonPath('data.0.status', 'approved')
             ->assertJsonPath('data.0.can_decide', false)
             ->assertJsonPath('data.0.has_photo', false);
+    }
+
+    public function test_officials_and_the_registrant_get_a_realtime_signal_when_a_registration_arrives_and_is_decided(): void
+    {
+        $rt = $this->rtOfficial();
+        Event::fake([AccountRequestChanged::class]);
+
+        $this->register()->assertCreated();
+        $registration = AccountRegistration::query()->sole();
+
+        Event::assertDispatchedTimes(AccountRequestChanged::class, 1);
+
+        $this->actingAs($rt['user'])->postJson("/api/account-registrations/{$registration->id}/approve")->assertOk();
+
+        Event::assertDispatchedTimes(AccountRequestChanged::class, 2);
+        Event::assertDispatched(
+            AccountRequestChanged::class,
+            fn (AccountRequestChanged $event) => $event->type === AccountRequestChanged::ACCOUNT_REGISTRATION
+                && $event->requestId === (string) $registration->id
+                && $event->ownerId === $registration->user_id,
+        );
     }
 
     public function test_rejection_requires_notes_keeps_the_photo_and_allows_registering_again(): void
