@@ -14,6 +14,7 @@ import { useAuthBackground } from '@/features/auth/hooks/useAuthBackground'
 import { HAL_LOGIN, HAL_LUPA_PASSWORD } from '@/lib/constants/routes'
 import { getApiErrorMessage } from '@/shared/lib/apiError'
 import type { FormEvent } from 'react'
+import { AuthLogo } from '@/features/auth/components/AuthLogo'
 
 export default function ResetPasswordPage() {
   const background = useAuthBackground()
@@ -87,9 +88,7 @@ export default function ResetPasswordPage() {
   return (
     <div className={background.className} style={background.style}>
       <div className="sid-login-card">
-        <div className="sid-login-logo">
-          <KeyRound size={24} />
-        </div>
+        <AuthLogo />
 
         <div className="sid-login-header">
           <h1 className="sid-login-title">Buat Kata Sandi Baru</h1>

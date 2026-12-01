@@ -11,9 +11,10 @@ import { useAuth } from '@/features/auth/contexts/AuthContext'
 import { resolveLoginRedirect } from '@/features/auth/utils/loginRedirect'
 import { HAL_BERANDA, HAL_DAFTAR, HAL_LUPA_PASSWORD } from '@/lib/constants/routes'
 
-import { ArrowLeft, Landmark, User, Lock, Eye, EyeOff, LogIn } from 'lucide-react'
+import { ArrowLeft, User, Lock, Eye, EyeOff, LogIn } from 'lucide-react'
 import { APP_NAME } from '@/lib/constants/app'
 import type { User as AuthUser } from '@/types'
+import { AuthLogo } from '@/features/auth/components/AuthLogo'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -116,9 +117,7 @@ export default function LoginPage() {
       <div className="sid-login-card">
         {/* LOGO */}
 
-        <div className="sid-login-logo">
-          <Landmark size={24} />
-        </div>
+        <AuthLogo />
 
         {/* HEADER */}
 
