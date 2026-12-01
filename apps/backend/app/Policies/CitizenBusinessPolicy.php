@@ -7,15 +7,19 @@ use App\Enums\UserRole;
 use App\Models\CitizenBusiness;
 use App\Models\LetterType;
 use App\Models\User;
+use App\Support\PopulationScope;
 
 class CitizenBusinessPolicy
 {
     /**
-     * Data Usaha Warga (baca saja): Staf SIDUTama, dan petugas yang
-     * ditugaskan pada SKU desanya (letter_types.assigned_role milik A01;
-     * NULL = Kasi Pemerintahan dan Kaur TU & Umum, seperti LetterPolicy).
-     * Petugas mengikuti jenis surat, jadi akses ikut pindah bila kategori
-     * SKU diubah.
+     * Data Usaha Warga (baca saja):
+     *  - Staf SIDUTama, Kepala Desa, Sekretaris Desa: seluruh desa;
+     *  - petugas yang ditugaskan pada SKU desanya (letter_types.assigned_role
+     *    milik A01; NULL = Kasi Pemerintahan dan Kaur TU & Umum, seperti
+     *    LetterPolicy): seluruh desa. Akses ikut pindah bila kategori SKU
+     *    diubah;
+     *  - Ketua RT, Ketua RW, Kepala Dusun: usaha milik warga yang saat ini
+     *    berdomisili di wilayahnya (PopulationScope).
      */
     public function viewAny(User $user): bool
     {
@@ -23,7 +27,11 @@ class CitizenBusinessPolicy
             return false;
         }
 
-        if ($user->role === UserRole::StafSid->value) {
+        if (in_array($user->role, [UserRole::StafSid->value, UserRole::KepalaDesa->value, UserRole::SekretarisDesa->value], true)) {
+            return true;
+        }
+
+        if (PopulationScope::areaFor($user) !== null) {
             return true;
         }
 
@@ -42,8 +50,13 @@ class CitizenBusinessPolicy
 
     public function view(User $user, CitizenBusiness $business): bool
     {
-        return $business->village_id === $user->village_id
-            && $this->viewAny($user);
+        if ($business->village_id !== $user->village_id || ! $this->viewAny($user)) {
+            return false;
+        }
+
+        $area = PopulationScope::areaFor($user);
+
+        return $area === null || ($business->citizen !== null && $area->includes($business->citizen));
     }
 
     /** Daftar atau daftar ulang ke Cimart: hanya warga pemilik usaha. */

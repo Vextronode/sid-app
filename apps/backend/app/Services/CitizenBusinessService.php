@@ -8,6 +8,7 @@ use App\Models\CitizenBusiness;
 use App\Models\Letter;
 use App\Models\User;
 use App\Repositories\CitizenBusinessRepository;
+use App\Support\PopulationScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -25,10 +26,17 @@ class CitizenBusinessService
         protected CitizenBusinessRepository $citizenBusinessRepository,
     ) {}
 
-    /** Data Usaha Warga: usaha di desa pembaca (akses dicek CitizenBusinessPolicy). */
+    /**
+     * Data Usaha Warga: usaha di desa pembaca, atau hanya milik warga di
+     * wilayahnya untuk RT/RW/Kepala Dusun (akses dicek CitizenBusinessPolicy).
+     */
     public function paginateForVillage(User $user, array $filters = []): LengthAwarePaginator
     {
-        return $this->citizenBusinessRepository->paginateForVillage((string) $user->village_id, $filters);
+        return $this->citizenBusinessRepository->paginateForVillage(
+            (string) $user->village_id,
+            $filters,
+            PopulationScope::areaFor($user),
+        );
     }
 
     /**

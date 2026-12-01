@@ -6,8 +6,11 @@ use App\Enums\BusinessCategory;
 use App\Enums\CimartApplicationStatus;
 use App\Models\Citizen;
 use App\Models\CitizenBusiness;
+use App\Models\Hamlet;
 use App\Models\Letter;
 use App\Models\LetterType;
+use App\Models\Rt;
+use App\Models\Rw;
 use App\Models\User;
 use App\Models\Village;
 use Database\Seeders\ApprovalFlowSeeder;
@@ -32,6 +35,9 @@ class CitizenBusinessEndpointTest extends TestCase
     /** @var array{user: User, citizen: Citizen} */
     private array $owner;
 
+    /** @var array{rw: Rw, rt: Rt, hamlet: Hamlet} Wilayah pemilik usaha. */
+    private array $area;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -39,12 +45,15 @@ class CitizenBusinessEndpointTest extends TestCase
         $this->village = Village::factory()->create();
         $this->seed([ApprovalFlowSeeder::class, LetterTypeSeeder::class]);
 
-        ['rt' => $rt] = $this->makeArea($this->village);
-        $this->owner = $this->makeCitizenAccount($this->village, $rt);
+        $this->area = $this->makeArea($this->village);
+        $this->owner = $this->makeCitizenAccount($this->village, $this->area['rt']);
     }
 
     /**
-     * SKU saat ini ditangani Kaur TU & Umum (kategori Persuratan).
+     * SKU saat ini ditangani Kaur TU & Umum (kategori Persuratan). Kepala
+     * Desa dan Sekretaris Desa melihat seluruh desa. RT/RW/Kepala Dusun
+     * tanpa wilayah jabatan (official tanpa rt_id/rw_id/hamlet_id) ditolak;
+     * cakupan wilayahnya diuji terpisah.
      *
      * @return array<string, array{string, bool}>
      */
@@ -54,8 +63,8 @@ class CitizenBusinessEndpointTest extends TestCase
             'staf_sid' => ['staf_sid', true],
             'kaur_tu_umum' => ['kaur_tu_umum', true],
             'kasi_pemerintahan' => ['kasi_pemerintahan', false],
-            'kepala_desa' => ['kepala_desa', false],
-            'sekretaris_desa' => ['sekretaris_desa', false],
+            'kepala_desa' => ['kepala_desa', true],
+            'sekretaris_desa' => ['sekretaris_desa', true],
             'kadus' => ['kadus', false],
             'rw' => ['rw', false],
             'rt' => ['rt', false],
@@ -63,7 +72,7 @@ class CitizenBusinessEndpointTest extends TestCase
     }
 
     #[DataProvider('roleAccess')]
-    public function test_data_usaha_warga_is_limited_to_staff_and_the_sku_handler(string $role, bool $allowed): void
+    public function test_data_usaha_warga_is_limited_to_staff_village_heads_and_the_sku_handler(string $role, bool $allowed): void
     {
         $business = $this->business(null);
         $user = $this->makeOfficialUser($role, $this->village)['user'];
@@ -73,6 +82,54 @@ class CitizenBusinessEndpointTest extends TestCase
         $this->actingAs($user)->getJson('/api/user')
             ->assertOk()
             ->assertJsonPath('data.can_view_citizen_businesses', $allowed);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function areaRoles(): array
+    {
+        return [
+            'rt' => ['rt', 'rt_id'],
+            'rw' => ['rw', 'rw_id'],
+            'kadus' => ['kadus', 'hamlet_id'],
+        ];
+    }
+
+    #[DataProvider('areaRoles')]
+    public function test_area_officials_only_see_businesses_of_citizens_living_in_their_area(string $role, string $column): void
+    {
+        $inside = $this->business(null);
+
+        $otherArea = $this->makeArea($this->village);
+        $outsider = $this->makeCitizenAccount($this->village, $otherArea['rt'])['citizen'];
+        $outside = $this->business(null, citizen: $outsider);
+
+        $areaKey = ['rt_id' => 'rt', 'rw_id' => 'rw', 'hamlet_id' => 'hamlet'][$column];
+        $official = $this->makeOfficialUser($role, $this->village, [$column => $this->area[$areaKey]->id])['user'];
+
+        $this->actingAs($official)->getJson('/api/citizen-businesses')
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.id', $inside->id);
+        $this->actingAs($official)->getJson("/api/citizen-businesses/{$inside->id}")->assertOk();
+        $this->actingAs($official)->getJson("/api/citizen-businesses/{$outside->id}")->assertForbidden();
+        $this->actingAs($official)->getJson('/api/user')
+            ->assertJsonPath('data.can_view_citizen_businesses', true);
+    }
+
+    public function test_area_scope_follows_the_current_domicile_of_the_owner(): void
+    {
+        $business = $this->business(null);
+        $rt = $this->makeOfficialUser('rt', $this->village, ['rt_id' => $this->area['rt']->id])['user'];
+
+        $this->actingAs($rt)->getJson("/api/citizen-businesses/{$business->id}")->assertOk();
+
+        // Pemilik pindah ke RT lain: usahanya ikut keluar dari cakupan RT lama.
+        $this->owner['citizen']->update(['rt_id' => $this->makeArea($this->village)['rt']->id]);
+
+        $this->actingAs($rt)->getJson('/api/citizen-businesses')->assertOk()->assertJsonPath('total', 0);
+        $this->actingAs($rt)->getJson("/api/citizen-businesses/{$business->id}")->assertForbidden();
     }
 
     public function test_citizens_cannot_open_data_usaha_warga(): void
