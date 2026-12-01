@@ -50,7 +50,11 @@ function createLetterRefresh(queryClient: QueryClient) {
 export function RealtimeBridge() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
-  const eligible = Boolean(user?.is_active && !user.must_change_password)
+  // Akun yang belum diverifikasi (is_active false) tetap boleh menerima
+  // notifikasi: backend membuka /broadcasting/auth untuk akses terbatas.
+  const eligible = Boolean(
+    (user?.is_active || user?.account_verification) && !user.must_change_password,
+  )
   const userId = eligible ? (user?.id ?? null) : null
   const isOfficial = eligible && user?.role !== 'warga'
   const letterRefresh = useMemo(() => createLetterRefresh(queryClient), [queryClient])

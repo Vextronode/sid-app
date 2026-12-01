@@ -13,6 +13,16 @@ export type UserRole =
   | 'kepala_desa'
   | 'sekretaris_desa'
 
+// Status pendaftaran akun warga yang belum diverifikasi petugas wilayah.
+export type AccountVerification = {
+  status: 'pending' | 'rejected'
+  notes: string | null
+  submitted_at: IsoDateString | null
+  decided_at: IsoDateString | null
+  rejection_count: number
+  max_rejections: number
+}
+
 export type User = {
   id: Uuid
   village_id: Uuid
@@ -31,6 +41,9 @@ export type User = {
   can_view_migrant_workers?: boolean
   is_active: boolean
   must_change_password: boolean
+  // Pendaftar online yang belum diverifikasi (akses terbatas: hanya
+  // notifikasi); null bila akun bisa dipakai penuh. Hanya GET /api/user.
+  account_verification?: AccountVerification | null
   created_at: IsoDateString | null
   updated_at: IsoDateString | null
   citizen?: Citizen

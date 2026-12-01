@@ -18,7 +18,15 @@ const WARGA_MENU = [
   { label: 'Ajukan Surat', path: '/jenis-surat' },
 ]
 
-export function WargaLayout({ children }: { children: ReactNode }) {
+// restricted: akun yang belum diverifikasi hanya membuka notifikasi, jadi
+// menu surat dan Profil Saya disembunyikan (AccountVerificationPage).
+export function WargaLayout({
+  children,
+  restricted = false,
+}: {
+  children: ReactNode
+  restricted?: boolean
+}) {
   const [notifOpen, setNotifOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
 
@@ -34,8 +42,8 @@ export function WargaLayout({ children }: { children: ReactNode }) {
       }}
     >
       <AppHeader
-        menuItems={WARGA_MENU}
-        profilePath="/profil"
+        menuItems={restricted ? [] : WARGA_MENU}
+        profilePath={restricted ? undefined : '/profil'}
         unreadCount={unreadCount}
         onNotificationClick={() => {
           const opening = !notifOpen
