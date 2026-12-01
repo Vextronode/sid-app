@@ -108,6 +108,15 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Pengajuan data penduduk publik: berkas besar (foto KK/KTP/wajah),
+        // jadi dibatasi ketat per IP.
+        RateLimiter::for('citizen-data-submission', function (Request $request) {
+            return [
+                Limit::perMinute(3)->by('cds:'.$request->ip()),
+                Limit::perHour(10)->by('cds-hour:'.$request->ip()),
+            ];
+        });
+
         // API integrasi: batas per client (bukan per IP), dengan `code` yang
         // dibaca klien. Pelanggaran dicatat paling banyak sekali per menit
         // agar klien yang terus mengulang tidak membanjiri activity log.
