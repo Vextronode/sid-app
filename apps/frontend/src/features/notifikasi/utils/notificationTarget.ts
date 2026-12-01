@@ -51,6 +51,12 @@ const CIMART_DECISIONS = ['cimart_accepted', 'cimart_rejected']
 
 export const USAHA_SAYA_ANCHOR = 'usaha-saya'
 
+// Warga tanpa email meminta atur ulang kata sandi: diputuskan Staf SIDUTama
+// di halaman Pengajuan Reset.
+const PASSWORD_RESET_REQUEST_STATUS = 'password_reset_requested'
+
+export const PENGAJUAN_RESET_ROUTE = '/admin/pengajuan-reset'
+
 // Peringatan bencana SIGAP: dibuka di beranda publik, tempat bar peringatan
 // tampil. Sama untuk semua peran.
 const DISASTER_ALERT_STATUS = 'disaster_alert'
@@ -87,6 +93,10 @@ export function getNotificationTarget(
 
   if (context.status && PROFILE_PHOTO_DECISIONS.includes(context.status)) {
     return profileRoute(role)
+  }
+
+  if (context.status === PASSWORD_RESET_REQUEST_STATUS) {
+    return role === 'staf_sid' ? PENGAJUAN_RESET_ROUTE : null
   }
 
   if (context.status && CIMART_DECISIONS.includes(context.status)) {
