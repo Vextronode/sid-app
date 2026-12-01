@@ -43,6 +43,8 @@ class ContentFilterTest extends TestCase
             'tailor' => ['Jasa tailor dan taiwan'],
             'nik dan telepon' => ['3218031507850001 / 081234567890'],
             'nama biasa' => ['Siti Nurhaliza'],
+            // Segmen heks UUID tidak boleh terbaca sebagai kata: 7aa1 -> tai.
+            'uuid' => ['9d3f2b1e-7aa1-4c2e-8b11-0123456789ab'],
         ];
     }
 

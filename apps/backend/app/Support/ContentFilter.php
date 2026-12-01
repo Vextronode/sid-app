@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Str;
+
 /**
  * Mendeteksi kata kasar dan emoji dalam teks isian. Daftar kata dan aturan
  * pencocokannya ada di config/content_filter.php.
@@ -24,6 +26,13 @@ class ContentFilter
      */
     public function violation(string $text): ?string
     {
+        // UUID adalah ID acak (mis. kepala_baru, citizen_id), bukan ketikan
+        // warga. Huruf heksnya bisa terbaca sebagai kata setelah angka
+        // pengganti dinormalkan: segmen "7aa1" menjadi "tai".
+        if (Str::isUuid($text)) {
+            return null;
+        }
+
         if (preg_match(self::EMOJI_PATTERN, $text) === 1) {
             return 'Isian tidak boleh mengandung emoji.';
         }
