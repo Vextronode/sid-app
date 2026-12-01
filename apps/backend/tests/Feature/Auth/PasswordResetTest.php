@@ -110,6 +110,38 @@ class PasswordResetTest extends TestCase
         $this->assertSame(0, $user->tokens()->count());
     }
 
+    public function test_new_password_cannot_be_the_current_password(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create(['password' => 'KataSandiLama123!']);
+
+        $this->postJson('/forgot-password', ['email' => $user->email]);
+
+        Notification::assertSentTo($user, ResetPasswordNotification::class, function (ResetPasswordNotification $notification) use ($user) {
+            $this->postJson('/reset-password', [
+                'token' => $notification->token,
+                'email' => $user->email,
+                'password' => 'KataSandiLama123!',
+                'password_confirmation' => 'KataSandiLama123!',
+            ])
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.password.0', User::SAME_AS_OLD_PASSWORD);
+
+            // Token tidak terpakai, jadi tautan yang sama masih berlaku.
+            $this->postJson('/reset-password', [
+                'token' => $notification->token,
+                'email' => $user->email,
+                'password' => 'KataSandiBaru123!',
+                'password_confirmation' => 'KataSandiBaru123!',
+            ])->assertOk();
+
+            return true;
+        });
+
+        $this->assertTrue(Hash::check('KataSandiBaru123!', $user->refresh()->password));
+    }
+
     public function test_password_cannot_be_reset_with_invalid_token(): void
     {
         $user = User::factory()->create();

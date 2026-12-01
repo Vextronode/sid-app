@@ -20,6 +20,9 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, HasPushSubscriptions, HasUuids, Notifiable;
 
+    /** Pesan saat atur ulang kata sandi memakai kata sandi yang sedang dipakai. */
+    public const SAME_AS_OLD_PASSWORD = 'Kata sandi baru tidak boleh sama dengan kata sandi lama.';
+
     protected function casts(): array
     {
         return [

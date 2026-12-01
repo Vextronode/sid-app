@@ -246,6 +246,22 @@ class PasswordResetRequestTest extends TestCase
         $this->assertFalse(Hash::check(self::NEW_PASSWORD, $this->warga->refresh()->password));
     }
 
+    public function test_new_password_cannot_be_the_current_password(): void
+    {
+        $this->warga->forceFill(['password' => 'KataSandiLama123!'])->save();
+        $token = $this->submit();
+        $this->approveAs($this->staf, PasswordResetRequest::query()->sole());
+
+        $this->complete($token, 'KataSandiLama123!')
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.password.0', User::SAME_AS_OLD_PASSWORD);
+
+        // Permintaan tetap bisa dipakai dengan kata sandi lain.
+        $this->assertSame(PasswordResetRequest::STATUS_APPROVED, PasswordResetRequest::query()->sole()->status);
+        $this->complete($token)->assertOk();
+        $this->assertTrue(Hash::check(self::NEW_PASSWORD, $this->warga->refresh()->password));
+    }
+
     public function test_unknown_token_is_not_found(): void
     {
         $fake = str_repeat('a', 64);
