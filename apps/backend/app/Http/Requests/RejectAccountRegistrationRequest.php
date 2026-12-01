@@ -6,7 +6,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Menolak pendaftaran akun wajib disertai catatan: pendaftar membacanya di
- * halaman login dan bisa memperbaiki datanya sebelum mendaftar ulang.
+ * notifikasi dan halaman statusnya, lalu bisa mengajukan ulang.
  */
 class RejectAccountRegistrationRequest extends FormRequest
 {

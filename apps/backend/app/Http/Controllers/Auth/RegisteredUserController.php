@@ -22,7 +22,7 @@ class RegisteredUserController extends Controller
         event(new Registered($user));
 
         return (new RegisteredUserResource($user))
-            ->additional(['message' => 'Pendaftaran terkirim. Akun aktif setelah disetujui petugas wilayah. Simpan username Anda.'])
+            ->additional(['message' => 'Pendaftaran terkirim. Anda sudah bisa masuk dengan username ini; layanan seperti pengajuan surat terbuka setelah akun disetujui petugas wilayah. Simpan username Anda.'])
             ->response()
             ->setStatusCode(201);
     }

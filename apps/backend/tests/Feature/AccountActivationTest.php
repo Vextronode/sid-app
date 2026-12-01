@@ -74,10 +74,25 @@ class AccountActivationTest extends TestCase
         Storage::disk('private_uploads')->assertExists($registration->photo_path);
         Notification::assertSentTo($rt['user'], AccountApprovalNotification::class);
 
-        // Belum bisa masuk; pesannya menjelaskan alasannya.
-        $this->login($user->username, 'RahasiaAman123!')
-            ->assertForbidden()
-            ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'menunggu aktivasi'));
+        // Sudah bisa masuk, tetapi hanya notifikasi dan status pendaftarannya.
+        $this->login($user->username, 'RahasiaAman123!')->assertOk();
+        $this->getJson('/api/user')
+            ->assertOk()
+            ->assertJsonPath('data.account_verification.status', 'pending')
+            ->assertJsonPath('data.account_verification.rejection_count', 0)
+            ->assertJsonMissingPath('data.nik')
+            ->assertJsonMissingPath('data.citizen');
+        $this->getJson('/api/notifications')->assertOk();
+        $this->getJson('/api/notifications/unread-count')->assertOk();
+
+        foreach (['/api/letters', '/api/profile/family-members', '/api/profile/businesses', '/api/dashboard/letter-stats'] as $path) {
+            $this->getJson($path)->assertForbidden()->assertJsonPath('code', 'account_unverified');
+        }
+        $this->postJson('/api/letters', [])->assertForbidden()->assertJsonPath('code', 'account_unverified');
+
+        // Masih menunggu: belum bisa mengajukan ulang.
+        $this->post('/api/account-registration/reapply', ['photo' => $this->photo()], ['Accept' => 'application/json'])
+            ->assertStatus(409);
     }
 
     public function test_registration_requires_a_photo(): void
@@ -139,6 +154,20 @@ class AccountActivationTest extends TestCase
         Storage::disk('public')->assertExists($registration->user->photo_img);
         $this->actingAs($rt['user'])->get("/api/account-registrations/{$registration->id}/photo")->assertNotFound();
         $this->assertSame('registration_approved', Activity::query()->where('log_name', 'account_registration')->sole()->event);
+        Notification::assertSentTo(
+            $registration->user,
+            AccountApprovalNotification::class,
+            fn (AccountApprovalNotification $notification, array $channels, object $notifiable): bool => $notification->toArray($notifiable)['context']['status'] === 'account_registration_approved',
+        );
+
+        // Akun penuh: data warganya terbuka, status verifikasi kosong.
+        auth()->forgetGuards();
+        $this->actingAs($registration->user)
+            ->getJson('/api/user')
+            ->assertOk()
+            ->assertJsonPath('data.account_verification', null)
+            ->assertJsonPath('data.nik', self::NIK);
+        auth()->forgetGuards();
 
         // Diputuskan: tidak bisa diputuskan lagi, dan Staf melihatnya sebagai riwayat.
         $this->actingAs($rt['user'])->postJson("/api/account-registrations/{$registration->id}/reject", ['notes' => 'Terlambat'])->assertStatus(409);
@@ -169,14 +198,87 @@ class AccountActivationTest extends TestCase
         $this->actingAs($rt['user'])->get("/api/account-registrations/{$registration->id}/photo")->assertOk();
         $this->actingAs($staf)->get("/api/account-registrations/{$registration->id}/photo")->assertOk();
         $user = $registration->user()->sole();
-        $this->login($user->username, 'RahasiaAman123!')
-            ->assertForbidden()
-            ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'Foto wajah tidak jelas'));
+        Notification::assertSentTo(
+            $user,
+            AccountApprovalNotification::class,
+            fn (AccountApprovalNotification $notification, array $channels, object $notifiable): bool => $notification->toArray($notifiable)['context']['status'] === 'account_registration_rejected'
+                && str_contains($notification->toArray($notifiable)['message'], 'Foto wajah tidak jelas'),
+        );
 
-        // Daftar ulang memakai akun yang sama.
+        // Tetap bisa masuk (akses terbatas) dan membaca catatan petugas.
+        $this->login($user->username, 'RahasiaAman123!')->assertOk();
+        $this->getJson('/api/user')
+            ->assertJsonPath('data.account_verification.status', 'rejected')
+            ->assertJsonPath('data.account_verification.notes', 'Foto wajah tidak jelas')
+            ->assertJsonPath('data.account_verification.rejection_count', 1);
+
+        // Ajukan ulang dari aplikasi: foto baru, akun dan kata sandi sama.
+        $this->post('/api/account-registration/reapply', ['photo' => null], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('photo');
+        $this->post('/api/account-registration/reapply', ['photo' => $this->photo()], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'pending');
+        $this->assertSame(2, AccountRegistration::query()->count());
+        $this->assertSame(AccountRegistration::STATUS_PENDING, AccountRegistration::query()->latest('id')->value('status'));
+        Storage::disk('private_uploads')->assertExists(AccountRegistration::query()->latest('id')->value('photo_path'));
+        Notification::assertSentToTimes($rt['user'], AccountApprovalNotification::class, 2);
+
+        // Daftar ulang lewat halaman Daftar juga tetap bisa (mis. lupa kata sandi).
+        $latest = AccountRegistration::query()->latest('id')->value('id');
+        auth()->forgetGuards();
+        $this->actingAs($rt['user'])->postJson("/api/account-registrations/{$latest}/reject", ['notes' => 'Masih buram'])->assertOk();
         $this->register(['password' => 'SandiBaru123!', 'password_confirmation' => 'SandiBaru123!'])->assertCreated();
         $this->assertSame(1, User::query()->where('citizen_id', $this->citizen->id)->count());
-        $this->assertSame(2, AccountRegistration::query()->count());
+        $this->assertSame(3, AccountRegistration::query()->count());
+    }
+
+    public function test_limited_session_is_closed_once_the_nik_is_blocked(): void
+    {
+        $rt = $this->rtOfficial();
+
+        foreach (range(1, AccountRegistration::MAX_REJECTIONS) as $attempt) {
+            $this->register()->assertCreated();
+            $user = User::query()->where('citizen_id', $this->citizen->id)->sole();
+
+            if ($attempt === AccountRegistration::MAX_REJECTIONS) {
+                // Sesi akses terbatas yang masih terbuka saat penolakan terakhir.
+                $this->login($user->username, 'RahasiaAman123!')->assertOk();
+                $this->getJson('/api/notifications')->assertOk();
+            }
+
+            $id = AccountRegistration::query()->latest('id')->value('id');
+            auth()->forgetGuards();
+            $this->actingAs($rt['user'])->postJson("/api/account-registrations/{$id}/reject", ['notes' => "Ditolak ke-{$attempt}"])->assertOk();
+            auth()->forgetGuards();
+        }
+
+        Notification::assertSentTo(
+            $user,
+            AccountApprovalNotification::class,
+            fn (AccountApprovalNotification $notification, array $channels, object $notifiable): bool => $notification->toArray($notifiable)['context']['status'] === 'account_registration_banned',
+        );
+
+        $this->actingAs($user->fresh())
+            ->getJson('/api/notifications')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'account_inactive')
+            ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'kantor desa'));
+        $this->post('/api/account-registration/reapply', ['photo' => $this->photo()], ['Accept' => 'application/json'])
+            ->assertForbidden();
+    }
+
+    public function test_deactivated_account_without_registration_gets_no_limited_access(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'warga',
+            'village_id' => $this->village->id,
+            'citizen_id' => $this->citizen->id,
+            'is_active' => false,
+        ]);
+
+        $this->login($user->username, 'Password123')->assertForbidden();
+        $this->actingAs($user)->getJson('/api/notifications')->assertForbidden()->assertJsonPath('code', 'account_inactive');
     }
 
     public function test_three_rejections_block_the_nik_until_staf_activates_it_manually(): void
@@ -278,17 +380,24 @@ class AccountActivationTest extends TestCase
 
     private function register(array $overrides = []): TestResponse
     {
+        // Halaman Daftar untuk tamu: lepas sesi login dari langkah sebelumnya.
         auth()->forgetGuards();
+        $this->flushSession();
 
         $payload = array_filter([
             'nik' => self::NIK,
             'password' => 'RahasiaAman123!',
             'password_confirmation' => 'RahasiaAman123!',
-            'photo' => UploadedFile::fake()->image('wajah.jpg', 640, 640),
+            'photo' => $this->photo(),
             ...$overrides,
         ], fn (mixed $value): bool => $value !== null);
 
         return $this->post('/register', $payload, ['Accept' => 'application/json']);
+    }
+
+    private function photo(): UploadedFile
+    {
+        return UploadedFile::fake()->image('wajah.jpg', 640, 640);
     }
 
     private function assertCanDecide(User $official, int $registrationId): void

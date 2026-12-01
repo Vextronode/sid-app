@@ -5,12 +5,16 @@ namespace App\Http\Resources;
 use App\Enums\UserRole;
 use App\Models\CitizenBusiness;
 use App\Models\MigrantWorker;
+use App\Services\AccountActivationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
 
 class UserResource extends JsonResource
 {
+    /** @var array<string, mixed>|null|false false = belum dihitung. */
+    private array|null|false $verification = false;
+
     /**
      * Transform the resource into an array.
      *
@@ -18,6 +22,11 @@ class UserResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $self = (bool) $request->user()?->is($this->resource);
+        // Pendaftar online yang belum diverifikasi: data warganya tertutup,
+        // karena NIK saja belum membuktikan pendaftar pemilik data itu.
+        $unverified = $self && $this->verification() !== null;
+
         return [
             'id' => $this->id,
             'village_id' => $this->village_id,
@@ -32,9 +41,12 @@ class UserResource extends JsonResource
             // NIK utuh hanya untuk pemilik akun sendiri; orang lain hanya
             // mendapat citizen.nik_masked.
             'nik' => $this->when(
-                $request->user()?->is($this->resource),
+                $self && ! $unverified,
                 fn () => $this->citizen?->nik,
             ),
+            // Pendaftar online yang belum diverifikasi: status pendaftarannya
+            // (menunggu/ditolak). Null bila akun sudah bisa dipakai penuh.
+            'account_verification' => $this->when($self, fn () => $this->verification()),
             // Menu Data Usaha Warga: petugas SKU ditentukan jenis surat, bukan
             // role tetap, jadi frontend membaca hak aksesnya dari sini.
             'can_view_citizen_businesses' => $this->when(
@@ -50,8 +62,20 @@ class UserResource extends JsonResource
             'must_change_password' => $this->must_change_password,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
-            'citizen' => new CitizenResource($this->whenLoaded('citizen')),
+            'citizen' => $this->when(! $unverified, fn () => new CitizenResource($this->whenLoaded('citizen'))),
             'official' => new OfficialResource($this->whenLoaded('official')),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function verification(): ?array
+    {
+        if ($this->verification === false) {
+            $this->verification = app(AccountActivationService::class)->verificationState($this->resource);
+        }
+
+        return $this->verification;
     }
 }
