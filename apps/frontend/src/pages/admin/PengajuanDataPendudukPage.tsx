@@ -9,6 +9,7 @@ import { RefreshButton } from '@/components/ui/RefreshButton'
 import { StatusPill } from '@/components/ui/StatusPill'
 import type { StatusTone } from '@/components/ui/StatusPill'
 import { SubmissionDetail } from '@/features/pengajuan-data/components/SubmissionDetail'
+import { useRealtimeSignal } from '@/features/realtime/realtimeSignals'
 import {
   approveCitizenDataSubmission,
   getCitizenDataSubmission,
@@ -116,6 +117,13 @@ export default function PengajuanDataPendudukPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load()
   }, [load])
+
+  // Pengajuan baru masuk atau diputuskan pemeriksa lain: daftar (dan rincian
+  // yang terbuka di luar halaman daftar) ikut diperbarui.
+  useRealtimeSignal('citizen-data-submissions', () => {
+    void load()
+    if (openId && !inList) void loadDetail(openId)
+  })
 
   const select = (id: number | null) => {
     const next = new URLSearchParams(searchParams)

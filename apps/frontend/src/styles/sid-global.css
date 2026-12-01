@@ -21664,6 +21664,15 @@ button.sid-operator-profile {
   font-size: 0.75rem;
 }
 
+/* RW/Kepala Dusun: kapan permintaan akun warga naik ke jenjang mereka. */
+.sid-wilayah-table-toolbar p.sid-wilayah-fallback-note {
+  margin-top: 0.45rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid var(--sid-border);
+  border-radius: 0.25rem;
+  background: var(--sid-surface-muted, rgba(127, 127, 127, 0.08));
+}
+
 .sid-wilayah-toolbar-controls {
   display: flex;
   flex-wrap: wrap;
