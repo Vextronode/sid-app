@@ -35,4 +35,6 @@ export type NotificationContext = {
   // Peringatan bencana SIGAP (status 'disaster_alert'): ID dan levelnya.
   alert_id?: string
   level?: string
+  // Pengajuan data penduduk baru untuk pemeriksa (Staf SIDUTama/Kasi Pemerintahan).
+  citizen_data_submission_id?: number
 }
