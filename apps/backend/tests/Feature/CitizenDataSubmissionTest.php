@@ -119,6 +119,75 @@ class CitizenDataSubmissionTest extends TestCase
         $this->assertSame([], Storage::disk('private_uploads')->allFiles());
     }
 
+    public function test_short_code_with_no_kk_checks_status_from_another_device(): void
+    {
+        $code = $this->submit()->assertCreated()->json('data.code');
+
+        $this->assertMatchesRegularExpression('/^PD-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/', $code);
+        $this->assertSame($code, CitizenDataSubmission::query()->value('code'));
+
+        // Huruf kecil, tanpa tanda hubung, dan spasi tetap dikenali.
+        $typed = strtolower(str_replace('-', ' ', $code));
+        $this->postJson('/api/public/citizen-data-submissions/status', ['code' => $typed, 'no_kk' => self::NO_KK])
+            ->assertOk()
+            ->assertJsonPath('data.code', $code)
+            ->assertJsonPath('data.status', 'pending');
+
+        // No KK salah dan kode salah dijawab sama.
+        $wrongKk = $this->postJson('/api/public/citizen-data-submissions/status', ['code' => $code, 'no_kk' => '3207010101900000'])
+            ->assertNotFound()->json('message');
+        $wrongCode = $this->postJson('/api/public/citizen-data-submissions/status', ['code' => 'PD-2222-2222', 'no_kk' => self::NO_KK])
+            ->assertNotFound()->json('message');
+        $this->assertSame($wrongKk, $wrongCode);
+
+        $this->postJson('/api/public/citizen-data-submissions/status', ['code' => $code])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('no_kk');
+
+        // Petugas mencari dengan kode yang disebutkan warga.
+        $this->actingAs($this->staf)
+            ->getJson('/api/citizen-data-submissions?code='.strtolower($code))
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.code', $code);
+    }
+
+    public function test_family_role_must_match_gender_and_marital_status(): void
+    {
+        // Istri laki-laki.
+        $this->submit(fn (array $payload) => [
+            ...$payload,
+            'members' => [$payload['members'][0], [...$payload['members'][1], 'gender' => 'L', 'marital_status' => 'kawin', 'family_role' => 'istri', 'date_of_birth' => '1992-02-02', 'ktp_photo' => UploadedFile::fake()->image('ktp2.jpg')]],
+        ])->assertUnprocessable()->assertJsonValidationErrors('members.1.family_role');
+
+        // Suami yang belum kawin.
+        $this->submit(fn (array $payload) => [
+            ...$payload,
+            'members' => [$payload['members'][0], [...$payload['members'][1], 'gender' => 'L', 'family_role' => 'suami']],
+        ])->assertUnprocessable()->assertJsonValidationErrors('members.1.family_role');
+
+        // Status perkawinan wajib.
+        $this->submit(fn (array $payload) => [
+            ...$payload,
+            'members' => [$payload['members'][0], [...$payload['members'][1], 'marital_status' => null]],
+        ])->assertUnprocessable()->assertJsonValidationErrors('members.1.marital_status');
+
+        $this->assertSame(0, CitizenDataSubmission::query()->count());
+    }
+
+    public function test_inappropriate_words_are_rejected_like_every_other_form(): void
+    {
+        $this->submit(fn (array $payload) => [
+            ...$payload,
+            'members' => [[...$payload['members'][0], 'name' => 'Kontol Surontol'], $payload['members'][1]],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'inappropriate_content')
+            ->assertJsonValidationErrors('members.0.name');
+
+        $this->assertSame(0, CitizenDataSubmission::query()->count());
+        $this->assertSame([], Storage::disk('private_uploads')->allFiles());
+    }
+
     public function test_only_one_pending_submission_per_no_kk(): void
     {
         $this->submit()->assertCreated();

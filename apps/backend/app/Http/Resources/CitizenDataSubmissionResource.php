@@ -36,6 +36,7 @@ class CitizenDataSubmissionResource extends JsonResource
 
         return [
             'id' => $submission->id,
+            'code' => $submission->code,
             'status' => $submission->status,
             'scope' => $submission->scope,
             'no_kk' => $submission->no_kk,

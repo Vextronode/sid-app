@@ -30,6 +30,7 @@ class CitizenDataSubmissionController extends Controller
                 CitizenDataSubmission::STATUS_APPROVED,
                 CitizenDataSubmission::STATUS_REJECTED,
             ])],
+            'code' => ['nullable', 'string', 'max:20'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);

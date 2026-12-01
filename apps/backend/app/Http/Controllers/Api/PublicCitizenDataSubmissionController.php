@@ -88,11 +88,23 @@ class PublicCitizenDataSubmissionController extends Controller
 
     public function showStatus(Request $request): JsonResponse
     {
+        // Perangkat pengaju memakai token klaim yang tersimpan; perangkat lain
+        // memakai kode pengajuan + No KK.
         $validated = $request->validate([
-            'token' => ['required', 'string', 'size:64'],
+            'token' => ['required_without:code', 'nullable', 'string', 'size:64'],
+            'code' => ['required_without:token', 'nullable', 'string', 'max:20'],
+            'no_kk' => ['required_with:code', 'nullable', 'digits:16'],
+        ], [
+            'code.required_without' => 'Isi kode pengajuan.',
+            'no_kk.required_with' => 'Isi No KK yang diajukan.',
+            'no_kk.digits' => 'No KK harus 16 digit angka.',
         ]);
 
-        return response()->json(['data' => $this->status($this->service->findByToken($validated['token']))]);
+        $submission = ($validated['token'] ?? null)
+            ? $this->service->findByToken($validated['token'])
+            : $this->service->findByCode($validated['code'], $validated['no_kk']);
+
+        return response()->json(['data' => $this->status($submission)]);
     }
 
     /**
@@ -103,6 +115,7 @@ class PublicCitizenDataSubmissionController extends Controller
     private function status(CitizenDataSubmission $submission): array
     {
         return [
+            'code' => $submission->code,
             'status' => $submission->status,
             'scope' => $submission->scope,
             'members' => $submission->members()->pluck('name'),

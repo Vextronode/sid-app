@@ -81,6 +81,7 @@ class CitizenDataSubmissionService
                     'kk_photo_path' => $store($files['kk']),
                     'face_photo_path' => $store($files['face']),
                     'claim_token_hash' => CitizenDataSubmission::hashToken($token),
+                    'code' => CitizenDataSubmission::generateCode(),
                     'status' => CitizenDataSubmission::STATUS_PENDING,
                     'requester_ip' => $ip,
                 ]);
@@ -134,7 +135,25 @@ class CitizenDataSubmissionService
     }
 
     /**
-     * @param  array{status?: string|null, per_page?: int|null}  $filters
+     * Cek status dari perangkat lain: kode pengajuan + No KK yang diajukan.
+     * Keduanya harus cocok; kode saja tidak cukup (kode pendek lebih mudah
+     * ditebak), dan jawabannya sama untuk kode atau No KK yang salah.
+     */
+    public function findByCode(string $code, string $noKk): CitizenDataSubmission
+    {
+        $submission = CitizenDataSubmission::query()
+            ->where('code', CitizenDataSubmission::normalizeCode($code))
+            ->first();
+
+        if (! $submission || ! hash_equals((string) $submission->no_kk, $noKk)) {
+            abort(404, 'Kode pengajuan atau No KK tidak cocok.');
+        }
+
+        return $submission;
+    }
+
+    /**
+     * @param  array{status?: string|null, code?: string|null, per_page?: int|null}  $filters
      */
     public function paginateFor(User $actor, array $filters): LengthAwarePaginator
     {
@@ -143,6 +162,8 @@ class CitizenDataSubmissionService
         return CitizenDataSubmission::query()
             ->where('village_id', $actor->village_id)
             ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+            // Kode yang disebutkan warga ke petugas.
+            ->when($filters['code'] ?? null, fn ($query, string $code) => $query->where('code', CitizenDataSubmission::normalizeCode($code)))
             ->with(['members.occupation:id,name', 'rt.rw.hamlet', 'decider:id,name'])
             ->latest('id')
             ->paginate($filters['per_page'] ?? 15);

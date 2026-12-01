@@ -39,6 +39,7 @@ class CitizenDataSubmission extends Model
         'kk_photo_path',
         'face_photo_path',
         'claim_token_hash',
+        'code',
         'status',
         'requester_ip',
         'family_id',
@@ -72,6 +73,33 @@ class CitizenDataSubmission extends Model
     public static function hashToken(string $token): string
     {
         return hash('sha256', $token);
+    }
+
+    /**
+     * Kode pengajuan PD-XXXX-XXXX dari huruf/angka yang tidak mirip satu
+     * sama lain (tanpa 0/O, 1/I/L). 31^8 kemungkinan; cek status tetap
+     * butuh No KK, jadi kode saja tidak membuka pengajuan.
+     */
+    public static function generateCode(): string
+    {
+        $alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+        $pick = fn (): string => $alphabet[random_int(0, strlen($alphabet) - 1)];
+        $part = fn (): string => $pick().$pick().$pick().$pick();
+
+        do {
+            $code = 'PD-'.$part().'-'.$part();
+        } while (static::query()->where('code', $code)->exists());
+
+        return $code;
+    }
+
+    /** Kode yang diketik warga: huruf besar, tanpa spasi, tanda hubung opsional. */
+    public static function normalizeCode(string $input): string
+    {
+        $raw = preg_replace('/[^A-Z0-9]/', '', strtoupper($input)) ?? '';
+        $raw = str_starts_with($raw, 'PD') ? substr($raw, 2) : $raw;
+
+        return strlen($raw) === 8 ? 'PD-'.substr($raw, 0, 4).'-'.substr($raw, 4) : $input;
     }
 
     public function members(): HasMany
