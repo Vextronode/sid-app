@@ -54,6 +54,13 @@ describe('getNotificationTarget', () => {
     )
   })
 
+  it('opens Pengajuan Reset for password reset requests, only for Staf SIDUTama', () => {
+    const resetContext = { status: 'password_reset_requested', password_reset_request_id: 7 }
+
+    expect(getNotificationTarget('staf_sid', resetContext)).toBe('/admin/pengajuan-reset')
+    expect(getNotificationTarget('kasi_pemerintahan', resetContext)).toBeNull()
+  })
+
   it('opens the public home page for SIGAP disaster alerts, for every role', () => {
     const alert = { status: 'disaster_alert', alert_id: 'a-1', level: 'awas' }
 
