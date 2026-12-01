@@ -25608,6 +25608,21 @@ button.sid-operator-profile {
   grid-column: 1 / -1;
 }
 
+/* .sid-login-input tidak punya padding sendiri (di halaman login padding
+   datang dari kelas ikon); isian form ini tanpa ikon. */
+.sid-data-submission-form .sid-login-input {
+  padding: 0 14px;
+}
+
+.sid-data-submission-form select.sid-login-input {
+  padding-right: 10px;
+}
+
+.sid-data-submission-form .sid-login-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 @media (max-width: 560px) {
   .sid-data-submission-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -25754,23 +25769,88 @@ button.sid-operator-profile {
   overflow-wrap: anywhere;
 }
 
-.sid-data-submission-token {
+/* Kode pengajuan pendek (PD-XXXX-XXXX) yang dicatat warga. */
+.sid-data-submission-code {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px dashed var(--sid-border);
+  border-radius: var(--radius-md);
   font-size: 13px;
 }
 
-.sid-data-submission-token summary {
+.sid-data-submission-code > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.sid-data-submission-code strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
+.sid-data-submission-code button,
+.sid-data-submission-link {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--sid-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
   cursor: pointer;
 }
 
-.sid-data-submission-token code {
-  display: block;
-  margin-top: 6px;
-  padding: 8px;
-  border-radius: var(--radius-sm);
-  background: rgba(127, 127, 127, 0.12);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-  user-select: all;
+.sid-data-submission-code small {
+  opacity: 0.75;
+}
+
+.sid-data-submission-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+/* Cek status dari perangkat lain (kode + No KK), di atas formulir. */
+.sid-data-submission-lookup {
+  padding: 12px 14px;
+  border: 1px solid var(--sid-border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+
+.sid-data-submission-lookup summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sid-data-submission-lookup[open] > summary {
+  margin-bottom: 12px;
+}
+
+.sid-data-submission-lookup .sid-login-error {
+  margin: 12px 0 0;
+}
+
+.sid-data-submission-lookup-button {
+  flex: none;
+  margin-top: 12px;
+}
+
+.sid-login--photo .sid-data-submission-code,
+.sid-login--photo .sid-data-submission-lookup,
+.sid-login--photo .sid-data-submission-code button,
+.sid-login--photo .sid-data-submission-link {
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 /* Latar foto (kartu kaca gelap): warna status yang tetap terbaca. */
@@ -25802,11 +25882,54 @@ button.sid-operator-profile {
    PEMERIKSAAN PENGAJUAN DATA PENDUDUK (Staf/Kasi Pemerintahan)
    ========================================================= */
 
+.sid-data-review-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
 .sid-data-review-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 16px;
+}
+
+.sid-data-review-search {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--sid-border);
+  border-radius: 999px;
+  background: var(--sid-surface-card);
+  overflow: hidden;
+}
+
+.sid-data-review-search input {
+  width: 200px;
+  padding: 7px 14px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--sid-text-primary);
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.sid-data-review-search button {
+  display: inline-flex;
+  padding: 8px 12px;
+  border: 0;
+  border-left: 1px solid var(--sid-border);
+  background: transparent;
+  color: var(--sid-text-secondary);
+  cursor: pointer;
+}
+
+.sid-data-review-search:focus-within {
+  border-color: var(--sid-primary);
 }
 
 .sid-data-review-filters button {
@@ -25908,6 +26031,13 @@ button.sid-operator-profile {
 
 .sid-data-review-actions .sid-btn {
   flex: none;
+}
+
+/* .sid-btn melebar (flex: 1 1 0); tombol Tutup cukup seukuran isinya. */
+.sid-data-review-close {
+  flex: none;
+  align-self: flex-start;
+  padding: 6px 14px;
 }
 
 .sid-wilayah-table tr.is-selected td {

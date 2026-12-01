@@ -1,4 +1,4 @@
-import { Eye } from 'lucide-react'
+import { Eye, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -62,6 +62,9 @@ function formatDateTime(value: string | null | undefined) {
 export default function PengajuanDataPendudukPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [status, setStatus] = useState<SubmissionStatus | ''>('pending')
+  // Kode pengajuan yang disebutkan warga (PD-XXXX-XXXX); dicari di semua status.
+  const [codeInput, setCodeInput] = useState('')
+  const [code, setCode] = useState('')
   const [page, setPage] = useState(1)
   const [items, setItems] = useState<CitizenDataSubmission[]>([])
   const [meta, setMeta] = useState(EMPTY_META)
@@ -77,7 +80,11 @@ export default function PengajuanDataPendudukPage() {
 
   const load = useCallback(async () => {
     try {
-      const response = await listCitizenDataSubmissions({ status: status || undefined, page })
+      const response = await listCitizenDataSubmissions({
+        status: status || undefined,
+        code: code || undefined,
+        page,
+      })
       setItems(response.data.data ?? [])
       setMeta(response.data.meta ?? EMPTY_META)
       setError('')
@@ -86,7 +93,7 @@ export default function PengajuanDataPendudukPage() {
     } finally {
       setLoading(false)
     }
-  }, [status, page])
+  }, [status, code, page])
 
   // Rincian yang dibuka (mis. dari notifikasi) tetapi tidak ada di halaman
   // daftar saat ini: muat sendiri. Juga disegarkan setelah diputuskan.
@@ -124,12 +131,15 @@ export default function PengajuanDataPendudukPage() {
     try {
       const response = await action()
       notifySuccess(response.data?.message ?? 'Pengajuan diproses.')
+      // Sudah diputuskan: rincian ditutup, daftar disegarkan.
+      select(null)
+      await load()
     } catch (requestError) {
       setError(getApiErrorMessage(requestError, fallback))
-    } finally {
-      // Mungkin sudah diproses petugas lain; selalu segarkan.
+      // Mungkin sudah diproses petugas lain; segarkan daftar dan rinciannya.
       await load()
       if (openId) await loadDetail(openId)
+    } finally {
       setBusy(false)
     }
   }
@@ -190,22 +200,59 @@ export default function PengajuanDataPendudukPage() {
           </div>
         </div>
 
-        <div className="sid-data-review-filters" role="tablist" aria-label="Status pengajuan">
-          {FILTERS.map((filter) => (
-            <button
-              key={filter.label}
-              type="button"
-              role="tab"
-              aria-selected={status === filter.value}
-              className={status === filter.value ? 'is-active' : ''}
-              onClick={() => {
-                setStatus(filter.value)
-                setPage(1)
-              }}
-            >
-              {filter.label}
+        <div className="sid-data-review-toolbar">
+          <div className="sid-data-review-filters" role="tablist" aria-label="Status pengajuan">
+            {FILTERS.map((filter) => (
+              <button
+                key={filter.label}
+                type="button"
+                role="tab"
+                aria-selected={status === filter.value}
+                className={status === filter.value ? 'is-active' : ''}
+                onClick={() => {
+                  setStatus(filter.value)
+                  setPage(1)
+                }}
+              >
+                {filter.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Cari kode yang disebutkan warga; di semua status. */}
+          <form
+            className="sid-data-review-search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault()
+              setCode(codeInput.trim())
+              setStatus('')
+              setPage(1)
+            }}
+          >
+            <input
+              value={codeInput}
+              onChange={(event) => setCodeInput(event.target.value.toUpperCase())}
+              placeholder="Cari kode PD-XXXX-XXXX"
+              aria-label="Cari kode pengajuan"
+            />
+            <button type="submit" aria-label="Cari">
+              <Search size={14} aria-hidden="true" />
             </button>
-          ))}
+            {code && (
+              <button
+                type="button"
+                aria-label="Hapus pencarian kode"
+                onClick={() => {
+                  setCode('')
+                  setCodeInput('')
+                  setPage(1)
+                }}
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            )}
+          </form>
         </div>
 
         {error && (
@@ -242,7 +289,9 @@ export default function PengajuanDataPendudukPage() {
                 {items.length === 0 ? (
                   <tr>
                     <td colSpan={7}>
-                      <div className="sid-wilayah-empty">Belum ada pengajuan.</div>
+                      <div className="sid-wilayah-empty">
+                        {code ? `Tidak ada pengajuan dengan kode ${code}.` : 'Belum ada pengajuan.'}
+                      </div>
                     </td>
                   </tr>
                 ) : (
@@ -257,7 +306,9 @@ export default function PengajuanDataPendudukPage() {
                         </td>
                         <td>
                           <span className="sid-wilayah-name">{applicant?.name ?? '-'}</span>
-                          <small className="sid-admin-cell-meta">KK {item.no_kk}</small>
+                          <small className="sid-admin-cell-meta">
+                            {[item.code, `KK ${item.no_kk}`].filter(Boolean).join(' · ')}
+                          </small>
                         </td>
                         <td className="center">
                           {item.scope === 'family'

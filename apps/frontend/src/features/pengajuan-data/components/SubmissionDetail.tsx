@@ -96,13 +96,17 @@ export function SubmissionDetail({
     <section className="sid-wilayah-table-card sid-data-review" aria-label="Rincian pengajuan">
       <div className="sid-wilayah-table-toolbar">
         <div>
-          <h3>Rincian Pengajuan #{submission.id}</h3>
+          <h3>Rincian Pengajuan {submission.code ?? `#${submission.id}`}</h3>
           <p>
             {submission.scope === 'family' ? 'Satu KK' : 'Perorangan'} · diajukan oleh{' '}
             {applicant?.name ?? '-'}
           </p>
         </div>
-        <button type="button" className="sid-btn sid-btn-secondary" onClick={onClose}>
+        <button
+          type="button"
+          className="sid-btn sid-btn-secondary sid-data-review-close"
+          onClick={onClose}
+        >
           Tutup
         </button>
       </div>
