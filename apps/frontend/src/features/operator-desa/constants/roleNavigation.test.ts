@@ -19,8 +19,20 @@ describe('operator role navigation', () => {
       '/admin/data-cpmi',
     ]
 
-    expect(ROLE_NAVIGATION.kasi_pemerintahan).toEqual(expectedRoutes)
+    // Kasi Pemerintahan juga memeriksa pengajuan data penduduk (berhak menambah warga).
+    expect(ROLE_NAVIGATION.kasi_pemerintahan).toEqual([
+      ...expectedRoutes.slice(0, 4),
+      '/admin/pengajuan-data',
+      ...expectedRoutes.slice(4),
+    ])
     expect(ROLE_NAVIGATION.kaur_tu_umum).toEqual(expectedRoutes)
+  })
+
+  it('opens citizen data submissions to Staf SIDUTama and Kasi Pemerintahan only', () => {
+    expect(getOperatorAllowedRoles('/admin/pengajuan-data')).toEqual([
+      'kasi_pemerintahan',
+      'staf_sid',
+    ])
   })
 
   it('gives area officials and village heads their own sidebar pages', () => {

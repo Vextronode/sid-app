@@ -34,6 +34,9 @@ export const OPERATOR_ROUTE_CAPABILITIES: Record<string, UserRole[]> = {
   '/admin/kades/data-penduduk': ['kepala_desa', 'sekretaris_desa'],
   // Staf SIDUTama dan Kasi Pemerintahan mengelola; Kaur TU & Umum hanya melihat.
   '/admin/data-warga': ['kasi_pemerintahan', 'kaur_tu_umum', 'staf_sid'],
+  // Pengajuan data penduduk dari warga yang belum terdata: yang berhak
+  // menambah warga (Staf SIDUTama, Kasi Pemerintahan).
+  '/admin/pengajuan-data': ['kasi_pemerintahan', 'staf_sid'],
   // Data Usaha Warga (baca saja): Staf SIDUTama dan petugas SKU. Petugas SKU
   // mengikuti jenis surat, jadi menu juga butuh flag dari GET /api/user
   // (lihat FLAG_GATED_ROUTES).

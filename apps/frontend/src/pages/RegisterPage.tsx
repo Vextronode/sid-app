@@ -3,27 +3,20 @@
 // Registrasi akun warga - Backend v5.1
 // NIK + password + foto wajah dari kamera
 // Username dibuat otomatis oleh backend
-// Akun aktif setelah disetujui petugas wilayah (D1), lalu login manual
+// Bisa langsung masuk dengan akses terbatas (hanya notifikasi); layanan
+// lain terbuka setelah disetujui petugas wilayah (D1)
 // ==========================================
 
 import { Link, useNavigate } from 'react-router-dom'
 
-import {
-  ArrowLeft,
-  CheckCircle2,
-  CreditCard,
-  Eye,
-  EyeOff,
-  Landmark,
-  Lock,
-  UserPlus,
-} from 'lucide-react'
+import { ArrowLeft, CheckCircle2, CreditCard, Eye, EyeOff, Lock, UserPlus } from 'lucide-react'
 
 import { CameraCapture } from '@/features/auth/components/CameraCapture'
 import { useRegisterForm } from '@/features/auth/hooks/useRegisterForm'
 import { useAuthBackground } from '@/features/auth/hooks/useAuthBackground'
 import { AuthCopyright } from '@/features/auth/components/AuthCopyright'
-import { HAL_BERANDA } from '@/lib/constants/routes'
+import { HAL_BERANDA, HAL_PENGAJUAN_DATA } from '@/lib/constants/routes'
+import { AuthLogo } from '@/features/auth/components/AuthLogo'
 
 export default function RegisterPage() {
   const navigate = useNavigate()
@@ -57,9 +50,10 @@ export default function RegisterPage() {
             <h1 className="sid-login-title">Pendaftaran Terkirim</h1>
 
             <p className="sid-login-description">
-              Akun Anda menunggu aktivasi oleh petugas wilayah (RT, RW, Kepala Dusun, atau Staf
-              desa). Setelah disetujui, Anda bisa masuk dengan username di bawah. Bila ditolak,
-              alasannya tampil saat Anda mencoba masuk.
+              Anda sudah bisa masuk dengan username di bawah. Selama menunggu verifikasi petugas
+              wilayah (RT, RW, Kepala Dusun, atau Staf desa), Anda hanya dapat membuka notifikasi;
+              hasil verifikasi dikirim lewat notifikasi. Pengajuan surat terbuka setelah akun
+              disetujui.
             </p>
           </div>
 
@@ -102,16 +96,14 @@ export default function RegisterPage() {
   return (
     <div className={background.className} style={background.style}>
       <div className="sid-login-card">
-        <div className="sid-login-logo">
-          <Landmark size={24} />
-        </div>
+        <AuthLogo />
 
         <div className="sid-login-header">
           <h1 className="sid-login-title">Daftar Akun Warga</h1>
 
           <p className="sid-login-description">
             Isi NIK dan kata sandi, lalu ambil foto wajah. Petugas wilayah memeriksa pendaftaran
-            sebelum akun aktif.
+            sebelum layanan akun terbuka.
           </p>
         </div>
 
@@ -231,6 +223,15 @@ export default function RegisterPage() {
         </form>
 
         <div className="sid-login-footer">
+          {/* Warga yang belum terdata di desa (mis. tidak ikut impor data)
+              mengajukan datanya dulu, lalu kembali ke sini untuk daftar. */}
+          <p className="sid-login-register-text">
+            Data Anda belum diinput desa?
+            <Link to={HAL_PENGAJUAN_DATA} className="sid-login-register-button">
+              Ajukan data Anda di sini
+            </Link>
+          </p>
+
           <p className="sid-login-register-text">
             Sudah punya akun?
             <Link to="/login" className="sid-login-register-button">
