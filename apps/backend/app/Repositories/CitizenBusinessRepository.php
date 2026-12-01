@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\CitizenBusiness;
+use App\Support\PopulationScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -16,11 +17,12 @@ class CitizenBusinessRepository
     /**
      * Data usaha satu desa, berpaginasi. Pencarian di nama usaha dan nama
      * warga; status surat dibaca dari `letters.expires_at` (tanpa tanggal
-     * = berlaku), sama dengan Letter::isExpired().
+     * = berlaku), sama dengan Letter::isExpired(). `$area` membatasi ke
+     * usaha milik warga yang berdomisili di wilayah RT/RW/Dusun itu.
      *
      * @param  array{search?: ?string, category?: ?string, letter_status?: ?string, cimart_status?: ?string, per_page?: int|string|null}  $filters
      */
-    public function paginateForVillage(string $villageId, array $filters = []): LengthAwarePaginator
+    public function paginateForVillage(string $villageId, array $filters = [], ?PopulationScope $area = null): LengthAwarePaginator
     {
         $search = trim((string) ($filters['search'] ?? ''));
         $cimartStatus = $filters['cimart_status'] ?? null;
@@ -28,6 +30,7 @@ class CitizenBusinessRepository
 
         return CitizenBusiness::query()
             ->where('village_id', $villageId)
+            ->when($area !== null, fn ($query) => $area->applyThroughCitizen($query))
             ->when($search !== '', function ($query) use ($search) {
                 $term = '%'.addcslashes(mb_strtolower($search), '\\%_').'%';
 

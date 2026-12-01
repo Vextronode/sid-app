@@ -20,6 +20,8 @@ export const HAL_RESET_PASSWORD = '/reset-password/:token'
 // Lupa kata sandi tanpa email: NIK + tanggal lahir, disetujui Staf SIDUTama.
 export const HAL_LUPA_PASSWORD_NIK = '/forgot-password/nik'
 export const HAL_GANTI_PASSWORD = '/change-password'
+// Pengajuan data penduduk oleh warga yang belum terdata (tanpa login).
+export const HAL_PENGAJUAN_DATA = '/pengajuan-data'
 
 // Profil akun yang sedang login.
 export const HAL_PROFIL_WARGA = '/profil'

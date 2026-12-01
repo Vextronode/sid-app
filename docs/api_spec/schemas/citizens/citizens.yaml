@@ -220,10 +220,10 @@ Citizen:
       description: "Penyandang cacat (F-1.01 kolom 29), terenkripsi; wajib bila has_disorder true, dikosongkan bila false"
     data_source:
       type: string
-      enum: [manual_input_desa, import_excel, dukcapil_sync]
+      enum: [manual_input_desa, import_excel, dukcapil_sync, pengajuan_online]
       default: manual_input_desa
       example: "manual_input_desa"
-      description: "BARU v5.0 - untuk future Dukcapil integration Tahap 3"
+      description: "BARU v5.0 - untuk future Dukcapil integration Tahap 3. `pengajuan_online`: dari pengajuan data penduduk yang disetujui petugas."
     last_verified_at:
       type: string
       format: date-time

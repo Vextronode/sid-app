@@ -34,13 +34,30 @@ export const OPERATOR_ROUTE_CAPABILITIES: Record<string, UserRole[]> = {
   '/admin/kades/data-penduduk': ['kepala_desa', 'sekretaris_desa'],
   // Staf SIDUTama dan Kasi Pemerintahan mengelola; Kaur TU & Umum hanya melihat.
   '/admin/data-warga': ['kasi_pemerintahan', 'kaur_tu_umum', 'staf_sid'],
-  // Data Usaha Warga (baca saja): Staf SIDUTama dan petugas SKU. Petugas SKU
-  // mengikuti jenis surat, jadi menu juga butuh flag dari GET /api/user
-  // (lihat FLAG_GATED_ROUTES).
-  '/admin/data-usaha': ['kasi_pemerintahan', 'kaur_tu_umum', 'staf_sid'],
-  // Data CPMI (baca saja): Staf SIDUTama, Kades/Sekdes, dan petugas F11
-  // (mengikuti jenis layanan, jadi juga butuh flag dari GET /api/user).
+  // Pengajuan data penduduk dari warga yang belum terdata: yang berhak
+  // menambah warga (Staf SIDUTama, Kasi Pemerintahan).
+  '/admin/pengajuan-data': ['kasi_pemerintahan', 'staf_sid'],
+  // Data Usaha Warga (baca saja): Staf SIDUTama, Kades/Sekdes, petugas SKU,
+  // dan RT/RW/Kadus (hanya warga di wilayahnya, disaring backend). Petugas
+  // SKU mengikuti jenis surat dan pejabat wilayah butuh wilayah jabatan, jadi
+  // menu juga butuh flag dari GET /api/user (lihat FLAG_GATED_ROUTES).
+  '/admin/data-usaha': [
+    'rt',
+    'rw',
+    'kadus',
+    'kepala_desa',
+    'sekretaris_desa',
+    'kasi_pemerintahan',
+    'kaur_tu_umum',
+    'staf_sid',
+  ],
+  // Data CPMI (baca saja): Staf SIDUTama, Kades/Sekdes, petugas F11
+  // (mengikuti jenis layanan), dan RT/RW/Kadus (hanya warga di wilayahnya);
+  // juga butuh flag dari GET /api/user.
   '/admin/data-cpmi': [
+    'rt',
+    'rw',
+    'kadus',
     'kepala_desa',
     'sekretaris_desa',
     'kasi_pemerintahan',

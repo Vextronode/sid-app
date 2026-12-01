@@ -39,6 +39,7 @@ import {
   Settings,
   Store,
   UserCircle,
+  UserPlus,
   Workflow,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -163,6 +164,13 @@ const MENU_ITEMS = [
     route: '/admin/data-warga',
     allowedRoles: getOperatorAllowedRoles('/admin/data-warga'),
     icon: Users,
+  },
+  {
+    // Data yang diajukan warga yang belum terdata (halaman publik).
+    label: 'Pengajuan Data',
+    route: '/admin/pengajuan-data',
+    allowedRoles: getOperatorAllowedRoles('/admin/pengajuan-data'),
+    icon: UserPlus,
   },
   {
     label: 'Data Usaha Warga',

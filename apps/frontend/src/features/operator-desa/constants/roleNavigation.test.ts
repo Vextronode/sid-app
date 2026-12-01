@@ -19,8 +19,20 @@ describe('operator role navigation', () => {
       '/admin/data-cpmi',
     ]
 
-    expect(ROLE_NAVIGATION.kasi_pemerintahan).toEqual(expectedRoutes)
+    // Kasi Pemerintahan juga memeriksa pengajuan data penduduk (berhak menambah warga).
+    expect(ROLE_NAVIGATION.kasi_pemerintahan).toEqual([
+      ...expectedRoutes.slice(0, 4),
+      '/admin/pengajuan-data',
+      ...expectedRoutes.slice(4),
+    ])
     expect(ROLE_NAVIGATION.kaur_tu_umum).toEqual(expectedRoutes)
+  })
+
+  it('opens citizen data submissions to Staf SIDUTama and Kasi Pemerintahan only', () => {
+    expect(getOperatorAllowedRoles('/admin/pengajuan-data')).toEqual([
+      'kasi_pemerintahan',
+      'staf_sid',
+    ])
   })
 
   it('gives area officials and village heads their own sidebar pages', () => {
@@ -29,13 +41,20 @@ describe('operator role navigation', () => {
       '/admin/rt/surat',
       '/admin/surat-saya',
       '/admin/rt/data-penduduk',
+      '/admin/data-usaha',
+      '/admin/data-cpmi',
       '/admin/rt/manajemen-akun',
     ])
+    expect(ROLE_NAVIGATION.rw).toContain('/admin/data-usaha')
+    expect(ROLE_NAVIGATION.rw).toContain('/admin/data-cpmi')
+    expect(ROLE_NAVIGATION.kadus).toContain('/admin/data-usaha')
+    expect(ROLE_NAVIGATION.kadus).toContain('/admin/data-cpmi')
     expect(ROLE_NAVIGATION.kepala_desa).toEqual([
       '/admin/kades',
       '/admin/kades/surat',
       '/admin/surat-saya',
       '/admin/kades/data-penduduk',
+      '/admin/data-usaha',
       '/admin/data-cpmi',
     ])
     expect(ROLE_NAVIGATION.sekretaris_desa).toEqual(ROLE_NAVIGATION.kepala_desa)
@@ -78,14 +97,20 @@ describe('operator role navigation', () => {
     // Kasi/Kaur yang bukan petugas SKU, atau flag belum dimuat.
     expect(canOpenOperatorRoute(user('kasi_pemerintahan', false), '/admin/data-usaha')).toBe(false)
     expect(canOpenOperatorRoute(user('staf_sid'), '/admin/data-usaha')).toBe(false)
-    // Peran di luar operator tidak pernah mendapat menunya.
-    expect(canOpenOperatorRoute(user('kepala_desa', true), '/admin/data-usaha')).toBe(false)
+    // Kades/Sekdes dan pejabat wilayah (RT/RW/Kadus yang punya wilayah jabatan).
+    for (const role of ['kepala_desa', 'sekretaris_desa', 'rt', 'rw', 'kadus'] as UserRole[]) {
+      expect(canOpenOperatorRoute(user(role, true), '/admin/data-usaha')).toBe(true)
+    }
+    // Pejabat wilayah tanpa wilayah jabatan: backend mengirim flag false.
+    expect(canOpenOperatorRoute(user('rt', false), '/admin/data-usaha')).toBe(false)
+    // Warga tidak pernah mendapat menunya.
+    expect(canOpenOperatorRoute(user('warga', true), '/admin/data-usaha')).toBe(false)
     expect(canOpenOperatorRoute(null, '/admin/data-usaha')).toBe(false)
     // Route lain tetap mengikuti peran saja.
     expect(canOpenOperatorRoute(user('kaur_tu_umum'), '/admin/data-warga')).toBe(true)
   })
 
-  it('shows Data CPMI to the village head and F11 officers only when GET /api/user grants it', () => {
+  it('shows Data CPMI to village heads, F11 officers, and area officials only when GET /api/user grants it', () => {
     const user = (role: UserRole, can_view_migrant_workers?: boolean) =>
       ({ role, can_view_migrant_workers }) as User
 
@@ -95,8 +120,13 @@ describe('operator role navigation', () => {
     // Bukan petugas F11, atau flag belum dimuat.
     expect(canOpenOperatorRoute(user('kaur_tu_umum', false), '/admin/data-cpmi')).toBe(false)
     expect(canOpenOperatorRoute(user('staf_sid'), '/admin/data-cpmi')).toBe(false)
-    // RT dan warga tidak pernah mendapat menunya.
-    expect(canOpenOperatorRoute(user('rt', true), '/admin/data-cpmi')).toBe(false)
+    // RT/RW/Kadus: CPMI warga di wilayahnya, bila punya wilayah jabatan.
+    for (const role of ['rt', 'rw', 'kadus'] as UserRole[]) {
+      expect(canOpenOperatorRoute(user(role, true), '/admin/data-cpmi')).toBe(true)
+      expect(canOpenOperatorRoute(user(role, false), '/admin/data-cpmi')).toBe(false)
+    }
+    // Warga tidak pernah mendapat menunya.
+    expect(canOpenOperatorRoute(user('warga', true), '/admin/data-cpmi')).toBe(false)
   })
 
   it('keeps route capabilities and role navigation in sync', () => {

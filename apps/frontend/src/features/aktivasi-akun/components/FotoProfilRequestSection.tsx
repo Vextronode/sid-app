@@ -5,6 +5,7 @@ import { PageLoader } from '@/components/ui/PageLoader'
 import { RefreshButton } from '@/components/ui/RefreshButton'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { useAuth } from '@/features/auth/contexts/AuthContext'
+import { fallbackNote } from '@/features/aktivasi-akun/fallbackNote'
 import {
   approveProfilePhotoRequest,
   getProfilePhotoRequestPhotoUrl,
@@ -152,10 +153,12 @@ function PhotoRequestDetail({ item, busy, onClose, onApprove, onReject }: Detail
 export function FotoProfilRequestSection() {
   const { user } = useAuth()
   const isStaf = user?.role === 'staf_sid'
+  const note = fallbackNote(user?.role)
   const list = useRequestList(
     getProfilePhotoRequests,
     'request-foto-profil',
     'Gagal memuat daftar permintaan ganti foto.',
+    'profile-photo-requests',
   )
   const { items, status, load, setError } = list
   const [busy, setBusy] = useState(false)
@@ -218,6 +221,7 @@ export function FotoProfilRequestSection() {
                 ? 'Permintaan warga menunggu di RT wilayahnya; bila jabatan RT, RW, dan Kepala Dusun kosong, permintaan masuk ke Anda. Riwayat seluruh desa juga tampil di sini.'
                 : 'Bandingkan foto baru dengan foto lama warga di wilayah Anda, lalu pasang atau tolak dengan catatan.'}
             </p>
+            {note && <p className="sid-wilayah-fallback-note">{note}</p>}
           </div>
 
           <div className="sid-wilayah-toolbar-controls">

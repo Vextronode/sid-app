@@ -38,10 +38,11 @@ post:
                   username: ["Username atau kata sandi salah."]
     '403':
       description: |
-        Akun tidak aktif. Untuk akun hasil pendaftaran online, pesannya
-        mengikuti status pendaftaran terakhir: masih menunggu aktivasi
-        petugas wilayah, ditolak (beserta catatan petugas, boleh daftar
-        ulang), atau sudah ditolak 3 kali (datang ke kantor desa).
+        Akun tidak aktif: dinonaktifkan staf, atau NIK pendaftar online
+        diblokir setelah ditolak 3 kali (pesan: datang ke kantor desa).
+        Pendaftar online yang masih menunggu verifikasi atau ditolak (belum
+        diblokir) TIDAK ditolak di sini: login berhasil dengan akses terbatas
+        (lihat `GET /user` → `account_verification`).
       content:
         application/json:
           schema:
@@ -51,10 +52,10 @@ post:
               summary: Akun nonaktif
               value:
                 message: "Akun tidak aktif, hubungi administrator"
-            awaiting_activation:
-              summary: Pendaftaran online masih menunggu aktivasi
+            registration_banned:
+              summary: NIK diblokir setelah ditolak 3 kali
               value:
-                message: "Akun Anda masih menunggu aktivasi oleh petugas wilayah (RT, RW, Kepala Dusun, atau Staf SIDUTama). Silakan coba lagi nanti."
+                message: "Pendaftaran akun sudah ditolak 3 kali. Silakan datang ke kantor desa untuk aktivasi akun oleh Staf SIDUTama."
     '429':
       description: Terlalu banyak percobaan login gagal (rate limit)
       content:

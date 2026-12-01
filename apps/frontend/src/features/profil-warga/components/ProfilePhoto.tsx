@@ -5,6 +5,7 @@ import { Camera, Trash2, User, X } from 'lucide-react'
 import { CameraCapture } from '@/features/auth/components/CameraCapture'
 import { useAuth } from '@/features/auth/contexts/AuthContext'
 import { userPhotoUrl } from '@/features/auth/utils/userPhoto'
+import { useRealtimeSignal } from '@/features/realtime/realtimeSignals'
 import { deleteOwnPhoto, getOwnPhotoRequest, submitPhotoRequest } from '../api'
 import type { OwnPhotoRequest } from '../api'
 import { STAF_APP_LABEL } from '@/lib/constants/app'
@@ -141,6 +142,9 @@ export function ProfilePhoto({ avatarClassName }: { avatarClassName?: string }) 
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (isWarga) void loadRequest()
   }, [isWarga, loadRequest])
+
+  // Permintaan diputuskan petugas (realtime): status ikut berubah tanpa muat ulang.
+  useRealtimeSignal('profile-photo-requests', () => void loadRequest(), isWarga)
 
   const sendRequest = async (photo: Blob) => {
     setBusy(true)

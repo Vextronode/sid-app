@@ -11,6 +11,7 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -119,6 +120,14 @@ class PasswordResetRequestService
 
             if (! $user->is_active) {
                 abort(403, 'Akun tidak aktif, hubungi administrator');
+            }
+
+            // Permintaan tetap approved (transaksi dibatalkan), jadi pengaju
+            // bisa langsung mencoba kata sandi lain.
+            if (Hash::check($password, $user->password)) {
+                throw ValidationException::withMessages([
+                    'password' => [User::SAME_AS_OLD_PASSWORD],
+                ]);
             }
 
             $user->forceFill([

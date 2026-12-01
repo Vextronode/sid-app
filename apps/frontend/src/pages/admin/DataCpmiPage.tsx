@@ -11,6 +11,7 @@ import {
   contractStatusTone,
   formatDate,
 } from '@/features/data-cpmi/constants'
+import { useAuth } from '@/features/auth/contexts/AuthContext'
 import { getVillageAreas } from '@/features/surat/api/letterExtrasApi'
 import type { VillageArea } from '@/features/surat/types'
 import { useDebouncedValue } from '@/features/surat/hooks/useSuratListQuery'
@@ -31,9 +32,14 @@ type Filters = Pick<
 /**
  * Data CPMI, khusus-baca: warga yang didata akan bekerja ke luar negeri
  * (pengajuan F11 yang disetujui Kepala Desa), satu baris per keberangkatan.
- * Data hanya bertambah lewat pengajuan CPMI baru.
+ * Data hanya bertambah lewat pengajuan CPMI baru. RT/RW/Kepala Dusun hanya
+ * menerima CPMI warga di wilayahnya, jadi filter dusun tidak ditampilkan.
  */
+const AREA_ROLES = new Set(['rt', 'rw', 'kadus'])
+
 export default function DataCpmiPage() {
+  const { user } = useAuth()
+  const areaScoped = AREA_ROLES.has(user?.role ?? '')
   const [workers, setWorkers] = useState<MigrantWorkerSummary[]>([])
   // Pengajuan F11 yang dibuka di pop up rincian (sama dengan tampilan approver).
   const [openLetterId, setOpenLetterId] = useState<string | null>(null)
@@ -51,6 +57,8 @@ export default function DataCpmiPage() {
   const search = useDebouncedValue(keyword.trim())
 
   useEffect(() => {
+    if (areaScoped) return
+
     let active = true
 
     getVillageAreas()
@@ -63,7 +71,7 @@ export default function DataCpmiPage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [areaScoped])
 
   useEffect(() => {
     let active = true
@@ -186,26 +194,28 @@ export default function DataCpmiPage() {
               </select>
             </div>
 
-            <div className="sid-operator-filter-field">
-              <p>Dusun</p>
-              <select
-                aria-label="Filter dusun"
-                value={filters.hamlet_id ?? ''}
-                onChange={(event) =>
-                  updateFilter(
-                    'hamlet_id',
-                    event.target.value ? Number(event.target.value) : undefined,
-                  )
-                }
-              >
-                <option value="">Semua dusun</option>
-                {hamlets.map((hamlet) => (
-                  <option key={hamlet.id} value={hamlet.id}>
-                    {hamlet.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!areaScoped && (
+              <div className="sid-operator-filter-field">
+                <p>Dusun</p>
+                <select
+                  aria-label="Filter dusun"
+                  value={filters.hamlet_id ?? ''}
+                  onChange={(event) =>
+                    updateFilter(
+                      'hamlet_id',
+                      event.target.value ? Number(event.target.value) : undefined,
+                    )
+                  }
+                >
+                  <option value="">Semua dusun</option>
+                  {hamlets.map((hamlet) => (
+                    <option key={hamlet.id} value={hamlet.id}>
+                      {hamlet.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </form>
         </div>
 

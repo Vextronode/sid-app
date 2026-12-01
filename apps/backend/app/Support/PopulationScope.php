@@ -86,6 +86,30 @@ final class PopulationScope
     }
 
     /**
+     * Cakupan wilayah (RT, RW, atau Dusun) pengguna. Null untuk peran
+     * berlingkup desa dan untuk yang tidak berhak.
+     */
+    public static function areaFor(User $user): ?self
+    {
+        $scope = self::tryFor($user);
+
+        return $scope?->column !== null ? $scope : null;
+    }
+
+    /**
+     * Batasi query data milik warga (mis. usaha, CPMI) ke warga dalam
+     * cakupan ini, menurut domisili warga saat ini.
+     */
+    public function applyThroughCitizen(Builder $query, string $relation = 'citizen'): Builder
+    {
+        if ($this->column === null) {
+            return $query;
+        }
+
+        return $query->whereHas($relation, fn (Builder $citizen) => $this->apply($citizen));
+    }
+
+    /**
      * Batasi query warga atau KK ke cakupan ini.
      *
      * @param  Builder<Citizen>|Builder<Family>  $query

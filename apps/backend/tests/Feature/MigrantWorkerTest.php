@@ -5,9 +5,12 @@ namespace Tests\Feature;
 use App\Enums\FamilyRole;
 use App\Models\Citizen;
 use App\Models\Family;
+use App\Models\Hamlet;
 use App\Models\Letter;
 use App\Models\LetterType;
 use App\Models\MigrantWorker;
+use App\Models\Rt;
+use App\Models\Rw;
 use App\Models\User;
 use App\Models\Village;
 use App\Notifications\LetterStatusNotification;
@@ -20,6 +23,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BuildsLetterScenario;
 use Tests\TestCase;
 
@@ -44,6 +48,9 @@ class MigrantWorkerTest extends TestCase
 
     private array $kades;
 
+    /** @var array{rw: Rw, rt: Rt, hamlet: Hamlet} Wilayah pemohon. */
+    private array $area;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -54,7 +61,8 @@ class MigrantWorkerTest extends TestCase
         $this->village = Village::factory()->create();
         $this->seed([ApprovalFlowSeeder::class, ServiceLetterTypeSeeder::class]);
 
-        ['rt' => $rt] = $this->makeArea($this->village);
+        $this->area = $this->makeArea($this->village);
+        $rt = $this->area['rt'];
         $this->applicant = $this->makeCitizenAccount($this->village, $rt, citizenAttributes: [
             'religion' => 'islam',
             'marital_status' => 'belum_kawin',
@@ -363,20 +371,87 @@ class MigrantWorkerTest extends TestCase
             ->assertOk();
     }
 
-    public function test_rt_and_other_citizens_cannot_open_the_data(): void
+    public function test_other_citizens_cannot_open_the_data(): void
     {
         $this->issue();
         $worker = MigrantWorker::query()->sole();
         $neighbour = $this->makeCitizenAccount($this->village, null);
 
-        foreach ([$this->rtApprover['user'], $neighbour['user']] as $user) {
-            $this->actingAs($user)->getJson('/api/migrant-workers')->assertForbidden();
-            $this->actingAs($user)->getJson("/api/migrant-workers/{$worker->id}")->assertForbidden();
-        }
+        $this->actingAs($neighbour['user'])->getJson('/api/migrant-workers')->assertForbidden();
+        $this->actingAs($neighbour['user'])->getJson("/api/migrant-workers/{$worker->id}")->assertForbidden();
 
         $this->actingAs($this->applicant['user'])
             ->getJson("/api/migrant-workers/{$worker->id}")
             ->assertOk();
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function areaRoles(): array
+    {
+        return [
+            'rt' => ['rt', 'rt_id'],
+            'rw' => ['rw', 'rw_id'],
+            'kadus' => ['kadus', 'hamlet_id'],
+        ];
+    }
+
+    #[DataProvider('areaRoles')]
+    public function test_area_officials_only_see_migrant_workers_living_in_their_area(string $role, string $column): void
+    {
+        $this->issue();
+        $inside = MigrantWorker::query()->sole();
+
+        $otherArea = $this->makeArea($this->village);
+        $outsider = $this->makeCitizenAccount($this->village, $otherArea['rt'])['citizen'];
+        $outside = MigrantWorker::factory()->create([
+            'village_id' => $this->village->id,
+            'citizen_id' => $outsider->id,
+            'destination_country' => 'Jepang',
+        ]);
+
+        $areaKey = ['rt_id' => 'rt', 'rw_id' => 'rw', 'hamlet_id' => 'hamlet'][$column];
+        $official = $role === 'rt'
+            ? $this->rtApprover['user']
+            : $this->makeOfficialUser($role, $this->village, [$column => $this->area[$areaKey]->id])['user'];
+
+        $this->actingAs($official)->getJson('/api/migrant-workers')
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.id', $inside->id)
+            ->assertJsonPath('filters.countries', ['Taiwan']);
+        $this->actingAs($official)->getJson("/api/migrant-workers/{$inside->id}")->assertOk();
+        $this->actingAs($official)->getJson("/api/migrant-workers/{$outside->id}")->assertForbidden();
+        $this->actingAs($official)->getJson('/api/user')
+            ->assertJsonPath('data.can_view_migrant_workers', true);
+    }
+
+    public function test_area_officials_without_an_area_cannot_open_the_data(): void
+    {
+        $this->issue();
+        $worker = MigrantWorker::query()->sole();
+
+        foreach (['rt', 'rw', 'kadus'] as $role) {
+            $official = $this->makeOfficialUser($role, $this->village)['user'];
+
+            $this->actingAs($official)->getJson('/api/migrant-workers')->assertForbidden();
+            $this->actingAs($official)->getJson("/api/migrant-workers/{$worker->id}")->assertForbidden();
+        }
+    }
+
+    public function test_area_scope_follows_the_current_domicile_of_the_migrant_worker(): void
+    {
+        $this->issue();
+        $worker = MigrantWorker::query()->sole();
+
+        // Pindah ke RT lain: CPMI-nya keluar dari cakupan RT lama.
+        $this->applicant['citizen']->update(['rt_id' => $this->makeArea($this->village)['rt']->id]);
+
+        $this->actingAs($this->rtApprover['user'])->getJson('/api/migrant-workers')
+            ->assertOk()
+            ->assertJsonPath('total', 0);
+        $this->actingAs($this->rtApprover['user'])->getJson("/api/migrant-workers/{$worker->id}")->assertForbidden();
     }
 
     public function test_current_user_carries_the_menu_flag_and_the_mother_name_for_the_form(): void
@@ -395,7 +470,9 @@ class MigrantWorkerTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.can_view_migrant_workers', true);
 
-        $this->actingAs($this->rtApprover['user'])
+        // Warga biasa tanpa jabatan tidak mendapat menu.
+        $neighbour = $this->makeCitizenAccount($this->village, null);
+        $this->actingAs($neighbour['user'])
             ->getJson('/api/user')
             ->assertOk()
             ->assertJsonPath('data.can_view_migrant_workers', false);

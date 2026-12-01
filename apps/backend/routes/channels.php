@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Events\AccountRequestChanged;
+use App\Events\CitizenDataSubmissionChanged;
 use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -15,9 +17,9 @@ use Illuminate\Support\Facades\Broadcast;
 | Rencana: docs/task/feature/realtime-reverb.md.
 */
 
-// Sinyal milik satu akun: notifikasi baru dan perubahan surat yang
-// diajukannya. Pembanding string, tanpa query: id dari nama channel tidak
-// pernah dipakai mencari data.
+// Sinyal milik satu akun: notifikasi baru, perubahan surat yang
+// diajukannya, dan permintaan aktivasi akun atau ganti fotonya. Pembanding
+// string, tanpa query: id dari nama channel tidak pernah dipakai mencari data.
 Broadcast::channel('App.Models.User.{id}', function (User $user, string $id): bool {
     return (string) $user->getKey() === $id;
 });
@@ -27,6 +29,19 @@ Broadcast::channel('App.Models.User.{id}', function (User $user, string $id): bo
 // disaring LetterService::scopedQuery sesuai peran dan wilayah.
 Broadcast::channel('letters.staff', function (User $user): bool {
     return $user->role !== UserRole::Warga->value;
+});
+
+// Antrean pengajuan data penduduk: pemeriksanya (Staf SIDUTama, Kasi
+// Pemerintahan), sama dengan route citizen-data-submissions.
+Broadcast::channel(CitizenDataSubmissionChanged::CHANNEL, function (User $user): bool {
+    return in_array($user->role, [UserRole::StafSid->value, UserRole::KasiPemerintahan->value], true);
+});
+
+// Aktivasi akun dan ganti foto profil warga: petugas wilayah (RT, RW, Kepala
+// Dusun) dan Staf SIDUTama, sama dengan route-nya. Hanya id; daftar yang
+// diambil ulang tetap disaring AreaApprovalRouter sesuai jenjang dan wilayah.
+Broadcast::channel(AccountRequestChanged::CHANNEL, function (User $user): bool {
+    return in_array($user->role, [UserRole::Rt->value, UserRole::Rw->value, UserRole::Kadus->value, UserRole::StafSid->value], true);
 });
 
 // `disaster-alerts` adalah channel publik (tanpa otorisasi): bar peringatan

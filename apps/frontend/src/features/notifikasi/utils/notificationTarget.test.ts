@@ -46,12 +46,38 @@ describe('getNotificationTarget', () => {
     expect(getNotificationTarget('warga', { status: 'profile_photo_approved' })).toBe('/profil')
   })
 
+  it('opens a new citizen data submission for its reviewers only', () => {
+    const context = { status: 'citizen_data_submission_submitted', citizen_data_submission_id: 7 }
+    expect(getNotificationTarget('staf_sid', context)).toBe('/admin/pengajuan-data?pengajuan=7')
+    expect(getNotificationTarget('kasi_pemerintahan', context)).toBe(
+      '/admin/pengajuan-data?pengajuan=7',
+    )
+    expect(getNotificationTarget('rt', context)).toBeNull()
+  })
+
+  it('sends account registration decisions to the warga home page', () => {
+    for (const status of [
+      'account_registration_approved',
+      'account_registration_rejected',
+      'account_registration_banned',
+    ]) {
+      expect(getNotificationTarget('warga', { status })).toBe('/surat-saya')
+    }
+  })
+
   it('sends Cimart decisions to Usaha Saya on the profile page', () => {
     expect(getNotificationTarget('warga', { status: 'cimart_accepted' })).toBe('/profil#usaha-saya')
     expect(getNotificationTarget('warga', { status: 'cimart_rejected' })).toBe('/profil#usaha-saya')
     expect(getNotificationTarget('rt', { status: 'cimart_rejected' })).toBe(
       '/admin/profil#usaha-saya',
     )
+  })
+
+  it('opens Pengajuan Reset for password reset requests, only for Staf SIDUTama', () => {
+    const resetContext = { status: 'password_reset_requested', password_reset_request_id: 7 }
+
+    expect(getNotificationTarget('staf_sid', resetContext)).toBe('/admin/pengajuan-reset')
+    expect(getNotificationTarget('kasi_pemerintahan', resetContext)).toBeNull()
   })
 
   it('opens the public home page for SIGAP disaster alerts, for every role', () => {

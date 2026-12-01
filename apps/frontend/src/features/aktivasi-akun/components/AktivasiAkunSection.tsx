@@ -4,6 +4,7 @@ import { PageLoader } from '@/components/ui/PageLoader'
 import { RefreshButton } from '@/components/ui/RefreshButton'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { useAuth } from '@/features/auth/contexts/AuthContext'
+import { fallbackNote } from '@/features/aktivasi-akun/fallbackNote'
 import {
   approveAccountRegistration,
   getAccountRegistrationPhotoUrl,
@@ -143,10 +144,12 @@ function RegistrationDetail({ item, busy, onClose, onApprove, onReject }: Detail
 export function AktivasiAkunSection() {
   const { user } = useAuth()
   const isStaf = user?.role === 'staf_sid'
+  const note = fallbackNote(user?.role)
   const list = useRequestList(
     getAccountRegistrations,
     'aktivasi-akun',
     'Gagal memuat daftar aktivasi akun.',
+    'account-registrations',
   )
   const { items, status, load, setError } = list
   const [busy, setBusy] = useState(false)
@@ -242,6 +245,7 @@ export function AktivasiAkunSection() {
                 ? 'Warga yang mendaftar menunggu di RT wilayahnya; bila jabatan RT, RW, dan Kepala Dusun kosong, permintaan masuk ke Anda. Riwayat seluruh desa juga tampil di sini.'
                 : 'Periksa foto wajah pendaftar dari wilayah Anda, lalu aktifkan akunnya atau tolak dengan catatan.'}
             </p>
+            {note && <p className="sid-wilayah-fallback-note">{note}</p>}
           </div>
 
           <div className="sid-wilayah-toolbar-controls">

@@ -52,6 +52,7 @@ export const OTHER_TYPE_LABELS: Record<string, string> = {
   citizen_business: 'Data usaha (Cimart)',
   disaster_alert: 'Peringatan bencana',
   integration: 'Klien integrasi',
+  citizen_data_submission: 'Pengajuan data penduduk',
 }
 
 export const OTHER_TYPE_OPTIONS = Object.entries(OTHER_TYPE_LABELS).map(([value, label]) => ({

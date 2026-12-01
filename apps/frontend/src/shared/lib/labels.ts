@@ -92,6 +92,7 @@ export const DATA_SOURCE_LABELS = {
   manual_input_desa: 'Input Manual Desa',
   import_excel: 'Impor Excel',
   dukcapil_sync: 'Sinkron Dukcapil',
+  pengajuan_online: 'Pengajuan Online',
 }
 
 export const HOUSE_OWNERSHIP_LABELS = {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,15 @@ class NewPasswordController extends Controller
                 'is_active' => true,
             ],
             function ($user) use ($request) {
+                // Dicek di sini karena akunnya baru diketahui setelah token
+                // valid. Pengecualian dilempar sebelum broker menghapus
+                // token, jadi tautan yang sama tetap bisa dipakai lagi.
+                if (Hash::check($request->string('password'), $user->password)) {
+                    throw ValidationException::withMessages([
+                        'password' => [User::SAME_AS_OLD_PASSWORD],
+                    ]);
+                }
+
                 // Kata sandi dibuat sendiri oleh pemilik akun, jadi tidak
                 // perlu lagi dipaksa ganti (mis. sisa reset sementara admin).
                 $user->forceFill([

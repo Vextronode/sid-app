@@ -14,10 +14,13 @@ use NotificationChannels\WebPush\WebPushMessage;
  *   (account_registration_submitted) atau meminta ganti foto profil
  *   (profile_photo_requested);
  * - ke warga saat permintaan ganti fotonya diputuskan
- *   (profile_photo_approved / profile_photo_rejected).
- *
- * Pendaftar akun belum bisa masuk, jadi keputusan aktivasi dibacanya lewat
- * pesan di halaman login, bukan notifikasi.
+ *   (profile_photo_approved / profile_photo_rejected);
+ * - ke pendaftar akun saat pendaftarannya diputuskan
+ *   (account_registration_approved / account_registration_rejected /
+ *   account_registration_banned). Pendaftar sudah bisa masuk dengan akses
+ *   terbatas yang mencakup notifikasi (EnsureUserIsActive);
+ * - ke Staf SIDUTama/Kasi Pemerintahan saat warga mengajukan data penduduk
+ *   dari halaman publik (citizen_data_submission_submitted).
  */
 class AccountApprovalNotification extends Notification implements ShouldQueue
 {

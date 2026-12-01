@@ -43,6 +43,18 @@ const ACCOUNT_REQUEST_SECTIONS: Record<string, AccountSection> = {
   profile_photo_requested: 'foto',
 }
 
+// Keputusan pendaftaran akun, untuk pendaftarnya: dibuka di halaman awal
+// warga (halaman status verifikasi bila akun belum disetujui).
+const ACCOUNT_REGISTRATION_DECISIONS = [
+  'account_registration_approved',
+  'account_registration_rejected',
+  'account_registration_banned',
+]
+
+// Pemeriksa pengajuan data penduduk (sama dengan backend REVIEWER_ROLES).
+const CITIZEN_DATA_REVIEW_ROUTE = '/admin/pengajuan-data'
+const CITIZEN_DATA_REVIEWER_ROLES: UserRole[] = ['staf_sid', 'kasi_pemerintahan']
+
 // Keputusan permintaan ganti foto, untuk warga yang memintanya.
 const PROFILE_PHOTO_DECISIONS = ['profile_photo_approved', 'profile_photo_rejected']
 
@@ -50,6 +62,12 @@ const PROFILE_PHOTO_DECISIONS = ['profile_photo_approved', 'profile_photo_reject
 const CIMART_DECISIONS = ['cimart_accepted', 'cimart_rejected']
 
 export const USAHA_SAYA_ANCHOR = 'usaha-saya'
+
+// Warga tanpa email meminta atur ulang kata sandi: diputuskan Staf SIDUTama
+// di halaman Pengajuan Reset.
+const PASSWORD_RESET_REQUEST_STATUS = 'password_reset_requested'
+
+export const PENGAJUAN_RESET_ROUTE = '/admin/pengajuan-reset'
 
 // Peringatan bencana SIGAP: dibuka di beranda publik, tempat bar peringatan
 // tampil. Sama untuk semua peran.
@@ -85,8 +103,25 @@ export function getNotificationTarget(
     return route ? `${route}?${ACCOUNT_SECTION_PARAM}=${section}` : null
   }
 
+  // Pengajuan data penduduk baru: rincian di halaman pemeriksaan.
+  if (context.status === 'citizen_data_submission_submitted') {
+    if (!CITIZEN_DATA_REVIEWER_ROLES.includes(role)) return null
+
+    return context.citizen_data_submission_id
+      ? `${CITIZEN_DATA_REVIEW_ROUTE}?pengajuan=${context.citizen_data_submission_id}`
+      : CITIZEN_DATA_REVIEW_ROUTE
+  }
+
+  if (context.status && ACCOUNT_REGISTRATION_DECISIONS.includes(context.status)) {
+    return role === 'warga' ? '/surat-saya' : null
+  }
+
   if (context.status && PROFILE_PHOTO_DECISIONS.includes(context.status)) {
     return profileRoute(role)
+  }
+
+  if (context.status === PASSWORD_RESET_REQUEST_STATUS) {
+    return role === 'staf_sid' ? PENGAJUAN_RESET_ROUTE : null
   }
 
   if (context.status && CIMART_DECISIONS.includes(context.status)) {

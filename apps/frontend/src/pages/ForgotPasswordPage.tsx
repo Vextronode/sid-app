@@ -6,7 +6,7 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { KeyRound, Landmark, Mail, MailCheck, RotateCcw } from 'lucide-react'
+import { KeyRound, Mail, MailCheck, RotateCcw } from 'lucide-react'
 
 import api from '@/lib/api'
 import { AuthBackToLogin } from '@/features/auth/components/AuthBackToLogin'
@@ -15,6 +15,7 @@ import { useAuthBackground } from '@/features/auth/hooks/useAuthBackground'
 import { HAL_LUPA_PASSWORD_NIK } from '@/lib/constants/routes'
 import { getApiErrorMessage } from '@/shared/lib/apiError'
 import type { FormEvent } from 'react'
+import { AuthLogo } from '@/features/auth/components/AuthLogo'
 
 export default function ForgotPasswordPage() {
   const background = useAuthBackground()
@@ -70,9 +71,7 @@ export default function ForgotPasswordPage() {
           </>
         ) : (
           <>
-            <div className="sid-login-logo">
-              <Landmark size={24} />
-            </div>
+            <AuthLogo />
 
             <div className="sid-login-header">
               <h1 className="sid-login-title">Lupa Kata Sandi</h1>

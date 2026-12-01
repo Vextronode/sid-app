@@ -1,0 +1,60 @@
+post:
+  tags: [Epic 3 - Autentikasi]
+  summary: Ajukan ulang pendaftaran akun (warga berakses terbatas)
+  description: |
+    Untuk warga yang sedang login dengan akses terbatas dan pendaftaran
+    terakhirnya ditolak (NIK belum diblokir). Cukup foto wajah baru dari
+    kamera; akun dan kata sandi tetap. Pendaftaran baru dirutekan ke
+    petugas wilayah yang saat ini memegangnya. Throttle 6/menit.
+  operationId: reapplyAccountRegistration
+  security:
+    - sanctumCookie: []
+  requestBody:
+    required: true
+    content:
+      multipart/form-data:
+        schema:
+          type: object
+          required: [photo]
+          properties:
+            photo:
+              type: string
+              format: binary
+              description: Foto wajah persegi (1:1), jpeg/png/webp, maks 5 MB.
+  responses:
+    '201':
+      description: Pendaftaran diajukan ulang
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Pendaftaran diajukan ulang dan menunggu verifikasi petugas wilayah."
+              data:
+                $ref: '../../schemas/auth/auth.yaml#/CurrentUser/properties/account_verification'
+    '401':
+      $ref: '../../responses/common.yaml#/Unauthenticated'
+    '403':
+      description: Bukan akun warga, atau NIK sudah diblokir (`account_inactive`)
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/common/errors.yaml#/ForbiddenResponse'
+    '409':
+      description: Pendaftaran tidak sedang ditolak (masih menunggu, atau akun sudah aktif)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Pendaftaran akun ini tidak dapat diajukan ulang."
+    '422':
+      description: Foto tidak valid
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/common/errors.yaml#/ValidationErrorResponse'

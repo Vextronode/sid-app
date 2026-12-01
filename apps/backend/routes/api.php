@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\ApprovalFlowController;
 use App\Http\Controllers\Api\ApprovalSettingController;
 use App\Http\Controllers\Api\CitizenBusinessController;
 use App\Http\Controllers\Api\CitizenController;
+use App\Http\Controllers\Api\CitizenDataSubmissionController;
 use App\Http\Controllers\Api\CurrentUserController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DisasterAlertController;
@@ -37,9 +38,11 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OccupationController;
 use App\Http\Controllers\Api\OfficialController;
 use App\Http\Controllers\Api\OfficialPositionTypeController;
+use App\Http\Controllers\Api\OwnAccountRegistrationController;
 use App\Http\Controllers\Api\PasswordResetApprovalController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProfilePhotoRequestController;
+use App\Http\Controllers\Api\PublicCitizenDataSubmissionController;
 use App\Http\Controllers\Api\PublicPageController;
 use App\Http\Controllers\Api\PushSubscriptionController;
 use App\Http\Controllers\Api\RealtimeConfigController;
@@ -83,6 +86,17 @@ Route::prefix('public')->group(function () {
     // satu IP (NAT operator seluler).
     Route::get('/disaster-alerts', [PublicPageController::class, 'disasterAlerts'])
         ->middleware('throttle:300,1');
+
+    // Pengajuan data penduduk oleh warga yang belum terdata (tanpa login):
+    // pilihan isian, kirim (menerima token klaim), dan cek status.
+    Route::prefix('citizen-data-submissions')->group(function () {
+        Route::get('/options', [PublicCitizenDataSubmissionController::class, 'options'])
+            ->middleware('throttle:60,1');
+        Route::post('/', [PublicCitizenDataSubmissionController::class, 'store'])
+            ->middleware('throttle:citizen-data-submission');
+        Route::post('/status', [PublicCitizenDataSubmissionController::class, 'showStatus'])
+            ->middleware('throttle:30,1');
+    });
 });
 
 // Konfigurasi Laravel Echo (Reverb) untuk browser; publik karena halaman
@@ -716,6 +730,32 @@ Route::middleware(['auth:sanctum', 'account.active', 'password.changed'])->group
             Route::post('/{accountRegistration}/reject', [AccountRegistrationController::class, 'reject']);
             Route::post('/{accountRegistration}/manual-activation', [AccountRegistrationController::class, 'manualActivation']);
         });
+
+    /*
+    |----------------------------------------------------------------------
+    | Pengajuan Data Penduduk
+    |----------------------------------------------------------------------
+    | Diajukan warga yang belum terdata lewat halaman publik; diperiksa Staf
+    | SIDUTama atau Kasi Pemerintahan (yang berhak menambah warga).
+    | Disetujui = KK dan warga dibuat di data induk penduduk.
+    */
+    Route::middleware(UserRole::middleware(UserRole::StafSid, UserRole::KasiPemerintahan))
+        ->prefix('citizen-data-submissions')
+        ->group(function () {
+            Route::get('/', [CitizenDataSubmissionController::class, 'index']);
+            Route::get('/{citizenDataSubmission}', [CitizenDataSubmissionController::class, 'show']);
+            Route::get('/{citizenDataSubmission}/photos/{kind}', [CitizenDataSubmissionController::class, 'photo'])
+                ->whereIn('kind', ['kk', 'face']);
+            Route::get('/{citizenDataSubmission}/members/{member}/ktp', [CitizenDataSubmissionController::class, 'memberPhoto']);
+            Route::post('/{citizenDataSubmission}/approve', [CitizenDataSubmissionController::class, 'approve']);
+            Route::post('/{citizenDataSubmission}/reject', [CitizenDataSubmissionController::class, 'reject']);
+        });
+
+    // Pendaftar yang ditolak (belum diblokir) mengajukan ulang dari dalam
+    // aplikasi dengan foto baru. Terbuka untuk akses terbatas
+    // (EnsureUserIsActive::UNVERIFIED_PATHS).
+    Route::middleware([UserRole::middleware(UserRole::Warga), 'throttle:6,1'])
+        ->post('/account-registration/reapply', [OwnAccountRegistrationController::class, 'reapply']);
 
     /*
     |----------------------------------------------------------------------

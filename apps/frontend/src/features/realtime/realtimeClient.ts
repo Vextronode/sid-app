@@ -22,7 +22,8 @@ import type { ChannelAuthorization, RealtimeConfig } from './api'
 // memasok beberapa cakupan (channel akun warga: notifikasi + suratnya),
 // tetapi tiap cakupan dipasok satu channel saja untuk satu akun, dan semua
 // langganan dipasang oleh RealtimeBridge.
-export type RealtimeScope = 'notifications' | 'letters' | 'disaster-alerts'
+export type RealtimeScope =
+  'notifications' | 'letters' | 'disaster-alerts' | 'citizen-data-submissions' | 'account-requests'
 
 export type RealtimeChannel = {
   type: 'private' | 'public'

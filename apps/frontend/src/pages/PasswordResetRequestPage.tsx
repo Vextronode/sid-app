@@ -15,7 +15,6 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Landmark,
   Lock,
   RotateCcw,
   ShieldAlert,
@@ -31,6 +30,7 @@ import { AuthBackToLogin } from '@/features/auth/components/AuthBackToLogin'
 import { AuthCopyright } from '@/features/auth/components/AuthCopyright'
 import { HAL_LOGIN, HAL_LUPA_PASSWORD } from '@/lib/constants/routes'
 import { STAF_APP_LABEL } from '@/lib/constants/app'
+import { AuthLogo } from '@/features/auth/components/AuthLogo'
 
 type StatusInfo = { icon: LucideIcon; title: string; description: string }
 
@@ -302,9 +302,7 @@ export default function PasswordResetRequestPage() {
   return (
     <div className={background.className} style={background.style}>
       <div className="sid-login-card">
-        <div className="sid-login-logo">
-          <Landmark size={24} />
-        </div>
+        <AuthLogo />
 
         <div className="sid-login-header">
           <h1 className="sid-login-title">Lupa Kata Sandi</h1>

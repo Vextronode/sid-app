@@ -36,10 +36,14 @@ ForbiddenResponse:
       example: "Anda tidak memiliki akses untuk aksi ini."
     code:
       type: string
-      enum: [account_inactive, role_forbidden]
+      enum: [account_inactive, account_unverified, role_forbidden]
       description: |
         `account_inactive`: dikirim middleware account.active ketika akun pada
-        sesi aktif telah dinonaktifkan. `role_forbidden`: dikirim middleware
+        sesi aktif telah dinonaktifkan (termasuk NIK pendaftar yang diblokir).
+        `account_unverified`: akun pendaftar online yang belum diverifikasi
+        (akses terbatas) membuka endpoint di luar `GET /user`, notifikasi,
+        langganan push, kanal realtime, dan ajukan ulang pendaftaran.
+        `role_forbidden`: dikirim middleware
         role ketika peran akun tidak diizinkan untuk endpoint, termasuk bila
         peran baru saja berubah (rotasi/turun jabatan); FE memeriksa ulang
         akun dan mengarahkan ke dashboard peran yang baru.

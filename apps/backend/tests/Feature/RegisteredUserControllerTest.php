@@ -55,7 +55,7 @@ class RegisteredUserControllerTest extends TestCase
         $response = $this->post('/register', $this->payloadFor($citizen));
 
         $response->assertCreated()
-            ->assertJsonPath('message', 'Pendaftaran terkirim. Akun aktif setelah disetujui petugas wilayah. Simpan username Anda.')
+            ->assertJsonPath('message', 'Pendaftaran terkirim. Anda sudah bisa masuk dengan username ini; layanan seperti pengajuan surat terbuka setelah akun disetujui petugas wilayah. Simpan username Anda.')
             ->assertJsonPath('data.name', $citizen->name);
 
         $this->assertSame(['name', 'username'], array_keys($response->json('data')));

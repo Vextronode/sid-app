@@ -2,11 +2,17 @@ get:
   tags: [Epic 2 - Users, Citizens, Officials]
   summary: Data Usaha Warga (berpaginasi, baca saja)
   description: |
-    Aktor: Staf SIDUTama dan petugas SKU, yaitu Kasi/Kaur yang cocok dengan
-    `letter_types.assigned_role` milik A01 di desanya (NULL = Kasi
-    Pemerintahan dan Kaur TU & Umum). Akses mengikuti jenis surat, jadi ikut
-    pindah bila kategori SKU diubah; role lain 403. Usaha satu desa akun
-    login, terbaru dulu. Respons ResourceCollection berpaginasi: `data`,
+    Aktor:
+    - Staf SIDUTama, Kepala Desa, Sekretaris Desa: seluruh desa.
+    - Petugas SKU, yaitu Kasi/Kaur yang cocok dengan
+      `letter_types.assigned_role` milik A01 di desanya (NULL = Kasi
+      Pemerintahan dan Kaur TU & Umum): seluruh desa. Akses mengikuti jenis
+      surat, jadi ikut pindah bila kategori SKU diubah.
+    - Ketua RT, Ketua RW, Kepala Dusun: hanya usaha milik warga yang saat
+      ini berdomisili di wilayahnya (dibaca lewat RT warga, sama dengan
+      Data Penduduk). Pejabat wilayah tanpa wilayah jabatan 403.
+
+    Role lain 403. Terbaru dulu. Respons ResourceCollection berpaginasi: `data`,
     `total`, serta `links`/`meta` paginator Laravel.
   operationId: listCitizenBusinesses
   security:

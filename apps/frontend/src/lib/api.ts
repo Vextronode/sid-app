@@ -1,6 +1,7 @@
 import axios from 'axios'
 
 import { ROLE_FORBIDDEN_EVENT } from '@/lib/authEvents'
+import { notifyWarning } from '@/shared/lib/toast'
 import type { ApiError, Id, Letter, MessageResponse } from '@/types'
 
 const api = axios.create({
@@ -18,6 +19,8 @@ const api = axios.create({
 // password_change_required) di semua endpoint selain ganti kata sandi.
 // Arahkan ke halaman ganti kata sandi bila sesi di FE belum mengetahuinya.
 const PASSWORD_CHANGE_PATH = '/change-password'
+
+export const INAPPROPRIATE_CONTENT_CODE = 'inappropriate_content'
 
 api.interceptors.response.use(
   (response) => response,
@@ -37,6 +40,16 @@ api.interceptors.response.use(
       window.location.pathname !== PASSWORD_CHANGE_PATH
     ) {
       window.location.assign(PASSWORD_CHANGE_PATH)
+    }
+
+    // Kata kasar atau emoji ditolak backend di form mana pun: tampilkan
+    // peringatan di satu tempat. Form tetap menerima error 422-nya.
+    if (
+      error.response?.status === 422 &&
+      error.response?.data?.code === INAPPROPRIATE_CONTENT_CODE &&
+      error.response.data.message
+    ) {
+      notifyWarning(error.response.data.message)
     }
 
     return Promise.reject(error)
