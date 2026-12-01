@@ -49,7 +49,7 @@ class StoreCitizenDataSubmissionRequest extends FormRequest
             'members.*.date_of_birth' => ['required', 'date', 'before_or_equal:today'],
             'members.*.gender' => ['required', Rule::in(['L', 'P'])],
             'members.*.religion' => ['nullable', Rule::enum(Religion::class)],
-            'members.*.marital_status' => ['nullable', Rule::in(array_keys(CitizenLabels::MARITAL_STATUS))],
+            'members.*.marital_status' => ['required', Rule::in(array_keys(CitizenLabels::MARITAL_STATUS))],
             'members.*.last_education' => ['nullable', Rule::enum(LastEducation::class)],
             'members.*.family_role' => ['required', Rule::enum(FamilyRole::class)],
             'members.*.occupation_id' => ['nullable', 'integer', Rule::exists('occupations', 'id')->where('is_active', true)],
@@ -84,11 +84,48 @@ class StoreCitizenDataSubmissionRequest extends FormRequest
             }
 
             foreach ($members as $index => $member) {
+                $roleError = $this->familyRoleError($member);
+                if ($roleError !== null) {
+                    $validator->errors()->add("members.{$index}.family_role", $roleError);
+                }
+
                 if ($this->requiresKtp($member) && ! $this->hasFile("members.{$index}.ktp_photo")) {
                     $validator->errors()->add("members.{$index}.ktp_photo", 'Foto KTP wajib untuk anggota berusia 17 tahun ke atas atau yang pernah kawin.');
                 }
             }
         }];
+    }
+
+    /**
+     * Hubungan dalam keluarga harus cocok dengan jenis kelamin dan status
+     * perkawinan: suami laki-laki dan istri perempuan, keduanya pernah
+     * kawin; menantu, orang tua, dan mertua pernah kawin. Frontend
+     * menyaring pilihannya dengan aturan yang sama.
+     *
+     * @param  array<string, mixed>  $member
+     */
+    private function familyRoleError(array $member): ?string
+    {
+        $role = FamilyRole::tryFrom((string) $member['family_role']);
+        $label = $role?->label() ?? (string) $member['family_role'];
+
+        $gender = match ($role) {
+            FamilyRole::SUAMI => 'L',
+            FamilyRole::ISTRI => 'P',
+            default => null,
+        };
+
+        if ($gender !== null && $member['gender'] !== $gender) {
+            return "Hubungan \"{$label}\" hanya untuk ".($gender === 'L' ? 'laki-laki.' : 'perempuan.');
+        }
+
+        $everMarried = [FamilyRole::SUAMI, FamilyRole::ISTRI, FamilyRole::MENANTU, FamilyRole::ORANG_TUA, FamilyRole::MERTUA];
+
+        if (in_array($role, $everMarried, true) && $member['marital_status'] === 'belum_kawin') {
+            return "Hubungan \"{$label}\" tidak cocok dengan status Belum Kawin.";
+        }
+
+        return null;
     }
 
     /**
