@@ -116,6 +116,22 @@ export function requiresKtp(member: MemberForm) {
   return age >= 17
 }
 
+// Hubungan dalam keluarga yang masuk akal untuk jenis kelamin dan status
+// perkawinan anggota (sama dengan backend StoreCitizenDataSubmissionRequest):
+// suami/istri sesuai jenis kelamin dan pernah kawin; menantu, orang tua, dan
+// mertua pernah kawin.
+const MALE_ONLY_ROLES = ['suami']
+const FEMALE_ONLY_ROLES = ['istri']
+const EVER_MARRIED_ROLES = ['suami', 'istri', 'menantu', 'orang_tua', 'mertua']
+
+export function isFamilyRoleAllowed(role: string, gender: string, maritalStatus: string) {
+  if (MALE_ONLY_ROLES.includes(role) && gender !== 'L') return false
+  if (FEMALE_ONLY_ROLES.includes(role) && gender !== 'P') return false
+  if (EVER_MARRIED_ROLES.includes(role) && maritalStatus === 'belum_kawin') return false
+
+  return true
+}
+
 export function useCitizenDataSubmission() {
   const [options, setOptions] = useState<SubmissionOptions | null>(null)
   const [optionsError, setOptionsError] = useState('')
@@ -150,6 +166,11 @@ export function useCitizenDataSubmission() {
     }
   }, [])
 
+  // Cek status dari perangkat lain: kode pengajuan + No KK (tidak disimpan).
+  const [lookup, setLookup] = useState<{ code: string; no_kk: string } | null>(null)
+  const [lookupError, setLookupError] = useState('')
+  const [lookupLoading, setLookupLoading] = useState(false)
+
   const checkStatus = useCallback(async (claimToken: string) => {
     if (!claimToken) return
 
@@ -157,7 +178,7 @@ export function useCitizenDataSubmission() {
     setStatusError('')
 
     try {
-      const response = await getSubmissionStatus(claimToken)
+      const response = await getSubmissionStatus({ token: claimToken })
       setStatus(response.data.data)
     } catch (error) {
       // Token tidak dikenal lagi: kembali ke form.
@@ -172,6 +193,44 @@ export function useCitizenDataSubmission() {
       setStatusLoading(false)
     }
   }, [])
+
+  const checkByCode = async (code: string, noKk: string) => {
+    const credentials = { code: code.trim(), no_kk: noKk.replace(/\D/g, '') }
+
+    if (!credentials.code || credentials.no_kk.length !== 16) {
+      setLookupError('Isi kode pengajuan dan 16 digit No KK.')
+      return
+    }
+
+    setLookupLoading(true)
+    setLookupError('')
+
+    try {
+      const response = await getSubmissionStatus(credentials)
+      setLookup(credentials)
+      setStatus(response.data.data)
+    } catch (error) {
+      setLookupError(getApiErrorMessage(error, 'Status pengajuan gagal dimuat.'))
+    } finally {
+      setLookupLoading(false)
+    }
+  }
+
+  const refreshLookup = async () => {
+    if (!lookup) return
+
+    setStatusLoading(true)
+    setStatusError('')
+
+    try {
+      const response = await getSubmissionStatus(lookup)
+      setStatus(response.data.data)
+    } catch (error) {
+      setStatusError(getApiErrorMessage(error, 'Status pengajuan gagal dimuat.'))
+    } finally {
+      setStatusLoading(false)
+    }
+  }
 
   useEffect(() => {
     // Status awal untuk token yang tersimpan dari kunjungan sebelumnya.
@@ -207,7 +266,18 @@ export function useCitizenDataSubmission() {
             ? value.replace(/\D/g, '').slice(0, 16)
             : value
 
-        return { ...member, [field]: next }
+        const updated = { ...member, [field]: next }
+
+        // Jenis kelamin/status perkawinan berubah: hubungan yang tidak
+        // cocok lagi (mis. "Istri" lalu jenis kelamin laki-laki) dikosongkan.
+        if (
+          updated.family_role &&
+          !isFamilyRoleAllowed(updated.family_role, updated.gender, updated.marital_status)
+        ) {
+          updated.family_role = ''
+        }
+
+        return updated
       }),
     )
     setErrors((previous) => ({ ...previous, [`members.${index}.${field}`]: '' }))
@@ -251,6 +321,7 @@ export function useCitizenDataSubmission() {
       if (!member.name.trim()) next[`${prefix}.name`] = 'Nama wajib diisi.'
       if (!member.date_of_birth) next[`${prefix}.date_of_birth`] = 'Tanggal lahir wajib diisi.'
       if (!member.gender) next[`${prefix}.gender`] = 'Pilih jenis kelamin.'
+      if (!member.marital_status) next[`${prefix}.marital_status`] = 'Pilih status perkawinan.'
       if (!member.family_role) next[`${prefix}.family_role`] = 'Pilih hubungan dalam keluarga.'
       if (requiresKtp(member) && !member.ktp_photo) {
         next[`${prefix}.ktp_photo`] =
@@ -328,6 +399,7 @@ export function useCitizenDataSubmission() {
   const startOver = () => {
     writeToken(null)
     setToken('')
+    setLookup(null)
     setStatus(null)
     setErrors({})
     setFacePhoto(null)
@@ -363,7 +435,12 @@ export function useCitizenDataSubmission() {
       setErrors((previous) => ({ ...previous, face_photo: '' }))
     },
     submit,
-    refreshStatus: () => checkStatus(token),
+    // Status tampil untuk pengajuan di perangkat ini (token) atau hasil cek kode.
+    showingStatus: Boolean(token || lookup),
+    refreshStatus: () => (token ? checkStatus(token) : refreshLookup()),
+    checkByCode,
+    lookupError,
+    lookupLoading,
     startOver,
   }
 }

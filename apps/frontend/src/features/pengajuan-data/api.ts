@@ -22,6 +22,8 @@ export type SubmissionOptions = {
 
 // Status untuk pengaju (tanpa NIK/No KK).
 export type SubmissionStatusInfo = {
+  // Kode pengajuan pendek (PD-XXXX-XXXX) untuk dicatat warga.
+  code: string | null
   status: SubmissionStatus
   scope: SubmissionScope
   members: string[]
@@ -39,10 +41,11 @@ export const submitCitizenData = (body: FormData) =>
     body,
   )
 
-export const getSubmissionStatus = (token: string) =>
-  api.post<{ data: SubmissionStatusInfo }>('/api/public/citizen-data-submissions/status', {
-    token,
-  })
+// Perangkat pengaju: token klaim tersimpan. Perangkat lain: kode + No KK.
+export type StatusLookup = { token: string } | { code: string; no_kk: string }
+
+export const getSubmissionStatus = (lookup: StatusLookup) =>
+  api.post<{ data: SubmissionStatusInfo }>('/api/public/citizen-data-submissions/status', lookup)
 
 // ======================================================
 // Petugas (Staf SIDUTama, Kasi Pemerintahan): pemeriksaan
@@ -72,6 +75,7 @@ export type SubmissionMember = {
 
 export type CitizenDataSubmission = {
   id: number
+  code: string | null
   status: SubmissionStatus
   scope: SubmissionScope
   no_kk: string
@@ -98,8 +102,11 @@ export type SubmissionPage = {
 
 const BASE = '/api/citizen-data-submissions'
 
-export const listCitizenDataSubmissions = (params: { status?: SubmissionStatus; page?: number }) =>
-  api.get<SubmissionPage>(BASE, { params: { ...params, per_page: 10 } })
+export const listCitizenDataSubmissions = (params: {
+  status?: SubmissionStatus
+  code?: string
+  page?: number
+}) => api.get<SubmissionPage>(BASE, { params: { ...params, per_page: 10 } })
 
 export const getCitizenDataSubmission = (id: number) =>
   api.get<{ data: CitizenDataSubmission }>(`${BASE}/${id}`)

@@ -3,17 +3,22 @@
 // Pengajuan data penduduk oleh warga yang belum terdata di desa (mis. tidak
 // ikut impor data): per orang atau satu KK, dengan foto KK, foto KTP, dan
 // foto wajah. Diperiksa petugas desa; setelah disetujui warga mendaftar
-// akun sendiri. Status dipantau dengan token klaim di perangkat ini.
+// akun sendiri. Status dipantau dengan token klaim di perangkat ini, atau
+// dengan kode pengajuan (PD-XXXX-XXXX) + No KK dari perangkat lain.
 // ==========================================
 
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Plus,
   RotateCcw,
+  Search,
   Send,
   Trash2,
   XCircle,
@@ -24,6 +29,7 @@ import { AuthCopyright } from '@/features/auth/components/AuthCopyright'
 import { CameraCapture } from '@/features/auth/components/CameraCapture'
 import { useAuthBackground } from '@/features/auth/hooks/useAuthBackground'
 import {
+  isFamilyRoleAllowed,
   requiresKtp,
   useCitizenDataSubmission,
 } from '@/features/pengajuan-data/hooks/useCitizenDataSubmission'
@@ -56,7 +62,7 @@ export default function PengajuanDataPage() {
           </p>
         </div>
 
-        {state.token ? <StatusView state={state} /> : <SubmissionForm state={state} />}
+        {state.showingStatus ? <StatusView state={state} /> : <SubmissionForm state={state} />}
 
         <div className="sid-login-footer">
           <p className="sid-login-register-text">
@@ -127,10 +133,12 @@ function StatusView({ state }: { state: State }) {
         )}
       </dl>
 
+      {status.code && <SubmissionCode code={status.code} />}
+
       {status.status === 'pending' && (
         <p className="sid-login-description">
-          Petugas desa sedang memeriksa data dan foto Anda. Buka halaman ini lagi dari perangkat
-          yang sama untuk melihat hasilnya.
+          Petugas desa sedang memeriksa data dan foto Anda. Buka halaman ini lagi untuk melihat
+          hasilnya; dari perangkat lain, pakai kode pengajuan dan No KK Anda.
         </p>
       )}
       {status.status === 'approved' && (
@@ -147,12 +155,6 @@ function StatusView({ state }: { state: State }) {
       )}
 
       {statusError && <div className="sid-login-error">{statusError}</div>}
-
-      <details className="sid-data-submission-token">
-        <summary>Kode pengajuan</summary>
-        <p>Simpan kode ini bila ingin memeriksa status dari perangkat lain.</p>
-        <code>{token}</code>
-      </details>
 
       <div className="sid-data-submission-actions">
         {status.status === 'pending' ? (
@@ -171,8 +173,89 @@ function StatusView({ state }: { state: State }) {
             <Plus size={16} />
           </button>
         )}
+        {/* Status hasil cek kode (perangkat lain): bisa kembali ke formulir. */}
+        {!token && status.status === 'pending' && (
+          <button type="button" className="sid-data-submission-link" onClick={state.startOver}>
+            Kembali ke formulir
+          </button>
+        )}
       </div>
     </div>
+  )
+}
+
+// Kode pengajuan pendek yang dicatat warga atau disebutkan ke petugas desa.
+function SubmissionCode({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false)
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Clipboard ditolak browser: kode tetap terlihat untuk dicatat.
+    }
+  }
+
+  return (
+    <div className="sid-data-submission-code">
+      <span>Kode pengajuan</span>
+      <div>
+        <strong>{code}</strong>
+        <button type="button" onClick={() => void copy()} aria-label="Salin kode pengajuan">
+          {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+          {copied ? 'Tersalin' : 'Salin'}
+        </button>
+      </div>
+      <small>
+        Catat kode ini. Untuk melihat status dari perangkat lain, masukkan kode ini bersama No KK
+        Anda; sebutkan juga ke petugas desa bila menanyakan pengajuan.
+      </small>
+    </div>
+  )
+}
+
+// Cek status pengajuan dari perangkat lain (kode pengajuan + No KK).
+function StatusLookupForm({ state }: { state: State }) {
+  const [code, setCode] = useState('')
+  const [noKk, setNoKk] = useState('')
+
+  return (
+    <details className="sid-data-submission-lookup">
+      <summary>Sudah pernah mengajukan? Cek status dengan kode pengajuan</summary>
+      <div className="sid-data-submission-grid">
+        <Field label="Kode Pengajuan">
+          <input
+            className="sid-login-input"
+            value={code}
+            onChange={(event) => setCode(event.target.value.toUpperCase())}
+            placeholder="PD-XXXX-XXXX"
+            autoComplete="off"
+          />
+        </Field>
+        <Field label="No. Kartu Keluarga">
+          <input
+            className="sid-login-input"
+            inputMode="numeric"
+            maxLength={16}
+            value={noKk}
+            onChange={(event) => setNoKk(event.target.value.replace(/\D/g, '').slice(0, 16))}
+            placeholder="16 digit No KK"
+          />
+        </Field>
+      </div>
+      {state.lookupError && <div className="sid-login-error">{state.lookupError}</div>}
+      <button
+        type="button"
+        className="sid-btn sid-btn-secondary sid-data-submission-lookup-button"
+        onClick={() => void state.checkByCode(code, noKk)}
+        disabled={state.lookupLoading}
+      >
+        <Search size={14} aria-hidden="true" />
+        {state.lookupLoading ? 'Memeriksa...' : 'Cek Status'}
+      </button>
+    </details>
   )
 }
 
@@ -191,6 +274,8 @@ function SubmissionForm({ state }: { state: State }) {
         void state.submit()
       }}
     >
+      <StatusLookupForm state={state} />
+
       {errors.general && <div className="sid-login-error">{errors.general}</div>}
 
       <fieldset className="sid-data-submission-section">
@@ -346,6 +431,7 @@ function MemberFields({
   const set = (field: keyof MemberForm) => (value: string) =>
     state.updateMember(index, field, value)
   const needsKtp = requiresKtp(member)
+  const roleReady = Boolean(member.gender && member.marital_status)
 
   return (
     <div className="sid-data-submission-member">
@@ -419,11 +505,24 @@ function MemberFields({
           ]}
         />
         <SelectField
+          label="Status Perkawinan"
+          value={member.marital_status}
+          onChange={set('marital_status')}
+          error={error('marital_status')}
+          options={options.marital_statuses}
+        />
+        {/* Pilihan mengikuti jenis kelamin dan status perkawinan (mis. "Istri"
+            hanya untuk perempuan yang pernah kawin). */}
+        <SelectField
           label="Hubungan dalam Keluarga"
           value={member.family_role}
           onChange={set('family_role')}
           error={error('family_role')}
-          options={options.family_roles}
+          options={options.family_roles.filter((role) =>
+            isFamilyRoleAllowed(role.value, member.gender, member.marital_status),
+          )}
+          disabled={!roleReady}
+          placeholder={roleReady ? 'Pilih' : 'Isi jenis kelamin & status perkawinan dulu'}
         />
         <SelectField
           label="Agama"
@@ -431,13 +530,6 @@ function MemberFields({
           onChange={set('religion')}
           error={error('religion')}
           options={options.religions}
-        />
-        <SelectField
-          label="Status Perkawinan"
-          value={member.marital_status}
-          onChange={set('marital_status')}
-          error={error('marital_status')}
-          options={options.marital_statuses}
         />
         <SelectField
           label="Pendidikan Terakhir"
@@ -511,21 +603,26 @@ function SelectField({
   onChange,
   error,
   options,
+  disabled = false,
+  placeholder = 'Pilih',
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   error?: string
   options: Option[]
+  disabled?: boolean
+  placeholder?: string
 }) {
   return (
     <Field label={label} error={error}>
       <select
         className="sid-login-input"
         value={value}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
       >
-        <option value="">Pilih</option>
+        <option value="">{placeholder}</option>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
