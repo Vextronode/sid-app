@@ -30,6 +30,8 @@ export type AuthContextValue = {
   login: (user: User | null | undefined) => void
   logout: (options?: { onLoggedOut?: () => void }) => Promise<void>
   refreshUser: () => Promise<User | null>
+  // Memeriksa ulang akun tanpa loader (mis. menunggu verifikasi akun).
+  revalidateUser: () => Promise<void>
   // Memperbarui sebagian field akun di layar tanpa memeriksa ulang sesi.
   patchUser: (fields: Partial<User>) => void
 }
@@ -117,6 +119,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(ROLE_FORBIDDEN_EVENT, handleRoleForbidden)
   }, [userRole])
 
+  // Pemeriksaan ulang akun tanpa loader: akun yang menunggu verifikasi
+  // memanggilnya saat notifikasi keputusan masuk. Disetujui -> fitur penuh
+  // terbuka; NIK diblokir -> sesi ditolak (403) dan pengguna keluar.
+  const revalidateUser = useCallback(async () => {
+    try {
+      const currentUser = resolveUser(await api.get(SESSION_ENDPOINT))
+      setUser(currentUser)
+    } catch (requestError) {
+      if (isAuthFailure((requestError as ApiError).response?.status)) {
+        queryClient.clear()
+        setUser(null)
+      }
+    }
+  }, [])
+
   // Memperbarui sebagian field akun di layar (mis. photo_url setelah ganti
   // foto) tanpa memeriksa ulang sesi, yang akan memunculkan loader.
   const patchUser = useCallback((fields: Partial<User>) => {
@@ -203,9 +220,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       refreshUser,
+      revalidateUser,
       patchUser,
     }),
-    [user, isLoading, isLoggingOut, authError, login, logout, refreshUser, patchUser],
+    [
+      user,
+      isLoading,
+      isLoggingOut,
+      authError,
+      login,
+      logout,
+      refreshUser,
+      revalidateUser,
+      patchUser,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

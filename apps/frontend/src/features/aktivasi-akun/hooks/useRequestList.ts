@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { usePageSize } from '@/components/ui/usePageSize'
+import { useRealtimeSignal } from '@/features/realtime/realtimeSignals'
+import type { RealtimeSignal } from '@/features/realtime/realtimeSignals'
 import { getApiErrorMessage } from '@/shared/lib/apiError'
 import type { PageMeta, PaginatedResponse } from '@/types'
 
@@ -14,12 +16,15 @@ const EMPTY_META: Pick<PageMeta, 'current_page' | 'last_page' | 'total'> = {
 
 /**
  * Daftar permintaan untuk petugas (aktivasi akun, ganti foto profil):
- * filter status, halaman, dan ukuran halaman.
+ * filter status, halaman, dan ukuran halaman. Daftar dimuat ulang saat
+ * sinyal realtime `signal` datang (permintaan masuk atau diputuskan petugas
+ * lain).
  */
 export function useRequestList<T>(
   fetcher: (params: ListParams) => Promise<PaginatedResponse<T>>,
   pageSizeKey: string,
   errorMessage: string,
+  signal: RealtimeSignal,
 ) {
   const [items, setItems] = useState<T[]>([])
   const [meta, setMeta] = useState(EMPTY_META)
@@ -47,6 +52,8 @@ export function useRequestList<T>(
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load()
   }, [load])
+
+  useRealtimeSignal(signal, () => void load())
 
   return {
     items,

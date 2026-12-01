@@ -39,6 +39,7 @@ class ReferenceRepository
         'surat' => ['letters', ['rt_id', 'rw_id', 'hamlet_id']],
         'pendaftaran akun' => ['account_registrations', ['rt_id', 'rw_id', 'hamlet_id']],
         'permintaan foto profil' => ['profile_photo_requests', ['rt_id', 'rw_id', 'hamlet_id']],
+        'pengajuan data penduduk' => ['citizen_data_submissions', ['rt_id']],
     ];
 
     /**

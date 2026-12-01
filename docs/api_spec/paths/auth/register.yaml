@@ -20,9 +20,12 @@ post:
     akun aktif atau masih menunggu, NIK diblokir setelah ditolak 3 kali)
     dijawab 422 dengan pesan yang sama agar endpoint tidak dapat dipakai
     menebak data kependudukan. Akun yang pendaftaran terakhirnya ditolak
-    boleh mendaftar ulang (kata sandi diganti). Register tidak membuat sesi;
-    login akun yang belum aktif ditolak 403 dengan pesan sesuai status
-    pendaftarannya.
+    boleh mendaftar ulang (kata sandi diganti). Register tidak membuat sesi.
+    Selama menunggu atau setelah ditolak (belum diblokir), pendaftar boleh
+    login dengan akses terbatas: hanya `GET /user`, notifikasi, langganan
+    push, `POST /broadcasting/auth`, dan
+    `POST /account-registration/reapply`; endpoint lain dijawab 403
+    `account_unverified`. NIK yang diblokir ditolak saat login.
   operationId: registerWarga
   requestBody:
     required: true
@@ -32,7 +35,7 @@ post:
           $ref: '../../schemas/auth/auth.yaml#/RegisterRequest'
   responses:
     '201':
-      description: Pendaftaran terkirim (akun nonaktif sampai disetujui)
+      description: Pendaftaran terkirim (akun berakses terbatas sampai disetujui)
       content:
         application/json:
           schema:

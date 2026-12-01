@@ -11,6 +11,10 @@ post:
     Aturan channel (`routes/channels.php`):
     - `private-App.Models.User.{id}`: hanya akun dengan id itu.
     - `private-letters.staff`: semua akun yang perannya bukan `warga`.
+    - `private-citizen-data-submissions.staff`: Staf SIDUTama dan Kasi
+      Pemerintahan (pemeriksa pengajuan data penduduk).
+    - `private-area-requests.staff`: Ketua RT, Ketua RW, Kepala Dusun, dan
+      Staf SIDUTama (pemegang aktivasi akun dan ganti foto profil).
 
     Channel `disaster-alerts` publik dan tidak melewati endpoint ini.
   operationId: authorizeBroadcastChannel

@@ -16,9 +16,10 @@ class ActivityLogRepository
 
     /**
      * Tab "Lainnya": pengangkatan pejabat, buka NIK di surat, data usaha
-     * (Cimart), peringatan bencana SIGAP, dan akses klien integrasi.
+     * (Cimart), peringatan bencana SIGAP, akses klien integrasi, dan
+     * keputusan pengajuan data penduduk.
      */
-    public const OTHER_LOG_NAMES = ['official', 'letter', 'citizen_business', 'disaster_alert', 'integration'];
+    public const OTHER_LOG_NAMES = ['official', 'letter', 'citizen_business', 'disaster_alert', 'integration', 'citizen_data_submission'];
 
     /**
      * Riwayat data kependudukan satu desa (S-05). Desa disimpan di

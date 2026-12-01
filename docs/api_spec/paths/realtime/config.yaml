@@ -17,9 +17,13 @@ get:
       Nginx `sid_web` meneruskan `/app/` ke service `sid_reverb`.
 
     Channel dan event yang tersedia: `private-App.Models.User.{id}`
-    (`notification.created`, `letter.changed`), `private-letters.staff`
-    (`letter.changed`, akun non-warga), dan `disaster-alerts` publik
-    (`disaster-alerts.changed`). Payload event hanya `{ type, id }`; data
+    (`notification.created`, `letter.changed`, serta
+    `account-registration.changed` dan `profile-photo-request.changed` untuk
+    permintaan milik akun itu), `private-letters.staff` (`letter.changed`,
+    akun non-warga), `private-citizen-data-submissions.staff`
+    (`citizen-data-submission.changed`), `private-area-requests.staff`
+    (`account-registration.changed`, `profile-photo-request.changed`), dan
+    `disaster-alerts` publik (`disaster-alerts.changed`). Payload event hanya `{ type, id }`; data
     diambil ulang lewat endpoint REST masing-masing.
   operationId: getRealtimeConfig
   responses:

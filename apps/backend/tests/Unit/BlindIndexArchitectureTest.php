@@ -22,6 +22,8 @@ class BlindIndexArchitectureTest extends TestCase
     private const ALLOWED = [
         // Peralihan sekali jalan: mencocokkan target_nik_hash saksi lama (SHA-256) dengan NIK asalnya.
         'Console/Commands/BlindIndex/BlindIndexRehashCommand.php' => 1,
+        // Hash token klaim pengajuan data penduduk (token acak), bukan NIK/No KK.
+        'Models/CitizenDataSubmission.php' => 1,
         // Hash token klaim reset kata sandi (token acak), bukan NIK/No KK.
         'Models/PasswordResetRequest.php' => 1,
     ];

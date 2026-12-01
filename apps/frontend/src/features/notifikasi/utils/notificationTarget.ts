@@ -43,6 +43,18 @@ const ACCOUNT_REQUEST_SECTIONS: Record<string, AccountSection> = {
   profile_photo_requested: 'foto',
 }
 
+// Keputusan pendaftaran akun, untuk pendaftarnya: dibuka di halaman awal
+// warga (halaman status verifikasi bila akun belum disetujui).
+const ACCOUNT_REGISTRATION_DECISIONS = [
+  'account_registration_approved',
+  'account_registration_rejected',
+  'account_registration_banned',
+]
+
+// Pemeriksa pengajuan data penduduk (sama dengan backend REVIEWER_ROLES).
+const CITIZEN_DATA_REVIEW_ROUTE = '/admin/pengajuan-data'
+const CITIZEN_DATA_REVIEWER_ROLES: UserRole[] = ['staf_sid', 'kasi_pemerintahan']
+
 // Keputusan permintaan ganti foto, untuk warga yang memintanya.
 const PROFILE_PHOTO_DECISIONS = ['profile_photo_approved', 'profile_photo_rejected']
 
@@ -89,6 +101,19 @@ export function getNotificationTarget(
     const route = HAL_MANAJEMEN_AKUN[role]
 
     return route ? `${route}?${ACCOUNT_SECTION_PARAM}=${section}` : null
+  }
+
+  // Pengajuan data penduduk baru: rincian di halaman pemeriksaan.
+  if (context.status === 'citizen_data_submission_submitted') {
+    if (!CITIZEN_DATA_REVIEWER_ROLES.includes(role)) return null
+
+    return context.citizen_data_submission_id
+      ? `${CITIZEN_DATA_REVIEW_ROUTE}?pengajuan=${context.citizen_data_submission_id}`
+      : CITIZEN_DATA_REVIEW_ROUTE
+  }
+
+  if (context.status && ACCOUNT_REGISTRATION_DECISIONS.includes(context.status)) {
+    return role === 'warga' ? '/surat-saya' : null
   }
 
   if (context.status && PROFILE_PHOTO_DECISIONS.includes(context.status)) {

@@ -23,6 +23,7 @@ import {
   HAL_LOGIN,
   HAL_LUPA_PASSWORD,
   HAL_LUPA_PASSWORD_NIK,
+  HAL_PENGAJUAN_DATA,
   HAL_PENGAJUAN_SURAT,
   HAL_PPID,
   HAL_PROFIL_PEJABAT,
@@ -63,6 +64,10 @@ const lazyNamed = <K extends string, P extends object>(
 ) => lazy(() => loader().then((module) => ({ default: module[name] })))
 
 const LoginPage = lazy(() => import('@/pages/LoginPage'))
+const AccountVerificationPage = lazyNamed(
+  () => import('@/features/auth/components/AccountVerificationPage'),
+  'AccountVerificationPage',
+)
 const DetailBeritaPage = lazyNamed(() => import('@/pages/DetailBeritaPage'), 'DetailBeritaPage')
 const BeritaPage = lazyNamed(() => import('@/pages/BeritaPage'), 'BeritaPage')
 const ProfilDesaPage = lazyNamed(() => import('@/pages/ProfilDesaPage'), 'ProfilDesaPage')
@@ -76,6 +81,7 @@ const PengajuanSuratPage = lazyNamed(
 )
 const DaftarSurat = lazyNamed(() => import('@/pages/DaftarSurat'), 'DaftarSurat')
 const RegisterPage = lazy(() => import('@/pages/RegisterPage'))
+const PengajuanDataPage = lazy(() => import('@/pages/PengajuanDataPage'))
 const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage'))
 const PasswordResetRequestPage = lazy(() => import('@/pages/PasswordResetRequestPage'))
 const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'))
@@ -119,6 +125,7 @@ const DataCpmiPage = lazy(() => import('@/pages/admin/DataCpmiPage'))
 const DataCpmiDetailPage = lazy(() => import('@/pages/admin/DataCpmiDetailPage'))
 const ManajemenAkunPage = lazy(() => import('@/pages/admin/ManajemenAkunPage'))
 const PengajuanResetPage = lazy(() => import('@/pages/admin/PengajuanResetPage'))
+const PengajuanDataPendudukPage = lazy(() => import('@/pages/admin/PengajuanDataPendudukPage'))
 const KelolaBeritaPage = lazy(() => import('@/pages/admin/KelolaBeritaPage'))
 const KelolaProfilDesaPage = lazy(() => import('@/pages/admin/KelolaProfilDesaPage'))
 const OrganisasiBpdPage = lazy(() => import('@/pages/admin/OrganisasiBpdPage'))
@@ -196,6 +203,13 @@ export const ProtectedRoute = ({
   // Backend menolak semua endpoint lain sampai kata sandi sementara diganti.
   if (user.must_change_password) {
     return <Navigate to={HAL_GANTI_PASSWORD} replace />
+  }
+
+  // Pendaftar yang belum diverifikasi hanya boleh membuka notifikasi
+  // (backend: 403 account_unverified), jadi semua halaman yang butuh login
+  // menjadi halaman status verifikasi.
+  if (user.account_verification) {
+    return <AccountVerificationPage verification={user.account_verification} />
   }
 
   // Peran lain: halaman surat warga ke padanannya (Surat Saya pejabat),
@@ -498,6 +512,14 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/admin/pengajuan-data"
+                element={
+                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/pengajuan-data')}>
+                    <PengajuanDataPendudukPage />
+                  </ProtectedRoute>
+                }
+              />
               {/* Data Usaha Warga: peran operator, lalu hak akses petugas SKU dari backend. */}
               {[DATA_USAHA_ROUTE, `${DATA_USAHA_ROUTE}/:id`].map((path) => (
                 <Route
@@ -682,6 +704,15 @@ export default function App() {
               element={
                 <GuestRoute>
                   <RegisterPage />
+                </GuestRoute>
+              }
+            />
+            {/* Pengajuan data penduduk: untuk warga yang belum terdata (tanpa login). */}
+            <Route
+              path={HAL_PENGAJUAN_DATA}
+              element={
+                <GuestRoute>
+                  <PengajuanDataPage />
                 </GuestRoute>
               }
             />

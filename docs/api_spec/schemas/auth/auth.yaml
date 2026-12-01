@@ -29,7 +29,7 @@ RegisterResponse:
   properties:
     message:
       type: string
-      example: "Pendaftaran terkirim. Akun aktif setelah disetujui petugas wilayah. Simpan username Anda."
+      example: "Pendaftaran terkirim. Anda sudah bisa masuk dengan username ini; layanan seperti pengajuan surat terbuka setelah akun disetujui petugas wilayah. Simpan username Anda."
     data:
       type: object
       properties:
@@ -84,6 +84,35 @@ CurrentUser:
     must_change_password:
       type: boolean
       example: false
+    account_verification:
+      type: object
+      nullable: true
+      description: |
+        Hanya untuk akun sendiri (`GET /user`). Terisi bila akun pendaftar
+        online belum diverifikasi (akses terbatas); `null` bila akun bisa
+        dipakai penuh. Selama terisi, `nik` dan `citizen` tidak dikirim.
+      properties:
+        status:
+          type: string
+          enum: [pending, rejected]
+        notes:
+          type: string
+          nullable: true
+          description: Catatan petugas bila ditolak.
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        rejection_count:
+          type: integer
+          example: 1
+        max_rejections:
+          type: integer
+          example: 3
     can_view_citizen_businesses:
       type: boolean
       description: |

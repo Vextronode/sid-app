@@ -4,6 +4,11 @@ post:
   description: |
     Wajib catatan. NIK yang ditolak 3 kali (`MAX_REJECTIONS`) diblokir dari
     pendaftaran online; Staf SIDUTama dapat mengaktifkannya manual.
+    Pendaftar menerima notifikasi (`context.status`:
+    `account_registration_rejected` beserta catatan, atau
+    `account_registration_banned` pada penolakan yang memblokir NIK). Sesi
+    akses terbatas pendaftar yang diblokir langsung ditolak
+    (`account_inactive`).
   operationId: rejectAccountRegistration
   security:
     - sanctumCookie: []

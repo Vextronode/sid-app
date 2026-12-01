@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, Suspense, useCallback, useContext, useMemo, useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -40,6 +40,12 @@ vi.mock('@/features/auth/hooks/useLoginForm', () => ({
   }),
 }))
 
+vi.mock('@/features/auth/components/AccountVerificationPage', () => ({
+  AccountVerificationPage: ({ verification }: { verification: { status: string } }) => (
+    <p>Status verifikasi: {verification.status}</p>
+  ),
+}))
+
 import { AuthProvider } from '@/features/auth/contexts/AuthContext'
 import LoginPage from '@/pages/LoginPage'
 import type { UserRole } from '@/types'
@@ -48,7 +54,12 @@ import { GuestRoute, ProtectedRoute } from './App'
 import type { ReactNode } from 'react'
 import { present } from '@/test/fixtures'
 
-type TestUser = { id?: number; role: string; must_change_password?: boolean }
+type TestUser = {
+  id?: number
+  role: string
+  must_change_password?: boolean
+  account_verification?: { status: string }
+}
 
 function CurrentPath() {
   const location = useLocation()
@@ -156,6 +167,31 @@ describe('ProtectedRoute', () => {
     auth.initialUser = { role: 'warga', must_change_password: true }
     renderAt('/jenis-surat')
     expect(currentPath()).toBe('/change-password')
+  })
+
+  it('shows only the verification status page to an unverified warga', async () => {
+    auth.initialUser = { role: 'warga', account_verification: { status: 'pending' } }
+    render(
+      <Suspense fallback={null}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/jenis-surat']}>
+            <Routes>
+              <Route
+                path="/jenis-surat"
+                element={
+                  <ProtectedRoute allowedRoles={['warga']}>
+                    <p>Halaman terlindungi</p>
+                  </ProtectedRoute>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </Suspense>,
+    )
+
+    expect(await screen.findByText('Status verifikasi: pending')).toBeInTheDocument()
+    expect(screen.queryByText('Halaman terlindungi')).not.toBeInTheDocument()
   })
 })
 

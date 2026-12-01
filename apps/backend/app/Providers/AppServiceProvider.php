@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\AccountRegistration;
 use App\Models\Announcement;
 use App\Models\Citizen;
+use App\Models\CitizenDataSubmission;
 use App\Models\Family;
 use App\Models\FamilySocioeconomic;
 use App\Models\Hamlet;
@@ -15,6 +17,7 @@ use App\Models\NewsCategory;
 use App\Models\Official;
 use App\Models\OfficialPositionType;
 use App\Models\PersonalAccessToken;
+use App\Models\ProfilePhotoRequest;
 use App\Models\Rt;
 use App\Models\Rw;
 use App\Models\Village;
@@ -22,6 +25,8 @@ use App\Models\VillageInfoPage;
 use App\Models\VillageOrgMember;
 use App\Models\VillageOrgPosition;
 use App\Models\VillageRegulation;
+use App\Observers\AccountRequestRealtimeObserver;
+use App\Observers\CitizenDataSubmissionRealtimeObserver;
 use App\Observers\LetterRealtimeObserver;
 use App\Observers\PopulationAuditObserver;
 use App\Policies\RegionPolicy;
@@ -78,6 +83,12 @@ class AppServiceProvider extends ServiceProvider
         // mana pun; lihat docs/task/feature/realtime-reverb.md.
         Letter::observe(LetterRealtimeObserver::class);
 
+        // Antrean pengajuan data penduduk, aktivasi akun, dan ganti foto
+        // profil: layar pemeriksa (dan warga pemilik) ikut berubah.
+        CitizenDataSubmission::observe(CitizenDataSubmissionRealtimeObserver::class);
+        AccountRegistration::observe(AccountRequestRealtimeObserver::class);
+        ProfilePhotoRequest::observe(AccountRequestRealtimeObserver::class);
+
         // Format id parameter route dicek sebelum query: PostgreSQL melempar
         // error (500) untuk `where id = 'abc'` pada kolom bigint/uuid. Id
         // salah format langsung 404 (route tidak cocok). `{id}` biasa diberi
@@ -105,6 +116,15 @@ class AppServiceProvider extends ServiceProvider
             return [
                 Limit::perMinute(5)->by($request->ip()),
                 Limit::perHour(5)->by($this->app->make(BlindIndex::class)->rateLimitKey((string) $request->input('nik'))),
+            ];
+        });
+
+        // Pengajuan data penduduk publik: berkas besar (foto KK/KTP/wajah),
+        // jadi dibatasi ketat per IP.
+        RateLimiter::for('citizen-data-submission', function (Request $request) {
+            return [
+                Limit::perMinute(3)->by('cds:'.$request->ip()),
+                Limit::perHour(10)->by('cds-hour:'.$request->ip()),
             ];
         });
 

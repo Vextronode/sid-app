@@ -70,9 +70,13 @@ class LoginRequest extends FormRequest
             ]);
         }
 
-        if (! Auth::user()->is_active) {
-            // Akun hasil pendaftaran online: menunggu aktivasi, ditolak, atau diblokir.
-            $message = app(AccountActivationService::class)->loginBlockMessage(Auth::user());
+        $activation = app(AccountActivationService::class);
+
+        // Pendaftar online yang menunggu verifikasi atau ditolak (belum
+        // diblokir) boleh masuk dengan akses terbatas (EnsureUserIsActive).
+        if (! Auth::user()->is_active && ! $activation->limitedAccess(Auth::user())) {
+            // Dinonaktifkan staf, atau NIK diblokir setelah ditolak berkali-kali.
+            $message = $activation->loginBlockMessage(Auth::user());
 
             Auth::guard('web')->logout();
             RateLimiter::clear($this->throttleKey());
