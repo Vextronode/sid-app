@@ -1,6 +1,7 @@
-// Logo SIDUTama di kepala kartu halaman masuk, daftar, dan atur ulang kata
-// sandi. Gambarnya berlatar putih, jadi tampil di pelat putih yang tetap
-// terbaca di atas kartu terang maupun kartu kaca gelap (latar foto).
+// Logo SIDUTama (versi lambang, tanpa tulisan) di kepala kartu halaman masuk,
+// daftar, atur ulang kata sandi, dan pengajuan data. Gambarnya transparan dan
+// kepala burungnya gelap, jadi ditaruh di pelat putih agar tetap terbaca di
+// atas kartu terang maupun kartu kaca gelap (latar foto).
 export function AuthLogo() {
   return (
     <div className="sid-login-logo sid-login-logo--brand">
