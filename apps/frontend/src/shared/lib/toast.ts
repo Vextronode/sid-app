@@ -3,7 +3,7 @@
 // bisa dipanggil dari mana saja dan tetap tampil walau halaman berpindah
 // (mis. setelah mengajukan surat). <ToastHost /> di main.tsx yang merender.
 
-export type ToastTone = 'success' | 'info' | 'error'
+export type ToastTone = 'success' | 'info' | 'warning' | 'error'
 
 export type Toast = {
   id: number
@@ -63,6 +63,13 @@ export function notifySuccess(
   options: Omit<NotifyOptions, 'message' | 'tone'> = {},
 ) {
   return notify({ ...options, message, tone: 'success' })
+}
+
+export function notifyWarning(
+  message: string,
+  options: Omit<NotifyOptions, 'message' | 'tone'> = {},
+) {
+  return notify({ duration: 6000, ...options, message, tone: 'warning' })
 }
 
 export function notifyError(

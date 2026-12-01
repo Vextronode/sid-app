@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureIntegrationClient;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\RejectInappropriateContent;
 use App\Support\ApiExceptionMessages;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -41,6 +42,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [
             EnsureFrontendRequestsAreStateful::class,
         ]);
+
+        // Kata kasar dan emoji ditolak di semua form (routes/auth.php ada di
+        // grup web).
+        $middleware->appendToGroup('api', RejectInappropriateContent::class);
+        $middleware->appendToGroup('web', RejectInappropriateContent::class);
 
         $middleware->alias([
             'account.active' => EnsureUserIsActive::class,
