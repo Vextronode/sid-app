@@ -24518,6 +24518,14 @@ button.sid-operator-profile {
   color: var(--sid-primary);
 }
 
+.sid-toast--warning {
+  border-left: 4px solid var(--sid-warning-border);
+}
+
+.sid-toast--warning .sid-toast-icon {
+  color: var(--sid-warning-border);
+}
+
 .sid-toast--error {
   border-left: 4px solid var(--sid-danger);
 }

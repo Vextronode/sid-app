@@ -59,7 +59,8 @@ export type LaravelPaginatedResponse<T> = {
 }
 
 // Body error Laravel: { message, errors? } plus `code` untuk 403 khusus
-// (role_forbidden, password_change_required).
+// (role_forbidden, password_change_required) dan 422 inappropriate_content
+// (kata kasar atau emoji di isian).
 export type ApiErrorBody = {
   message?: string
   errors?: Record<string, string[]>
