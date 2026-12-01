@@ -1,7 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const auth = vi.hoisted(() => ({ role: 'kepala_desa' }))
+
+vi.mock('@/features/auth/contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'u-1', role: auth.role } }),
+}))
 vi.mock('@/features/data-cpmi/api', () => ({
   getMigrantWorkers: vi.fn().mockResolvedValue({
     data: [
@@ -38,6 +43,36 @@ vi.mock('@/components/layout/SiteFooter', () => ({ SiteFooter: () => null }))
 import DataCpmiPage from './DataCpmiPage'
 
 describe('DataCpmiPage', () => {
+  beforeEach(() => {
+    auth.role = 'kepala_desa'
+  })
+
+  it('offers the hamlet filter to village-wide readers', async () => {
+    render(
+      <MemoryRouter>
+        <DataCpmiPage />
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('Engkos Sutisna')
+    expect(screen.getByLabelText('Filter dusun')).toBeInTheDocument()
+  })
+
+  it.each(['rt', 'rw', 'kadus'])(
+    'hides the hamlet filter from %s, whose list is already limited to their area',
+    async (role) => {
+      auth.role = role
+      render(
+        <MemoryRouter>
+          <DataCpmiPage />
+        </MemoryRouter>,
+      )
+
+      await screen.findByText('Engkos Sutisna')
+      expect(screen.queryByLabelText('Filter dusun')).toBeNull()
+    },
+  )
+
   it('opens the approver detail pop up of the departure from the Detail button', async () => {
     render(
       <MemoryRouter>
