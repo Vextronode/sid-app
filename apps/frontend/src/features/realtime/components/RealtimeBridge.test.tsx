@@ -5,9 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { queryKeys } from '@/shared/lib/queryKeys'
 import type { User } from '@/types'
 import { LETTER_SIGNAL_DEBOUNCE_MS, PUBLIC_ALERT_REFRESH_JITTER_MS } from '../constants'
+import { onRealtimeSignal } from '../realtimeSignals'
+import type { RealtimeSignal } from '../realtimeSignals'
 import { RealtimeBridge } from './RealtimeBridge'
 
-const auth = vi.hoisted(() => ({ user: null as Partial<User> | null }))
+const auth = vi.hoisted(() => ({
+  user: null as Partial<User> | null,
+  revalidateUser: vi.fn(),
+}))
 
 type Subscription = {
   scopes: string[]
@@ -22,7 +27,7 @@ const realtime = vi.hoisted(() => ({
 }))
 
 vi.mock('@/features/auth/contexts/AuthContext', () => ({
-  useAuth: () => ({ user: auth.user }),
+  useAuth: () => ({ user: auth.user, revalidateUser: auth.revalidateUser }),
 }))
 
 vi.mock('../realtimeClient', () => ({
@@ -82,6 +87,7 @@ describe('RealtimeBridge', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     auth.user = null
+    auth.revalidateUser = vi.fn()
     realtime.subscriptions = []
     realtime.reconnectListeners = []
   })
@@ -232,5 +238,85 @@ describe('RealtimeBridge', () => {
     const predicate = invalidate.mock.calls[0]?.[0]?.predicate
     expect(live && predicate?.(live)).toBe(true)
     expect(other && predicate?.(other)).toBe(false)
+  })
+  // Sinyal lokal yang diterima halaman (realtimeSignals) selama satu test.
+  function listen(signal: RealtimeSignal) {
+    const listener = vi.fn()
+    const stop = onRealtimeSignal(signal, listener)
+    return { listener, stop }
+  }
+
+  it.each([
+    ['staf_sid', true, true],
+    ['kasi_pemerintahan', true, false],
+    ['rt', false, true],
+    ['rw', false, true],
+    ['kadus', false, true],
+    ['kepala_desa', false, false],
+    ['kaur_tu_umum', false, false],
+  ])('subscribes %s to the request queues it reviews', (role, submissions, areaRequests) => {
+    auth.user = { ...official, role: role as User['role'] }
+
+    renderBridge()
+
+    expect(isSubscribed('citizen-data-submissions.staff')).toBe(submissions)
+    expect(isSubscribed('area-requests.staff')).toBe(areaRequests)
+  })
+
+  it('never subscribes citizens to the request queues', () => {
+    auth.user = citizen
+
+    renderBridge()
+
+    expect(isSubscribed('citizen-data-submissions.staff')).toBe(false)
+    expect(isSubscribed('area-requests.staff')).toBe(false)
+  })
+
+  it('forwards request queue events to the pages as local signals', () => {
+    auth.user = { ...official, role: 'staf_sid' }
+    renderBridge()
+    const submissions = listen('citizen-data-submissions')
+    const registrations = listen('account-registrations')
+    const photos = listen('profile-photo-requests')
+
+    subscription('citizen-data-submissions.staff').handlers['.citizen-data-submission.changed']({
+      id: '1',
+    })
+    subscription('area-requests.staff').handlers['.account-registration.changed']({ id: '2' })
+    subscription('area-requests.staff').handlers['.profile-photo-request.changed']({ id: '3' })
+
+    expect(subscription('citizen-data-submissions.staff').scopes).toEqual([
+      'citizen-data-submissions',
+    ])
+    expect(subscription('area-requests.staff').scopes).toEqual(['account-requests'])
+    expect(submissions.listener).toHaveBeenCalledTimes(1)
+    expect(registrations.listener).toHaveBeenCalledTimes(1)
+    expect(photos.listener).toHaveBeenCalledTimes(1)
+    ;[submissions, registrations, photos].forEach(({ stop }) => stop())
+  })
+
+  it('rechecks the session of a citizen whose own request was decided', () => {
+    auth.user = citizen
+    renderBridge()
+    const photos = listen('profile-photo-requests')
+
+    subscription(USER_CHANNEL).handlers['.account-registration.changed']({ id: '2' })
+    subscription(USER_CHANNEL).handlers['.profile-photo-request.changed']({ id: '3' })
+
+    expect(auth.revalidateUser).toHaveBeenCalledTimes(2)
+    expect(photos.listener).toHaveBeenCalledTimes(1)
+    photos.stop()
+  })
+
+  it('resends every request signal after reconnecting', () => {
+    renderBridge()
+    const submissions = listen('citizen-data-submissions')
+    const registrations = listen('account-registrations')
+
+    realtime.reconnectListeners.forEach((listener) => listener())
+
+    expect(submissions.listener).toHaveBeenCalledTimes(1)
+    expect(registrations.listener).toHaveBeenCalledTimes(1)
+    ;[submissions, registrations].forEach(({ stop }) => stop())
   })
 })

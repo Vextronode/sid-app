@@ -8,6 +8,9 @@ export const REALTIME_EVENTS = {
   notificationCreated: '.notification.created',
   letterChanged: '.letter.changed',
   disasterAlertsChanged: '.disaster-alerts.changed',
+  citizenDataSubmissionChanged: '.citizen-data-submission.changed',
+  accountRegistrationChanged: '.account-registration.changed',
+  profilePhotoRequestChanged: '.profile-photo-request.changed',
 } as const
 
 export const realtimeChannels = {
@@ -15,6 +18,10 @@ export const realtimeChannels = {
   user: (userId: string) => `App.Models.User.${userId}`,
   // private: perubahan surat untuk semua akun non-warga.
   lettersStaff: 'letters.staff',
+  // private: antrean pengajuan data penduduk (Staf SIDUTama, Kasi Pemerintahan).
+  citizenDataSubmissionsStaff: 'citizen-data-submissions.staff',
+  // private: aktivasi akun dan ganti foto profil (RT, RW, Kadus, Staf SIDUTama).
+  areaRequestsStaff: 'area-requests.staff',
   // publik: peringatan bencana, juga untuk pengunjung tanpa login.
   disasterAlerts: 'disaster-alerts',
 }

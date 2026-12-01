@@ -11,6 +11,15 @@ import {
   realtimeChannels,
 } from '../constants'
 import { onRealtimeReconnect, subscribeRealtime } from '../realtimeClient'
+import { ALL_REALTIME_SIGNALS, emitRealtimeSignal } from '../realtimeSignals'
+
+// Pemeriksa pengajuan data penduduk dan pemegang permintaan akun warga,
+// sama dengan otorisasi channel di backend (routes/channels.php).
+const SUBMISSION_REVIEWER_ROLES = new Set(['staf_sid', 'kasi_pemerintahan'])
+const AREA_REQUEST_ROLES = new Set(['rt', 'rw', 'kadus', 'staf_sid'])
+
+const emitAccountRegistrations = () => emitRealtimeSignal('account-registrations')
+const emitProfilePhotoRequests = () => emitRealtimeSignal('profile-photo-requests')
 
 // Daftar surat, ringkasan, detail (semua di bawah ['surat']) dan grafik
 // pengajuan per hari, digabung untuk sinyal yang berdekatan.
@@ -45,10 +54,16 @@ function createLetterRefresh(queryClient: QueryClient) {
  *   kata sandi; selain itu ditolak backend). Warga juga menerima perubahan
  *   suratnya dari sini.
  * - `letters.staff`: akun non-warga, perubahan surat di semua antrean.
+ * - `citizen-data-submissions.staff` (Staf, Kasi Pemerintahan) dan
+ *   `area-requests.staff` (RT, RW, Kadus, Staf): antrean pengajuan data
+ *   penduduk, aktivasi akun, dan ganti foto. Halamannya memuat data sendiri,
+ *   jadi event diteruskan sebagai sinyal (realtimeSignals), bukan invalidasi.
+ *   Warga pemilik permintaan menerimanya lewat channel akun: sesi diperiksa
+ *   ulang (akun disetujui/diblokir, foto profil baru) dan statusnya dimuat ulang.
  * Channel private ditinggalkan saat logout atau akun berganti.
  */
 export function RealtimeBridge() {
-  const { user } = useAuth()
+  const { user, revalidateUser } = useAuth()
   const queryClient = useQueryClient()
   // Akun yang belum diverifikasi (is_active false) tetap boleh menerima
   // notifikasi: backend membuka /broadcasting/auth untuk akses terbatas.
@@ -57,6 +72,8 @@ export function RealtimeBridge() {
   )
   const userId = eligible ? (user?.id ?? null) : null
   const isOfficial = eligible && user?.role !== 'warga'
+  const reviewsSubmissions = isOfficial && SUBMISSION_REVIEWER_ROLES.has(user?.role ?? '')
+  const holdsAreaRequests = isOfficial && AREA_REQUEST_ROLES.has(user?.role ?? '')
   const letterRefresh = useMemo(() => createLetterRefresh(queryClient), [queryClient])
 
   useEffect(() => () => letterRefresh.cancel(), [letterRefresh])
@@ -65,6 +82,7 @@ export function RealtimeBridge() {
     () =>
       onRealtimeReconnect(() => {
         void queryClient.invalidateQueries({ predicate: (query) => query.meta?.realtime === true })
+        ALL_REALTIME_SIGNALS.forEach(emitRealtimeSignal)
       }),
     [queryClient],
   )
@@ -105,9 +123,18 @@ export function RealtimeBridge() {
           void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all })
         },
         [REALTIME_EVENTS.letterChanged]: letterRefresh.run,
+        // Permintaan milik akun ini (aktivasi, ganti foto) diputuskan.
+        [REALTIME_EVENTS.accountRegistrationChanged]: () => {
+          emitAccountRegistrations()
+          void revalidateUser()
+        },
+        [REALTIME_EVENTS.profilePhotoRequestChanged]: () => {
+          emitProfilePhotoRequests()
+          void revalidateUser()
+        },
       },
     )
-  }, [queryClient, userId, isOfficial, letterRefresh])
+  }, [queryClient, userId, isOfficial, letterRefresh, revalidateUser])
 
   useEffect(() => {
     if (!userId || !isOfficial) return undefined
@@ -118,6 +145,32 @@ export function RealtimeBridge() {
       { [REALTIME_EVENTS.letterChanged]: letterRefresh.run },
     )
   }, [userId, isOfficial, letterRefresh])
+
+  useEffect(() => {
+    if (!userId || !reviewsSubmissions) return undefined
+
+    return subscribeRealtime(
+      ['citizen-data-submissions'],
+      { type: 'private', name: realtimeChannels.citizenDataSubmissionsStaff },
+      {
+        [REALTIME_EVENTS.citizenDataSubmissionChanged]: () =>
+          emitRealtimeSignal('citizen-data-submissions'),
+      },
+    )
+  }, [userId, reviewsSubmissions])
+
+  useEffect(() => {
+    if (!userId || !holdsAreaRequests) return undefined
+
+    return subscribeRealtime(
+      ['account-requests'],
+      { type: 'private', name: realtimeChannels.areaRequestsStaff },
+      {
+        [REALTIME_EVENTS.accountRegistrationChanged]: emitAccountRegistrations,
+        [REALTIME_EVENTS.profilePhotoRequestChanged]: emitProfilePhotoRequests,
+      },
+    )
+  }, [userId, holdsAreaRequests])
 
   return null
 }
