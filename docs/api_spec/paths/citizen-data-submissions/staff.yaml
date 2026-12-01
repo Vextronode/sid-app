@@ -1,0 +1,228 @@
+# Pemeriksaan pengajuan data penduduk: Staf SIDUTama dan Kasi Pemerintahan
+# (yang berhak menambah warga). Pengajuan desa lain dijawab 404.
+
+list:
+  get:
+    tags: [Epic 2 - Users, Citizens, Officials]
+    summary: Daftar pengajuan data penduduk
+    operationId: listCitizenDataSubmissions
+    security:
+      - sanctumCookie: []
+    parameters:
+      - name: status
+        in: query
+        schema: { type: string, enum: [pending, approved, rejected] }
+      - name: page
+        in: query
+        schema: { type: integer, minimum: 1 }
+      - name: per_page
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 100 }
+    responses:
+      '200':
+        description: Berhasil
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data:
+                  type: array
+                  items: { $ref: '#/components/Submission' }
+                meta:
+                  type: object
+                  properties:
+                    current_page: { type: integer }
+                    per_page: { type: integer }
+                    total: { type: integer }
+                    last_page: { type: integer }
+      '401':
+        $ref: '../../responses/common.yaml#/Unauthenticated'
+      '403':
+        description: Bukan Staf SIDUTama/Kasi Pemerintahan
+
+detail:
+  get:
+    tags: [Epic 2 - Users, Citizens, Officials]
+    summary: Detail pengajuan data penduduk
+    operationId: showCitizenDataSubmission
+    security:
+      - sanctumCookie: []
+    parameters:
+      - $ref: '#/components/SubmissionId'
+    responses:
+      '200':
+        description: Berhasil
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data: { $ref: '#/components/Submission' }
+      '403':
+        description: Bukan pemeriksa
+      '404':
+        description: Tidak ditemukan atau desa lain
+
+photo:
+  get:
+    tags: [Epic 2 - Users, Citizens, Officials]
+    summary: Foto KK (kk) atau foto wajah pengaju (face)
+    description: Hanya selama pengajuan menunggu; dihapus begitu diputuskan.
+    operationId: getCitizenDataSubmissionPhoto
+    security:
+      - sanctumCookie: []
+    parameters:
+      - $ref: '#/components/SubmissionId'
+      - name: kind
+        in: path
+        required: true
+        schema: { type: string, enum: [kk, face] }
+    responses:
+      '200':
+        description: "Berkas gambar (Cache-Control: no-store, private)"
+        content:
+          image/*:
+            schema: { type: string, format: binary }
+      '404':
+        description: Foto tidak tersedia
+
+memberKtp:
+  get:
+    tags: [Epic 2 - Users, Citizens, Officials]
+    summary: Foto KTP anggota pengajuan
+    operationId: getCitizenDataSubmissionMemberKtp
+    security:
+      - sanctumCookie: []
+    parameters:
+      - $ref: '#/components/SubmissionId'
+      - name: member
+        in: path
+        required: true
+        schema: { type: integer }
+    responses:
+      '200':
+        description: Berkas gambar
+        content:
+          image/*:
+            schema: { type: string, format: binary }
+      '404':
+        description: Foto tidak tersedia
+
+approve:
+  post:
+    tags: [Epic 2 - Users, Citizens, Officials]
+    summary: Setujui pengajuan data penduduk
+    description: |
+      Dalam satu transaksi: KK dibuat bila No KK belum ada (alamat dan RT
+      dari pengajuan), lalu tiap anggota dibuat sebagai warga
+      (`data_source: pengajuan_online`) di KK itu. Anggota yang NIK-nya sudah
+      terdata menggagalkan persetujuan (409); petugas menolak dengan catatan
+      atau memperbarui warga itu lewat Data Warga. Kepala keluarga ganda di KK
+      yang sudah ada dijawab 422. Foto dihapus setelah disetujui. Setelah itu
+      warga mendaftar akun sendiri.
+    operationId: approveCitizenDataSubmission
+    security:
+      - sanctumCookie: []
+    parameters:
+      - $ref: '#/components/SubmissionId'
+    responses:
+      '200':
+        description: Disetujui
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message:
+                  type: string
+                  example: "Pengajuan disetujui. Data warga sudah masuk ke data induk penduduk."
+      '404':
+        description: Tidak ditemukan atau desa lain
+      '409':
+        description: Sudah diputuskan, NIK anggota sudah terdata, atau No KK milik desa lain
+      '422':
+        description: KK sudah memiliki kepala keluarga aktif
+
+reject:
+  post:
+    tags: [Epic 2 - Users, Citizens, Officials]
+    summary: Tolak pengajuan data penduduk
+    description: Wajib catatan; pengaju membacanya lewat status token. Foto dihapus.
+    operationId: rejectCitizenDataSubmission
+    security:
+      - sanctumCookie: []
+    parameters:
+      - $ref: '#/components/SubmissionId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [notes]
+            properties:
+              notes: { type: string, minLength: 5, maxLength: 500 }
+    responses:
+      '200':
+        description: Ditolak
+      '409':
+        description: Sudah diputuskan
+      '422':
+        description: Catatan tidak valid
+
+components:
+  SubmissionId:
+    name: citizenDataSubmission
+    in: path
+    required: true
+    schema: { type: integer }
+  Submission:
+    type: object
+    properties:
+      id: { type: integer }
+      status: { type: string, enum: [pending, approved, rejected] }
+      scope: { type: string, enum: [person, family] }
+      no_kk: { type: string }
+      family_exists: { type: boolean, nullable: true, description: "No KK sudah ada di data induk (hanya saat menunggu)." }
+      family_id: { type: string, format: uuid, nullable: true }
+      family_address: { type: string }
+      area:
+        type: object
+        properties:
+          rt_id: { type: integer }
+          rt: { type: string, nullable: true }
+          rw: { type: string, nullable: true }
+          hamlet: { type: string, nullable: true }
+      residency_type: { type: string, enum: [lokal, pendatang] }
+      origin_region: { type: string, nullable: true }
+      phone: { type: string }
+      has_kk_photo: { type: boolean }
+      has_face_photo: { type: boolean }
+      members:
+        type: array
+        items:
+          type: object
+          properties:
+            id: { type: integer }
+            nik: { type: string }
+            name: { type: string }
+            place_of_birth: { type: string, nullable: true }
+            date_of_birth: { type: string, format: date }
+            gender: { type: string, enum: [L, P] }
+            religion: { type: string, nullable: true }
+            marital_status: { type: string, nullable: true }
+            marital_status_label: { type: string, nullable: true }
+            last_education: { type: string, nullable: true }
+            family_role: { type: string }
+            occupation: { type: string, nullable: true }
+            father_name_text: { type: string, nullable: true }
+            mother_name_text: { type: string, nullable: true }
+            is_applicant: { type: boolean }
+            has_ktp_photo: { type: boolean }
+            registered: { type: boolean, nullable: true, description: "NIK sudah terdata (hanya saat menunggu)." }
+            citizen_id: { type: string, format: uuid, nullable: true }
+      decided_by: { type: string, nullable: true }
+      decided_at: { type: string, format: date-time, nullable: true }
+      decision_notes: { type: string, nullable: true }
+      created_at: { type: string, format: date-time }

@@ -27,6 +27,20 @@ lokal tanpa jaringan: semua YAML ter-parse, kedua path terdaftar, semua
 menyebut blind index HMAC-SHA256 berkunci, bukan SHA-256. Tidak ada path baru.
 YAML yang diubah ter-parse; `redocly lint` belum dijalankan ulang.
 
+**Perubahan 2026-12-01 (akses terbatas pendaftar, pengajuan data penduduk):**
+- Pendaftar akun online yang menunggu verifikasi atau ditolak (belum
+  diblokir) bisa login dengan akses terbatas: `GET /user` (field baru
+  `account_verification`; `nik`/`citizen` tidak dikirim), notifikasi,
+  langganan push, `POST /broadcasting/auth`, dan path baru
+  `POST /account-registration/reapply`. Endpoint lain 403 `account_unverified`.
+  Keputusan aktivasi dikirim sebagai notifikasi ke pendaftar.
+- Path baru pengajuan data penduduk: `GET /public/citizen-data-submissions/options`,
+  `POST /public/citizen-data-submissions`, `POST /public/citizen-data-submissions/status`,
+  dan `/citizen-data-submissions` (daftar, detail, foto, setujui, tolak) untuk
+  Staf SIDUTama/Kasi Pemerintahan (`paths/citizen-data-submissions/`).
+  `data_source` warga mendapat nilai `pengajuan_online`.
+YAML yang diubah belum diperiksa `redocly lint`.
+
 Fitur yang pernah ada di spec tetapi tidak ada di source dicatat di
 `../audit-docs/AUDIT_DOCS_BELUM_DIIMPLEMENTASI.md`.
 

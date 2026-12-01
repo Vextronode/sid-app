@@ -1,0 +1,183 @@
+# Pengajuan data penduduk dari halaman publik (tanpa login). Warga yang
+# belum terdata di desa (mis. tidak ikut impor data) mengajukan datanya
+# sendiri: satu orang (scope person) atau satu KK (scope family).
+
+options:
+  get:
+    tags: [Epic 2 - Users, Citizens, Officials]
+    summary: Pilihan isian form pengajuan data penduduk
+    description: |
+      RT aktif beserta RW/Dusun, pekerjaan aktif, dan pilihan agama,
+      pendidikan terakhir, hubungan dalam keluarga, status perkawinan.
+      Throttle 60/menit.
+    operationId: getCitizenDataSubmissionOptions
+    security: []
+    responses:
+      '200':
+        description: Berhasil
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data:
+                  type: object
+                  properties:
+                    rts:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id: { type: integer }
+                          rt: { type: string, example: "001" }
+                          rw: { type: string, nullable: true, example: "002" }
+                          hamlet: { type: string, nullable: true, example: "Dusun Kaler" }
+                    occupations:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id: { type: integer }
+                          name: { type: string }
+                    religions: { $ref: '#/components/OptionList' }
+                    last_educations: { $ref: '#/components/OptionList' }
+                    family_roles: { $ref: '#/components/OptionList' }
+                    marital_statuses: { $ref: '#/components/OptionList' }
+                    max_members: { type: integer, example: 15 }
+      '429':
+        description: Terlalu banyak permintaan
+
+store:
+  post:
+    tags: [Epic 2 - Users, Citizens, Officials]
+    summary: Kirim pengajuan data penduduk
+    description: |
+      Multipart. Data KK, foto KK, foto wajah pengaju dari kamera (persegi
+      1:1), dan anggota `members[i][...]`; `applicant_index` menunjuk anggota
+      yang mengajukan. Foto KTP wajib untuk anggota berusia 17 tahun ke atas
+      atau yang pernah kawin. Scope `person` berisi tepat satu orang; scope
+      `family` harus memuat tepat satu kepala keluarga. Maks 15 anggota.
+
+      NIK yang sudah terdata tetap diterima (jawaban sama untuk semua NIK,
+      supaya endpoint tidak dipakai menebak data); petugas melihat tandanya.
+      Satu pengajuan menunggu per No KK. Foto disimpan di disk privat dan
+      dihapus begitu pengajuan diputuskan. Respons memuat `token` klaim
+      (64 karakter) untuk `POST /public/citizen-data-submissions/status`;
+      server hanya menyimpan hash-nya. Staf SIDUTama dan Kasi Pemerintahan
+      menerima notifikasi `citizen_data_submission_submitted`.
+      Throttle `citizen-data-submission`: 3/menit dan 10/jam per IP.
+    operationId: storeCitizenDataSubmission
+    security: []
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [scope, no_kk, family_address, rt_id, residency_type, phone, kk_photo, face_photo, applicant_index, members]
+            properties:
+              scope: { type: string, enum: [person, family] }
+              no_kk: { type: string, pattern: '^[0-9]{16}$' }
+              family_address: { type: string, maxLength: 255 }
+              rt_id: { type: integer }
+              residency_type: { type: string, enum: [lokal, pendatang] }
+              origin_region: { type: string, nullable: true, description: Wajib bila pendatang. }
+              phone: { type: string, example: "081234567890" }
+              kk_photo: { type: string, format: binary, description: "jpeg/png/webp, maks 5 MB" }
+              face_photo: { type: string, format: binary, description: "Persegi 1:1, maks 5 MB" }
+              applicant_index: { type: integer, minimum: 0 }
+              members:
+                type: array
+                minItems: 1
+                maxItems: 15
+                items:
+                  type: object
+                  required: [nik, name, date_of_birth, gender, family_role]
+                  properties:
+                    nik: { type: string, pattern: '^[0-9]{16}$' }
+                    name: { type: string, maxLength: 100 }
+                    place_of_birth: { type: string, nullable: true }
+                    date_of_birth: { type: string, format: date }
+                    gender: { type: string, enum: [L, P] }
+                    religion: { type: string, nullable: true }
+                    marital_status: { type: string, nullable: true }
+                    last_education: { type: string, nullable: true }
+                    family_role: { type: string }
+                    occupation_id: { type: integer, nullable: true }
+                    father_name_text: { type: string, nullable: true }
+                    mother_name_text: { type: string, nullable: true }
+                    ktp_photo: { type: string, format: binary, nullable: true }
+    responses:
+      '201':
+        description: Pengajuan terkirim
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message: { type: string }
+                token: { type: string, description: Token klaim; simpan di perangkat pengaju. }
+                data: { $ref: '#/components/SubmissionStatus' }
+      '422':
+        description: Validasi gagal, atau masih ada pengajuan menunggu untuk No KK ini (`errors.no_kk`)
+        content:
+          application/json:
+            schema:
+              $ref: '../../schemas/common/errors.yaml#/ValidationErrorResponse'
+      '429':
+        description: Terlalu banyak pengajuan dari IP ini
+
+status:
+  post:
+    tags: [Epic 2 - Users, Citizens, Officials]
+    summary: Status pengajuan data penduduk (dengan token klaim)
+    description: Tanpa NIK/No KK; cukup nama anggota. Throttle 30/menit.
+    operationId: getCitizenDataSubmissionStatus
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [token]
+            properties:
+              token: { type: string, minLength: 64, maxLength: 64 }
+    responses:
+      '200':
+        description: Berhasil
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data: { $ref: '#/components/SubmissionStatus' }
+      '404':
+        description: Token tidak dikenal
+      '422':
+        description: Token tidak valid
+        content:
+          application/json:
+            schema:
+              $ref: '../../schemas/common/errors.yaml#/ValidationErrorResponse'
+
+components:
+  OptionList:
+    type: array
+    items:
+      type: object
+      properties:
+        value: { type: string }
+        label: { type: string }
+  SubmissionStatus:
+    type: object
+    properties:
+      status: { type: string, enum: [pending, approved, rejected] }
+      scope: { type: string, enum: [person, family] }
+      members:
+        type: array
+        items: { type: string }
+        example: ["Budi Santoso", "Siti Aminah"]
+      notes: { type: string, nullable: true, description: Catatan petugas bila ditolak. }
+      submitted_at: { type: string, format: date-time }
+      decided_at: { type: string, format: date-time, nullable: true }
