@@ -2,7 +2,8 @@ get:
   tags: [Epic 2 - Users, Citizens, Officials]
   summary: Detail CPMI (baca saja)
   description: |
-    Aktor sama dengan `GET /migrant-workers` (data desa lain 403), ditambah
+    Aktor sama dengan `GET /migrant-workers` (data desa lain 403; untuk
+    RT/RW/Kepala Dusun, CPMI warga di luar wilayahnya 403), ditambah
     warga pemilik data. Memuat identitas dari data penduduk, rincian
     pendidikan/kompetensi, penanggung jawab, penempatan, dan 10 dokumen wajib.
   operationId: showMigrantWorker

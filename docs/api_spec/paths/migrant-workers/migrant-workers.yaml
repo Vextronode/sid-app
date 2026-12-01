@@ -2,14 +2,19 @@ get:
   tags: [Epic 2 - Users, Citizens, Officials]
   summary: Data CPMI (berpaginasi, baca saja)
   description: |
-    Aktor: Staf SIDUTama, Kepala Desa/Sekdes, dan petugas F11, yaitu Kasi/Kaur
-    yang cocok dengan `letter_types.assigned_role` milik F11 di desanya
-    (NULL = Kasi Pemerintahan dan Kaur TU & Umum); role lain 403. Data dari
-    pengajuan Pendataan CPMI (F11) yang disetujui Kepala Desa, satu baris per
-    keberangkatan, satu desa akun login, terbaru dulu. Respons
+    Aktor:
+    - Staf SIDUTama, Kepala Desa/Sekdes, dan petugas F11, yaitu Kasi/Kaur
+      yang cocok dengan `letter_types.assigned_role` milik F11 di desanya
+      (NULL = Kasi Pemerintahan dan Kaur TU & Umum): seluruh desa.
+    - Ketua RT, Ketua RW, Kepala Dusun: hanya CPMI warga yang saat ini
+      berdomisili di wilayahnya (dibaca lewat RT warga, sama dengan Data
+      Penduduk). Pejabat wilayah tanpa wilayah jabatan 403.
+
+    Role lain 403. Data dari pengajuan Pendataan CPMI (F11) yang disetujui
+    Kepala Desa, satu baris per keberangkatan, terbaru dulu. Respons
     ResourceCollection berpaginasi: `data`, `total`, `links`/`meta`
     paginator Laravel, serta `filters.countries` (negara tujuan yang ada di
-    data desa, untuk pilihan filter).
+    data yang terlihat pembaca, untuk pilihan filter).
   operationId: listMigrantWorkers
   security:
     - sanctumCookie: []

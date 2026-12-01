@@ -2,7 +2,8 @@ get:
   tags: [Epic 2 - Users, Citizens, Officials]
   summary: Detail usaha warga (baca saja)
   description: |
-    Aktor sama dengan `GET /citizen-businesses`; usaha desa lain 403.
+    Aktor sama dengan `GET /citizen-businesses`; usaha desa lain 403, dan
+    untuk RT/RW/Kepala Dusun usaha milik warga di luar wilayahnya 403.
     Memuat pemilik, SKU sumber (id, nomor, masa berlaku), dan status Cimart.
   operationId: showCitizenBusiness
   security:
