@@ -9,11 +9,12 @@ use App\Http\Resources\MigrantWorkerResource;
 use App\Models\MigrantWorker;
 use App\Repositories\MigrantWorkerRepository;
 use App\Services\MigrantWorkerService;
+use App\Support\PopulationScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Data CPMI (baca saja) untuk petugas, riwayat CPMI milik warga, dan nilai
+ * Data CPMI (baca saja) untuk petugas (RT/RW/Kepala Dusun sebatas wilayahnya), riwayat CPMI milik warga, dan nilai
  * awal form pengajuan CPMI berikutnya.
  */
 class MigrantWorkerController extends Controller
@@ -28,11 +29,13 @@ class MigrantWorkerController extends Controller
         $this->authorize('viewAny', MigrantWorker::class);
 
         $villageId = (string) $request->user()->village_id;
+        // RT/RW/Kepala Dusun: hanya CPMI warga di wilayahnya.
+        $area = PopulationScope::areaFor($request->user());
 
         return (new MigrantWorkerCollection(
-            $this->migrantWorkerRepository->paginateForVillage($villageId, $request->validated()),
+            $this->migrantWorkerRepository->paginateForVillage($villageId, $request->validated(), $area),
         ))->additional([
-            'filters' => ['countries' => $this->migrantWorkerRepository->countriesForVillage($villageId)],
+            'filters' => ['countries' => $this->migrantWorkerRepository->countriesForVillage($villageId, $area)],
         ]);
     }
 

@@ -47,13 +47,15 @@ class UserResource extends JsonResource
             // Pendaftar online yang belum diverifikasi: status pendaftarannya
             // (menunggu/ditolak). Null bila akun sudah bisa dipakai penuh.
             'account_verification' => $this->when($self, fn () => $this->verification()),
-            // Menu Data Usaha Warga: petugas SKU ditentukan jenis surat, bukan
-            // role tetap, jadi frontend membaca hak aksesnya dari sini.
+            // Menu Data Usaha Warga: petugas SKU ditentukan jenis surat, dan
+            // RT/RW/Kepala Dusun butuh wilayah jabatan, jadi frontend membaca
+            // hak aksesnya dari sini.
             'can_view_citizen_businesses' => $this->when(
                 $request->user()?->is($this->resource),
                 fn () => $this->resource->can('viewAny', CitizenBusiness::class),
             ),
-            // Menu Data CPMI: Staf SIDUTama, Kades/Sekdes, dan petugas F11.
+            // Menu Data CPMI: Staf SIDUTama, Kades/Sekdes, petugas F11, dan
+            // RT/RW/Kepala Dusun yang punya wilayah jabatan.
             'can_view_migrant_workers' => $this->when(
                 $request->user()?->is($this->resource),
                 fn () => $this->resource->can('viewAny', MigrantWorker::class),

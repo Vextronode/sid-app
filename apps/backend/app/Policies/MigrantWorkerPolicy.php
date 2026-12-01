@@ -7,14 +7,18 @@ use App\Enums\UserRole;
 use App\Models\LetterType;
 use App\Models\MigrantWorker;
 use App\Models\User;
+use App\Support\PopulationScope;
 
 class MigrantWorkerPolicy
 {
     /**
-     * Data CPMI (baca saja): Staf SIDUTama, Kepala Desa/Sekdes (yang
-     * menyetujui pengajuannya), dan petugas yang ditugaskan pada F11
-     * (letter_types.assigned_role; NULL = Kasi Pemerintahan dan Kaur TU &
-     * Umum, seperti LetterPolicy).
+     * Data CPMI (baca saja):
+     *  - Staf SIDUTama, Kepala Desa/Sekdes (yang menyetujui pengajuannya),
+     *    dan petugas yang ditugaskan pada F11 (letter_types.assigned_role;
+     *    NULL = Kasi Pemerintahan dan Kaur TU & Umum, seperti LetterPolicy):
+     *    seluruh desa;
+     *  - Ketua RT, Ketua RW, Kepala Dusun: CPMI warga yang saat ini
+     *    berdomisili di wilayahnya (PopulationScope).
      */
     public function viewAny(User $user): bool
     {
@@ -22,7 +26,11 @@ class MigrantWorkerPolicy
             return false;
         }
 
-        if (in_array($user->role, [UserRole::StafSid->value, 'kepala_desa', 'sekretaris_desa'], true)) {
+        if (in_array($user->role, [UserRole::StafSid->value, UserRole::KepalaDesa->value, UserRole::SekretarisDesa->value], true)) {
+            return true;
+        }
+
+        if (PopulationScope::areaFor($user) !== null) {
             return true;
         }
 
@@ -48,7 +56,12 @@ class MigrantWorkerPolicy
             return true;
         }
 
-        return $worker->village_id === $user->village_id
-            && $this->viewAny($user);
+        if ($worker->village_id !== $user->village_id || ! $this->viewAny($user)) {
+            return false;
+        }
+
+        $area = PopulationScope::areaFor($user);
+
+        return $area === null || ($worker->citizen !== null && $area->includes($worker->citizen));
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\MigrantWorker;
+use App\Support\PopulationScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -24,16 +25,19 @@ class MigrantWorkerRepository
      * Data CPMI satu desa, berpaginasi, terbaru dulu. Pencarian di nama
      * warga, negara tujuan, pemberi kerja, dan P3MI; dusun dibaca dari
      * wilayah pemohon yang dibekukan di pengajuan (letters.hamlet_id).
+     * `$area` membatasi ke CPMI warga yang saat ini berdomisili di wilayah
+     * RT/RW/Dusun itu.
      *
      * @param  array{search?: ?string, destination_country?: ?string, contract_status?: ?string, hamlet_id?: ?string, per_page?: int|string|null}  $filters
      */
-    public function paginateForVillage(string $villageId, array $filters = []): LengthAwarePaginator
+    public function paginateForVillage(string $villageId, array $filters = [], ?PopulationScope $area = null): LengthAwarePaginator
     {
         $search = trim((string) ($filters['search'] ?? ''));
         $today = now()->toDateString();
 
         return MigrantWorker::query()
             ->where('village_id', $villageId)
+            ->when($area !== null, fn (Builder $query) => $area->applyThroughCitizen($query))
             ->when($search !== '', function (Builder $query) use ($search) {
                 $term = '%'.addcslashes(mb_strtolower($search), '\\%_').'%';
 
@@ -74,11 +78,16 @@ class MigrantWorkerRepository
             ->get();
     }
 
-    /** @return array<int, string> */
-    public function countriesForVillage(string $villageId): array
+    /**
+     * Pilihan filter negara tujuan, dari data yang terlihat pembaca.
+     *
+     * @return array<int, string>
+     */
+    public function countriesForVillage(string $villageId, ?PopulationScope $area = null): array
     {
         return MigrantWorker::query()
             ->where('village_id', $villageId)
+            ->when($area !== null, fn (Builder $query) => $area->applyThroughCitizen($query))
             ->distinct()
             ->orderBy('destination_country')
             ->pluck('destination_country')
