@@ -36,23 +36,28 @@ class CitizenDataSubmissionController extends Controller
         ]);
 
         $submissions = $this->service->paginateFor($request->user(), $filters);
+        $flags = $this->service->reviewFlags($submissions->getCollection());
 
         return response()->json([
             'data' => $submissions->getCollection()->map(
-                fn (CitizenDataSubmission $submission) => new CitizenDataSubmissionResource($submission, $this->service),
+                fn (CitizenDataSubmission $submission) => new CitizenDataSubmissionResource($submission, $flags[$submission->id]),
             ),
             'meta' => [
                 'current_page' => $submissions->currentPage(),
                 'per_page' => $submissions->perPage(),
                 'total' => $submissions->total(),
                 'last_page' => $submissions->lastPage(),
+                // Masa simpan pengajuan yang sudah diputuskan (0 = tidak dihapus).
+                'retention_days' => CitizenDataSubmission::retentionDays(),
             ],
         ]);
     }
 
     public function show(Request $request, CitizenDataSubmission $citizenDataSubmission): CitizenDataSubmissionResource
     {
-        return new CitizenDataSubmissionResource($this->service->find($request->user(), $citizenDataSubmission), $this->service);
+        $submission = $this->service->find($request->user(), $citizenDataSubmission);
+
+        return new CitizenDataSubmissionResource($submission, $this->service->reviewFlags([$submission])[$submission->id], revealIdentity: true);
     }
 
     public function photo(Request $request, CitizenDataSubmission $citizenDataSubmission, string $kind): StreamedResponse

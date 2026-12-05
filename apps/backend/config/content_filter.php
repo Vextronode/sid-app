@@ -42,4 +42,18 @@ return [
         'password', 'password_confirmation', 'current_password', 'token',
     ],
 
+    // Endpoint yang isiannya bukan teks untuk ditampilkan: data teknis
+    // (API integrasi, otorisasi channel realtime, langganan Web Push) atau
+    // hanya kunci pencarian akun (username/email saat login dan atur ulang
+    // kata sandi). Username dibuat dari nama warga, jadi tidak boleh
+    // ditolak saat login.
+    'skip_paths' => [
+        'api/integrations/*',
+        'api/broadcasting/auth',
+        'api/push-subscriptions',
+        'login',
+        'forgot-password',
+        'reset-password',
+    ],
+
 ];

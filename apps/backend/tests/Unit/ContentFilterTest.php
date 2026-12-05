@@ -22,6 +22,7 @@ class ContentFilterTest extends TestCase
             'akhiran' => ['kontolnya', 'kontol'],
             'diapit tanda baca' => ['nama:jancok!', 'jancok'],
             'bahasa inggris' => ['what the fuck', 'fuck'],
+            'di samping uuid' => ['dasar tai 019a1b2c-3d4e-74a1-8b11-0123456789ab', 'tai'],
         ];
     }
 
@@ -45,6 +46,8 @@ class ContentFilterTest extends TestCase
             'nama biasa' => ['Siti Nurhaliza'],
             // Segmen heks UUID tidak boleh terbaca sebagai kata: 7aa1 -> tai.
             'uuid' => ['9d3f2b1e-7aa1-4c2e-8b11-0123456789ab'],
+            // UUIDv7 di dalam teks lain: segmen versi 74a1 -> tai.
+            'uuid di dalam teks' => ['private-App.Models.User.019a1b2c-3d4e-74a1-8b11-0123456789ab'],
         ];
     }
 

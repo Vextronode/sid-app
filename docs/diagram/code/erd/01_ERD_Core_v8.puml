@@ -2,7 +2,7 @@
 ' SECTION: ERD (ENTITY RELATIONSHIP DIAGRAM)
 ' FILE: 01_ERD_Core_v8.puml
 ' JUDUL: ERD - Core [1/2]
-' SUMBER: migration apps/backend/database/migrations (per 2026-11-19)
+' SUMBER: migration apps/backend/database/migrations (per 2026-12-01)
 '         + TDD-03_Database_Schema.md v5.3
 ' CATATAN: Menggantikan 01_ERD_Core_v7.puml. Perubahan v7 -> v8 di catatan
 '          revisi bawah file ini.
@@ -155,7 +155,7 @@ entity "citizens" as CIT {
   birth_/marriage_/divorce_certificate_number : TEXT (encrypted)
   marriage_date / divorce_date : DATE
   has_disorder : BOOLEAN, disability : TEXT (encrypted)
-  data_source, sync_status, last_verified_at
+  data_source (+ pengajuan_online), sync_status, last_verified_at
   is_active : BOOLEAN = true
 }
 

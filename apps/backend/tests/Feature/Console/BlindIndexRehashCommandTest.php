@@ -3,9 +3,12 @@
 namespace Tests\Feature\Console;
 
 use App\Models\Citizen;
+use App\Models\CitizenDataSubmission;
+use App\Models\CitizenDataSubmissionMember;
 use App\Models\Family;
 use App\Models\Letter;
 use App\Models\LetterSignature;
+use App\Models\Rt;
 use App\Models\User;
 use App\Models\Village;
 use App\Repositories\CitizenRepository;
@@ -13,6 +16,7 @@ use App\Repositories\FamilyRepository;
 use App\Services\LetterSignatureService;
 use App\Support\BlindIndex;
 use Illuminate\Contracts\Foundation\MaintenanceMode;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -181,6 +185,50 @@ class BlindIndexRehashCommandTest extends TestCase
         $this->artisan('blind-index:rehash', ['--force' => true, '--chunk' => '0'])
             ->expectsOutputToContain('--chunk')
             ->assertExitCode(1);
+    }
+
+    public function test_rehash_covers_citizen_data_submissions(): void
+    {
+        $rt = Rt::factory()->create();
+        $submission = CitizenDataSubmission::query()->create([
+            'village_id' => $rt->village_id,
+            'rt_id' => $rt->id,
+            'scope' => CitizenDataSubmission::SCOPE_PERSON,
+            'no_kk' => '3207010101900099',
+            'family_address' => 'Jl. Mawar 1',
+            'phone' => '081234567890',
+            'claim_token_hash' => CitizenDataSubmission::hashToken('token-lama'),
+            'code' => CitizenDataSubmission::generateCode(),
+            'status' => CitizenDataSubmission::STATUS_PENDING,
+        ]);
+        $member = CitizenDataSubmissionMember::query()->create([
+            'citizen_data_submission_id' => $submission->id,
+            'nik' => '3207010101900098',
+            'name' => 'Pengaju',
+            'date_of_birth' => '1990-01-01',
+            'gender' => 'L',
+            'family_role' => 'kepala_keluarga',
+            'is_applicant' => true,
+        ]);
+
+        // Index dari kunci lama (sebelum rotasi).
+        DB::table('citizen_data_submissions')->where('id', $submission->id)->update(['no_kk_hash' => str_repeat('a', 64)]);
+        DB::table('citizen_data_submission_members')->where('id', $member->id)->update(['nik_hash' => str_repeat('b', 64)]);
+
+        $this->artisan('blind-index:rehash', ['--force' => true])->assertExitCode(0);
+
+        $this->assertSame($this->noKkHash('3207010101900099'), $submission->fresh()->no_kk_hash);
+        $this->assertSame($this->nikHash('3207010101900098'), $member->fresh()->nik_hash);
+
+        // Satu pengajuan menunggu per No KK tetap dijaga setelah rotasi.
+        $this->expectException(UniqueConstraintViolationException::class);
+        CitizenDataSubmission::query()->create([
+            ...$submission->only(['village_id', 'rt_id', 'scope', 'family_address', 'status']),
+            'no_kk' => '3207010101900099',
+            'phone' => '081234567890',
+            'claim_token_hash' => CitizenDataSubmission::hashToken('token-baru'),
+            'code' => CitizenDataSubmission::generateCode(),
+        ]);
     }
 
     public function test_rehash_fails_clearly_without_a_key(): void

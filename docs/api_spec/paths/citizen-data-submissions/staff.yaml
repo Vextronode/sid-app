@@ -5,6 +5,10 @@ list:
   get:
     tags: [Epic 2 - Users, Citizens, Officials]
     summary: Daftar pengajuan data penduduk
+    description: |
+      NIK, No KK, dan nomor HP hanya dikirim tersamar (`*_masked`); nilai
+      utuh ada di detail. `family_exists` dan `registered` dihitung sekaligus
+      untuk satu halaman.
     operationId: listCitizenDataSubmissions
     security:
       - sanctumCookie: []
@@ -40,6 +44,7 @@ list:
                     per_page: { type: integer }
                     total: { type: integer }
                     last_page: { type: integer }
+                    retention_days: { type: integer, example: 90, description: "Masa simpan pengajuan yang sudah diputuskan, dalam hari (0 = tidak dihapus)." }
       '401':
         $ref: '../../responses/common.yaml#/Unauthenticated'
       '403':
@@ -49,6 +54,10 @@ detail:
   get:
     tags: [Epic 2 - Users, Citizens, Officials]
     summary: Detail pengajuan data penduduk
+    description: |
+      Sama dengan item daftar ditambah `no_kk`, `phone`, dan `members[].nik`
+      utuh untuk dicocokkan dengan foto KK/KTP. Setiap pembukaan dicatat di
+      Log Aktivitas (`log_name: citizen_data_submission`, `event: identity_viewed`).
     operationId: showCitizenDataSubmission
     security:
       - sanctumCookie: []
@@ -188,7 +197,8 @@ components:
       code: { type: string, nullable: true, example: "PD-7K3M-Q9XA", description: Kode pengajuan pendek yang dipegang pengaju. }
       status: { type: string, enum: [pending, approved, rejected] }
       scope: { type: string, enum: [person, family] }
-      no_kk: { type: string }
+      no_kk_masked: { type: string, example: "************0099" }
+      no_kk: { type: string, description: "Hanya di detail." }
       family_exists: { type: boolean, nullable: true, description: "No KK sudah ada di data induk (hanya saat menunggu)." }
       family_id: { type: string, format: uuid, nullable: true }
       family_address: { type: string }
@@ -201,7 +211,8 @@ components:
           hamlet: { type: string, nullable: true }
       residency_type: { type: string, enum: [lokal, pendatang] }
       origin_region: { type: string, nullable: true }
-      phone: { type: string }
+      phone_masked: { type: string, example: "********7890" }
+      phone: { type: string, description: "Hanya di detail." }
       has_kk_photo: { type: boolean }
       has_face_photo: { type: boolean }
       members:
@@ -210,7 +221,8 @@ components:
           type: object
           properties:
             id: { type: integer }
-            nik: { type: string }
+            nik_masked: { type: string, example: "************0011" }
+            nik: { type: string, description: "Hanya di detail." }
             name: { type: string }
             place_of_birth: { type: string, nullable: true }
             date_of_birth: { type: string, format: date }
@@ -230,4 +242,5 @@ components:
       decided_by: { type: string, nullable: true }
       decided_at: { type: string, format: date-time, nullable: true }
       decision_notes: { type: string, nullable: true }
+      purge_at: { type: string, format: date-time, nullable: true, description: "Kapan pengajuan yang sudah diputuskan dihapus otomatis (`citizen-data-submissions:prune`)." }
       created_at: { type: string, format: date-time }

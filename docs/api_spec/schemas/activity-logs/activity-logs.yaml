@@ -153,3 +153,36 @@ AccountLog:
     created_at:
       type: string
       format: date-time
+
+OtherLog:
+  type: object
+  properties:
+    id:
+      type: integer
+    log_name:
+      type: string
+      enum: [official, letter, citizen_business, disaster_alert, integration, citizen_data_submission]
+    event:
+      type: string
+      example: submission_approved
+    description:
+      type: string
+    subject_label:
+      type: string
+      nullable: true
+    details:
+      type: object
+      description: Isi `properties` log apa adanya, tanpa `village_id` dan `subject_label`.
+      additionalProperties: true
+    actor:
+      type: object
+      nullable: true
+      description: Pelaku; null bila dijalankan sistem/CLI. Klien integrasi tidak punya `role` (`role_label` = "Klien integrasi").
+      properties:
+        id: { type: string }
+        name: { type: string }
+        role: { type: string, nullable: true }
+        role_label: { type: string, nullable: true }
+    created_at:
+      type: string
+      format: date-time

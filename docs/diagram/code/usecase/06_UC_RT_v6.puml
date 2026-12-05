@@ -32,6 +32,7 @@ rectangle "SIDUTama" {
   usecase "Notifikasi in-app & Web Push\n(surat baru, termasuk yang\nsempat tertahan)" as UC_NOTIF
   usecase "Ajukan Surat untuk Diri Sendiri" as UC_SELF
   usecase "Data Penduduk & KK\n(RT-nya, read-only)" as UC_POP
+  usecase "Data Usaha Warga & Data CPMI\n(warga yang berdomisili\ndi RT-nya, read-only)" as UC_SVCDATA
   usecase "Manajemen Akun:\naktivasi akun & ganti foto\nwarga (sesuai jenjang)" as UC_ACC
 }
 
@@ -43,6 +44,7 @@ RT -- UC_DASH
 RT -- UC_NOTIF
 RT -- UC_SELF
 RT -- UC_POP
+RT -- UC_SVCDATA
 RT -- UC_ACC
 UC_LIST ..> UC_DETAIL : <<include>>
 UC_DETAIL ..> UC_DECIDE : <<extend>>

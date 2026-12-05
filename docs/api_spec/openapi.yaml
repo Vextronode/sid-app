@@ -59,6 +59,18 @@ info:
     /reset-password, /verify-email, /email/verification-notification)
     tidak memakai prefix `/api`; endpoint bisnis memakai prefix `/api`.
 
+    Penyaring konten: semua request POST/PUT/PATCH di grup `api` dan `web`
+    (kecuali `content_filter.skip_paths`: `/api/integrations/*`,
+    `/api/broadcasting/auth`, `/api/push-subscriptions`, `/login`,
+    `/forgot-password`, `/reset-password`) diperiksa middleware
+    `RejectInappropriateContent`. Isian teks yang mengandung kata kasar
+    (daftar di `config/content_filter.php`, dicocokkan per kata utuh setelah
+    normalisasi angka/simbol pengganti huruf dan huruf berulang) atau emoji
+    dijawab 422 dengan `code: inappropriate_content` dan `errors` per isian.
+    Isian `password`, `password_confirmation`, `current_password`, dan
+    `token` tidak diperiksa; UUID (utuh maupun di dalam teks lain)
+    dilewati.
+
     Autentikasi: Laravel Sanctum SPA cookie-based. Route terproteksi memakai
     middleware `auth:sanctum`, `account.active` (403 `account_inactive`),
     dan `password.changed` (403 `password_change_required`), plus `role:`
@@ -228,6 +240,8 @@ paths:
     $ref: 'paths/activity-logs/letters.yaml'
   /activity-logs/accounts:
     $ref: 'paths/activity-logs/accounts.yaml'
+  /activity-logs/others:
+    $ref: 'paths/activity-logs/others.yaml'
   /citizen-businesses:
     $ref: 'paths/citizen-businesses/citizen-businesses.yaml'
   /citizen-businesses/{citizenBusiness}:

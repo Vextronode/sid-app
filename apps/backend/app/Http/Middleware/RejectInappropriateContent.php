@@ -14,7 +14,9 @@ use Symfony\Component\HttpFoundation\Response;
  * format error validasi biasa ditambah `code: inappropriate_content`, yang
  * dipakai frontend untuk menampilkan toast peringatan.
  *
- * API integrasi pihak ketiga tidak diperiksa: isiannya bukan ketikan warga.
+ * Endpoint di `content_filter.skip_paths` tidak diperiksa: API integrasi,
+ * data teknis (channel realtime, Web Push), dan kunci pencarian akun saat
+ * login/atur ulang kata sandi.
  */
 class RejectInappropriateContent
 {
@@ -22,7 +24,7 @@ class RejectInappropriateContent
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! in_array($request->method(), ['POST', 'PUT', 'PATCH'], true) || $request->is('api/integrations/*')) {
+        if (! in_array($request->method(), ['POST', 'PUT', 'PATCH'], true) || $request->is(...config('content_filter.skip_paths', []))) {
             return $next($request);
         }
 

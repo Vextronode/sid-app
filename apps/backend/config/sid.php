@@ -46,4 +46,18 @@ return [
         'read_retention_days' => (int) env('NOTIFICATIONS_READ_RETENTION_DAYS', 90),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Masa simpan pengajuan data penduduk
+    |--------------------------------------------------------------------------
+    | Pengajuan yang sudah disetujui/ditolak lebih dari sekian hari dihapus
+    | harian oleh `citizen-data-submissions:prune` beserta anggotanya. Data
+    | yang disetujui sudah ada di data induk, dan keputusannya tercatat di Log
+    | Aktivitas. Pengajuan yang masih menunggu tidak dihapus. 0 = tidak dihapus.
+    */
+
+    'citizen_data_submissions' => [
+        'decided_retention_days' => (int) env('CITIZEN_DATA_SUBMISSIONS_RETENTION_DAYS', 90),
+    ],
+
 ];

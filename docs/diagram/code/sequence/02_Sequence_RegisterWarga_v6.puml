@@ -4,9 +4,12 @@
 ' JUDUL: Sequence - Register Warga & Aktivasi Akun (UC-17)
 ' SUMBER: routes/auth.php, RegisteredUserController, RegisterUserRequest,
 '         Auth\AuthService::registerWarga, UsernameGenerator,
-'         AccountActivationService, AreaApprovalRouter, LoginRequest (2026-11-19)
+'         AccountActivationService, AreaApprovalRouter, LoginRequest,
+'         EnsureUserIsActive, OwnAccountRegistrationController (2026-12-05)
 ' CATATAN: Revisi 2026-11-19: tanggal lahir tidak lagi diminta; foto wajah dari
 '          kamera wajib dan akun aktif setelah disetujui petugas wilayah.
+'          Revisi 2026-12-05: pendaftar langsung bisa login dengan akses terbatas,
+'          keputusan dikirim sebagai notifikasi, ajukan ulang dari aplikasi.
 '==================================================================================
 @startuml Sequence_RegisterWarga_v6
 skinparam backgroundColor #FFFFFF
@@ -28,6 +31,7 @@ participant "RegisteredUserController" as CTRL
 participant "AuthService" as SVC
 participant "AccountActivationService" as ACT
 participant "AreaApprovalRouter" as RTR
+participant "EnsureUserIsActive\n(account.active)" as MW
 database "PostgreSQL" as DB
 actor "Petugas wilayah\n(RT / RW / Kadus /\nStaf SIDUTama)" as P
 
@@ -37,7 +41,7 @@ FE -> RL : POST /register (multipart)
 RL -> CTRL
 CTRL -> CTRL : RegisterUserRequest (nik digits:16,\npassword confirmed, photo image 1:1 maks 5 MB)
 CTRL -> SVC : registerWarga(data, photo)
-SVC -> DB : SELECT citizens WHERE nik_hash = sha256(nik)
+SVC -> DB : SELECT citizens WHERE nik_hash = HMAC(nik)
 alt NIK tidak terdaftar/nonaktif, akun aktif atau masih menunggu,\natau NIK diblokir (ditolak 3 kali)
   SVC --> FE : 422 nik "Pendaftaran tidak dapat diproses ..."\n(pesan sama untuk semua alasan)
 else valid
@@ -57,28 +61,56 @@ else valid
   CTRL --> FE : 201 {data: {name, username}, message}
 end
 
+== Login dengan akses terbatas ==
+W -> FE : login
+FE -> CTRL : POST /login
+alt pendaftaran terakhir pending, atau rejected\ndan NIK belum diblokir (limitedAccess)
+  CTRL --> FE : 200 sesi
+  FE -> MW : GET /api/user
+  MW --> FE : 200 {account_verification: {status, notes,\nrejection_count, max_rejections}}\n(tanpa nik dan citizen)
+  FE -> FE : semua halaman ber-login = AccountVerificationPage
+  FE -> MW : endpoint lain (mis. GET /api/letters)
+  MW --> FE : 403 account_unverified
+else NIK diblokir (ditolak 3 kali) atau dinonaktifkan staf
+  CTRL --> FE : 403 pesan blokir (datang ke kantor desa)\natau "Akun tidak aktif, hubungi administrator"
+end
+
 == Aktivasi ==
 P -> FE : Manajemen Akun → Aktivasi Akun
 FE -> CTRL : GET /api/account-registrations\n(+ /{id}/photo)
 alt Setujui (hanya pemegang saat ini, can_decide)
   FE -> ACT : POST /api/account-registrations/{id}/approve
   ACT -> DB : lock; users.is_active = true;\nfoto jadi users.photo_img; status approved,\ndecided_level; activity log account_registration
+  ACT -> W : notifikasi account_registration_approved
 else Tolak (catatan wajib)
   FE -> ACT : POST /api/account-registrations/{id}/reject
   ACT -> DB : status rejected + decision_notes
-  note right of ACT
-    Ditolak 3 kali: NIK tidak bisa daftar
-    online; Staf SIDUTama dapat
-    POST .../manual-activation
-    (kata sandi sementara tampil sekali).
-  end note
+  alt penolakan ke-3 (NIK diblokir)
+    ACT -> W : notifikasi account_registration_banned
+    note right of ACT
+      Akses terbatas tertutup; Staf SIDUTama
+      dapat POST .../manual-activation
+      (kata sandi sementara tampil sekali).
+    end note
+  else
+    ACT -> W : notifikasi account_registration_rejected (catatan)
+  end
 end
+note over FE, DB
+  Sinyal realtime AccountRequestChanged ke area-requests.staff
+  dan channel akun pendaftar; halaman status memeriksa ulang
+  GET /api/user (revalidateUser) tanpa login ulang.
+end note
 
-W -> FE : login
-FE -> CTRL : POST /login
-alt akun belum aktif
-  CTRL --> FE : 403 pesan sesuai status pendaftaran\n(menunggu / ditolak + catatan / diblokir)
-else aktif
-  CTRL --> FE : 200 sesi
+== Ajukan ulang setelah ditolak ==
+W -> FE : ambil foto wajah baru (kamera, 1:1)
+FE -> MW : POST /api/account-registration/reapply (multipart)
+MW -> ACT : reapply(user, photo)
+alt status terakhir rejected dan belum diblokir
+  ACT -> DB : INSERT account_registrations (pending);\nrute ulang ke pemegang saat ini
+  ACT -> P : notifikasi account_registration_submitted
+  ACT --> FE : 201 {data: verificationState}
+else selain itu / kiriman bersamaan
+  ACT --> FE : 409
 end
 @enduml

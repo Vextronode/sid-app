@@ -122,6 +122,8 @@ class PublicCitizenDataSubmissionController extends Controller
             'notes' => $submission->status === CitizenDataSubmission::STATUS_REJECTED ? $submission->decision_notes : null,
             'submitted_at' => $submission->created_at,
             'decided_at' => $submission->decided_at,
+            // Sesudah tanggal ini pengajuan dan datanya dihapus dari sistem.
+            'purge_at' => $submission->purgeAt(),
         ];
     }
 

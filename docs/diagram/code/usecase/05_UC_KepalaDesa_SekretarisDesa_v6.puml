@@ -37,6 +37,7 @@ rectangle "SIDUTama" {
   usecase "Ajukan Surat untuk Diri Sendiri\n(diputuskan pejabat lain)" as UC_SELF
   usecase "Data Penduduk & KK\n(seluruh desa, read-only)" as UC_POP
   usecase "Data CPMI (read-only)" as UC_CPMI
+  usecase "Data Usaha Warga\n(seluruh desa, read-only)" as UC_BIZ
 }
 
 KD -- UC_AUTH
@@ -49,6 +50,7 @@ KD -- UC_NOTIF
 KD -- UC_SELF
 KD -- UC_POP
 KD -- UC_CPMI
+KD -- UC_BIZ
 SK -- UC_AUTH
 SK -- UC_LIST
 SK -- UC_DETAIL
@@ -59,6 +61,7 @@ SK -- UC_NOTIF
 SK -- UC_SELF
 SK -- UC_POP
 SK -- UC_CPMI
+SK -- UC_BIZ
 UC_LIST ..> UC_DETAIL : <<include>>
 UC_DETAIL ..> UC_DECIDE : <<extend>>
 

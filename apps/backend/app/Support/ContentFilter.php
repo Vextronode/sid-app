@@ -13,6 +13,9 @@ class ContentFilter
     // Emoji (termasuk bendera, yang tersusun dari pasangan regional indicator).
     private const EMOJI_PATTERN = '/[\p{Extended_Pictographic}\x{1F1E6}-\x{1F1FF}]/u';
 
+    // UUID di dalam teks lain (mis. nama channel `private-App.Models.User.{uuid}`).
+    private const UUID_PATTERN = '/[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/i';
+
     private const LEET_MAP = [
         '0' => 'o', '1' => 'i', '3' => 'e', '4' => 'a', '5' => 's', '7' => 't',
         '@' => 'a', '$' => 's',
@@ -28,7 +31,9 @@ class ContentFilter
     {
         // UUID adalah ID acak (mis. kepala_baru, citizen_id), bukan ketikan
         // warga. Huruf heksnya bisa terbaca sebagai kata setelah angka
-        // pengganti dinormalkan: segmen "7aa1" menjadi "tai".
+        // pengganti dinormalkan: segmen "7aa1" menjadi "tai". Id UUIDv7
+        // selalu punya segmen "7xxx", jadi UUID di dalam teks lain juga
+        // dibuang sebelum diperiksa.
         if (Str::isUuid($text)) {
             return null;
         }
@@ -37,7 +42,7 @@ class ContentFilter
             return 'Isian tidak boleh mengandung emoji.';
         }
 
-        $word = $this->blockedWord($text);
+        $word = $this->blockedWord(preg_replace(self::UUID_PATTERN, ' ', $text) ?? $text);
 
         return $word === null ? null : "Kata \"{$word}\" tidak boleh digunakan.";
     }
