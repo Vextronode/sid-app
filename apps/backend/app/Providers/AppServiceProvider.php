@@ -94,9 +94,9 @@ class AppServiceProvider extends ServiceProvider
         // salah format langsung 404 (route tidak cocok). `{id}` biasa diberi
         // whereUuid/whereNumber per route di routes/api.php.
         Route::patterns(array_fill_keys([
-            'accountRegistration', 'attachment', 'hamlet', 'letterType', 'official',
-            'position', 'profilePhotoRequest', 'resetRequest', 'result', 'rt', 'rw',
-            'signatureBlock', 'signatureRequest',
+            'accountRegistration', 'attachment', 'citizenDataSubmission', 'hamlet', 'letterType',
+            'member', 'official', 'position', 'profilePhotoRequest', 'resetRequest', 'result',
+            'rt', 'rw', 'signatureBlock', 'signatureRequest',
         ], '[0-9]+'));
         Route::patterns(array_fill_keys([
             'citizen', 'citizenBusiness', 'disasterAlert', 'family', 'integrationClient',
