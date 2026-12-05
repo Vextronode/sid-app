@@ -4,6 +4,13 @@ ValidationErrorResponse:
     message:
       type: string
       example: "The given data was invalid."
+    code:
+      type: string
+      enum: [inappropriate_content]
+      description: |
+        Hanya ada bila isian ditolak penyaring konten
+        (`RejectInappropriateContent`): kata kasar atau emoji di isian teks
+        POST/PUT/PATCH. Frontend menampilkannya sebagai toast peringatan.
     errors:
       type: object
       additionalProperties:

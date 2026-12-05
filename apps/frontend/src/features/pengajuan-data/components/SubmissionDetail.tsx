@@ -123,7 +123,7 @@ export function SubmissionDetail({
       <dl className="sid-data-review-facts">
         <dt>No KK</dt>
         <dd>
-          {submission.no_kk}
+          {submission.no_kk ?? submission.no_kk_masked}
           {pending && (
             <small className="sid-admin-cell-meta">
               {submission.family_exists
@@ -143,7 +143,7 @@ export function SubmissionDetail({
             : 'Lokal'}
         </dd>
         <dt>Nomor HP</dt>
-        <dd>{submission.phone}</dd>
+        <dd>{submission.phone ?? submission.phone_masked}</dd>
         {!pending && (
           <>
             <dt>Diputuskan</dt>
@@ -151,6 +151,12 @@ export function SubmissionDetail({
               {submission.decided_by ?? '-'}
               {submission.decision_notes && (
                 <small className="sid-admin-cell-meta">Catatan: {submission.decision_notes}</small>
+              )}
+              {submission.purge_at && (
+                <small className="sid-admin-cell-meta">
+                  Dihapus otomatis{' '}
+                  {new Date(submission.purge_at).toLocaleDateString('id-ID', { dateStyle: 'long' })}
+                </small>
               )}
             </dd>
           </>
@@ -191,7 +197,7 @@ export function SubmissionDetail({
             </header>
             <dl className="sid-data-review-facts">
               <dt>NIK</dt>
-              <dd>{member.nik}</dd>
+              <dd>{member.nik ?? member.nik_masked}</dd>
               <dt>TTL</dt>
               <dd>{[member.place_of_birth, member.date_of_birth].filter(Boolean).join(', ')}</dd>
               <dt>Jenis kelamin</dt>

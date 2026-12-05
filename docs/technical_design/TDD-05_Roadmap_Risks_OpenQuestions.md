@@ -5,7 +5,7 @@
 | Atribut Dokumen | Keterangan |
 |---|---|
 | Bagian | 5 dari 5 (+ Appendix) |
-| Status | v5.3 — diselaraskan ke source 2026-11-21 |
+| Status | v5.3 — diselaraskan ke source 2026-12-05 |
 | Cakupan | Roadmap pengembangan, asumsi & risiko, pertanyaan prioritas (terjawab & belum), known technical constraints |
 | Dokumen terkait | Seluruh bagian TDD 01–04, `TDD-06_Appendix.md`, OpenAPI Spec v5.3, `docs/audit-docs/AUDIT_DOCS_BELUM_DIIMPLEMENTASI.md` |
 
@@ -81,6 +81,10 @@ Bagian ini mendokumentasikan pertanyaan yang perlu dikonfirmasi sebelum atau sel
 | Apa makna `produces_letter` bagi alur? | Terjawab (source, 2026-11-18) | `false` = layanan pendataan yang hasilnya data, bukan surat (F11 Pendataan CPMI): boleh aktif tanpa template, unduh/pratinjau 404, data dicatat saat final approve |
 | Jenis surat mana yang membutuhkan dokumen pendukung (`supporting_template`)? | Belum diputuskan | Fitur siap, belum ada jenis surat seed yang memakainya. Slot tanda tangan digital sudah dihapus (2026-10-31) |
 | Apakah register tetap memverifikasi tanggal lahir? | Terjawab (source) | Tidak. Register memakai NIK + kata sandi + foto wajah; identitas diperiksa petugas wilayah lewat foto sebelum akun aktif (UC-17, UC-30). Tanggal lahir tetap dipakai untuk lupa kata sandi tanpa email (UC-32) |
+| Apakah pendaftar online boleh login sebelum disetujui? | Terjawab (source, 2026-12-01) | Ya, dengan akses terbatas: hanya data akun, notifikasi, langganan push, kanal realtime, dan status/ajukan ulang pendaftaran. NIK, data warga, KK, dan layanan tetap tertutup sampai disetujui; keputusan dikirim sebagai notifikasi |
+| Bagaimana warga yang belum terdata (tidak ikut impor) masuk data penduduk? | Terjawab (source, 2026-12-01) | Lewat Pengajuan Data penduduk dari halaman publik (UC-37), diperiksa Staf SIDUTama atau Kasi Pemerintahan; disetujui = KK dan warga dibuat (`data_source = pengajuan_online`), lalu warga mendaftar akun |
+| Apakah RT/RW/Kadus boleh membaca Data Usaha Warga dan Data CPMI? | Terjawab (source, 2026-12-01) | Ya, baca saja dan sebatas warga yang saat ini berdomisili di wilayahnya (`PopulationScope`). Data Usaha Warga juga dibuka untuk Kades/Sekdes (seluruh desa) |
+| Bagaimana isian berisi kata kasar atau emoji ditangani? | Terjawab (source) | Ditolak di backend untuk semua form (`RejectInappropriateContent`, 422 `inappropriate_content`) dan ditampilkan sebagai toast peringatan; daftar kata di `config/content_filter.php`. Nama hewan dan "kelamin" sengaja tidak masuk daftar |
 | Siapa yang mengaktifkan akun warga bila RT kosong? | Terjawab (source) | Jenjang naik saat dibaca: RW, lalu Kepala Dusun, lalu Staf SIDUTama (`AreaApprovalRouter`); dipakai juga untuk ganti foto profil |
 | React via REST API atau via Inertia | Sudah diputuskan | REST API (lihat OpenAPI Spec v5.3, `SID-ARCH-FE-001`) |
 | Apakah fitur rotasi jabatan organisasi non-struktural diaktifkan di UI MVP? | Terjawab (source) | Ya. Ketua/Wakil Ketua dapat diganti, dipromosikan dari anggota, diturunkan jadi anggota, atau dikosongkan; rotasi tetap dapat dimatikan per slot dengan `is_active=false` |
@@ -136,6 +140,8 @@ Bagian ini mendokumentasikan keterbatasan teknis yang sudah dapat diprediksi seb
 | Lampiran & hasil instansi bersifat private | FE tidak dapat menautkan path langsung | Gunakan endpoint terproteksi |
 | Aktivasi akun bergantung pada pejabat wilayah | Pendaftaran menumpuk bila RT/RW/Kadus tidak memeriksa | Notifikasi ke pemegang; jenjang naik otomatis ke Staf SIDUTama bila jenjang di bawahnya kosong (bukan bila tidak aktif memeriksa) |
 | Token klaim lupa sandi hanya di browser pengaju | Ganti perangkat/bersihkan data browser = tidak bisa menyelesaikan | Ajukan ulang (permintaan lama otomatis digantikan) |
+| Pengajuan data penduduk diperiksa manual oleh Staf SIDUTama/Kasi | Antrean menumpuk bila tidak diperiksa; data tidak dicocokkan otomatis dengan Dukcapil | Notifikasi + sinyal realtime ke pemeriksa; status bisa dipantau pengaju dengan kode `PD-XXXX-XXXX` + No KK dari perangkat mana pun |
+| Penyaring kata kasar berbasis daftar kata | Kata baru atau ejaan yang tidak dinormalkan lolos; kata wajar yang kebetulan ada di daftar ditolak | Daftar dan akhiran di `config/content_filter.php` dapat diubah tanpa ubah kode; dicocokkan per kata utuh, bukan potongan |
 | Penskalaan PDF A4/F4 memakai setasign/fpdi + fpdf | Dependensi tambahan; hasil diskalakan (F4 → A4 ±90%) bukan tata letak ulang | Tata letak dan jumlah halaman tetap; pilihan default kertas bawaan dokumen |
 | Surat terbit tanpa TTD/stempel digital | Pemohon tetap harus datang ke kantor desa untuk surat sah | Notifikasi & Surat Saya menjelaskan bahwa surat ber-TTD & stempel basah diambil di kantor desa |
 | ~~`approval_settings.approval_level` ENUM belum diselaraskan dengan `letter_approvals.approval_level`~~ | — | **Sudah tidak berlaku** — ENUM sudah diselaraskan. Lihat Section 3.2 dan `TDD-06_Appendix.md` |

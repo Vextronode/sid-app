@@ -50,6 +50,13 @@ Schedule::command('notifications:prune')
     ->dailyAt('02:30')
     ->withoutOverlapping();
 
+// Pengajuan data penduduk yang sudah diputuskan lebih dari masa simpan
+// (config sid.citizen_data_submissions.decided_retention_days, bawaan 90
+// hari) dihapus beserta anggotanya; yang masih menunggu tetap disimpan.
+Schedule::command('citizen-data-submissions:prune')
+    ->dailyAt('02:45')
+    ->withoutOverlapping();
+
 // Activity log sengaja tidak dibersihkan otomatis (`activitylog:clean` tidak
 // dijadwalkan): riwayat data warga/KK, jabatan, akun, dan akses identitas
 // menjadi bukti bila ada sengketa bertahun-tahun kemudian. Retensi baru

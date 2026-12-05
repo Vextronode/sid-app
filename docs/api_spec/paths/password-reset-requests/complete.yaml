@@ -6,7 +6,10 @@ post:
   summary: Buat kata sandi baru setelah permintaan disetujui
   description: |
     Middleware `guest`, throttle 6/menit. Hanya pemegang token klaim, paling
-    lambat 24 jam setelah disetujui (`approved_until`).
+    lambat 24 jam setelah disetujui (`approved_until`). Kata sandi baru yang
+    sama dengan kata sandi lama ditolak 422 (`errors.password`); permintaan
+    tetap berstatus disetujui, jadi pengaju bisa langsung mencoba kata sandi
+    lain.
   operationId: completePasswordResetRequest
   security: []
   requestBody:

@@ -2,7 +2,7 @@
 ' SECTION: USE CASE DIAGRAM
 ' FILE: 09_UC_KasiKaur_v6.puml
 ' JUDUL: Use Case - Kasi Pemerintahan & Kaur TU & Umum
-' SUMBER: TDD-02 v5.3 (UC-04d/05/06/08/09/15/26) + routes (2026-10-16)
+' SUMBER: TDD-02 v5.3 (UC-04d/05/06/08/09/15/26/37) + routes (2026-12-05)
 ' CATATAN: Menggantikan 09_UC_KasiKaur_v5.puml. Tambah: Terapkan perubahan data,
 '          baca daftar warga, Surat Saya. 2026-10-27: Layanan Kependudukan (Kasi
 '          Pemerintahan): verifikasi hasil Disdukcapil, pratinjau Terapkan, kelola
@@ -42,6 +42,7 @@ rectangle "SIDUTama" {
   usecase "Surat Saya\n(ajukan untuk diri sendiri)" as UC_SELF
   usecase "Data CPMI\n(petugas F11, read-only)" as UC_CPMI
   usecase "Data Usaha Warga\n(petugas SKU A01, read-only)" as UC_BIZ
+  usecase "UC-37: Periksa Pengajuan Data\npenduduk (Kasi Pemerintahan)" as UC_CDS
 }
 
 KASI -- UC_AUTH
@@ -55,6 +56,7 @@ KASI -- UC_CITMANAGE
 KASI -- UC_DASH
 KASI -- UC_SELF
 KASI -- UC_CPMI
+KASI -- UC_CDS
 KAUR -- UC_AUTH
 KAUR -- UC_NOTIF
 KAUR -- UC_LIST

@@ -3,7 +3,7 @@
 ' FILE: 02_Class_Pendukung_v6.puml
 ' JUDUL: Class Diagram - Pendukung [2/2] (CMS, Publik, Notifikasi/Web Push,
 '        Wilayah, Organisasi, Dashboard, Akun, Permintaan Akun, Integrasi)
-' SUMBER: apps/backend/app per 2026-11-19
+' SUMBER: apps/backend/app per 2026-12-05
 ' CATATAN: Menggantikan 02_Class_Pendukung_v5.puml.
 '==================================================================================
 
@@ -59,6 +59,8 @@ package "Controller (Api)" #F0F4FF {
   class "Family/FamilySocioeconomic/OccupationController" as KependudukanControllers
   class "CurrentUser/ProfileController" as ProfileControllers
   class "Auth\\* (Login, Register, Logout, Password, VerifyEmail)" as AuthControllers
+  class OwnAccountRegistrationController
+  class "CitizenDataSubmission/\nPublicCitizenDataSubmissionController" as CDSControllers
   class AccountRegistrationController {
     +index() / photo() / approve() / reject()
     +manualActivation()
@@ -131,6 +133,15 @@ package "Service" #E8F5E9 {
     +open() / approve() / reject()
     +manualActivate() / photo()
     +isBanned() / loginBlockMessage()
+    +limitedAccess(user) / verificationState(user)
+    +reapply(user, photo)
+  }
+  class CitizenDataSubmissionService {
+    REVIEWER_ROLES = [staf_sid, kasi_pemerintahan]
+    +submit(data, files, ip) : {submission, token}
+    +findByToken() / findByCode(code, noKk)
+    +paginateFor() / find() / photo()
+    +approve() / reject(notes)
   }
   class ProfilePhotoRequestService {
     +submit() / approve() / reject() / photo()
@@ -202,6 +213,8 @@ package "Model" #FFFDE7 {
     +status() : aktif | perlu_dicek | belum_teruji
   }
   class AccountRegistration
+  class CitizenDataSubmission
+  class CitizenDataSubmissionMember
   class ProfilePhotoRequest
   class PasswordResetRequest
   class IntegrationClient
@@ -226,6 +239,9 @@ UserController --> UserService
 KependudukanControllers --> KependudukanServices
 ProfileControllers --> ProfileService
 AccountRegistrationController --> AccountActivationService
+OwnAccountRegistrationController --> AccountActivationService
+CDSControllers --> CitizenDataSubmissionService
+CitizenDataSubmissionService ..> AccountNotifications
 ProfilePhotoRequestController --> ProfilePhotoRequestService
 PasswordResetApprovalController --> PasswordResetRequestService
 PwReqController --> PasswordResetRequestService
@@ -253,6 +269,7 @@ Rw "1" -- "*" Rt
 VillageOrgPosition "1" -- "*" VillageOrgMember
 User "1" -- "*" PushSubscription
 User "1" -- "*" AccountRegistration
+CitizenDataSubmission "1" -- "1..15" CitizenDataSubmissionMember
 User "1" -- "*" ProfilePhotoRequest
 User "1" -- "*" PasswordResetRequest
 IntegrationClient "1" -- "*" DisasterAlert

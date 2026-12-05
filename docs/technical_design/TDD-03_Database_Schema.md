@@ -5,12 +5,16 @@
 | Atribut Dokumen | Keterangan |
 |---|---|
 | Bagian | 3 dari 5 (+ Appendix) |
-| Status | v5.3 — diselaraskan ke migration 2026-11-19 |
-| Cakupan | ERD, definisi tabel & atribut (39 tabel domain inti + 3 tabel operasional), indexing strategy, strategi enkripsi |
+| Status | v5.3 — diselaraskan ke migration 2026-12-01 (dicek 2026-12-05) |
+| Cakupan | ERD, definisi tabel & atribut (41 tabel domain inti + 3 tabel operasional), indexing strategy, strategi enkripsi |
 | Tabel Next Dev / Tahap 2 (letter_hashes, village_assets, dst) | Lihat `TDD-06_Appendix.md` |
 | Dokumen terkait | `TDD-01_Overview_Scope_Roles.md`, `TDD-02_UseCase_Descriptions.md`, OpenAPI Spec v5.3, `SID-ARCH-BE-001` |
 
 > **v5.3:** `letter_categories` di-drop beserta `letter_types.category_id`, `approval_flows.category_id`, dan `letter_types.verification_type`. Jenis surat kini membawa definisi isian, aksi data, slot tanda tangan, dokumen pendukung, dan kode klasifikasi. Tabel baru: `letter_attachments`, `user_signatures`, `letter_signatures`, `signature_blocks`, `official_position_types`, `news_categories`, `news_category_news`, `push_subscriptions`. `letters` mendapat snapshot & kolom fulfillment; `villages` mendapat kolom kop surat & tampilan publik; `officials.position` menjadi VARCHAR.
+
+> **2026-12-05:** Kolom pribadi pengajuan data penduduk ikut dienkripsi (migration `2026_12_05_090000_encrypt_personal_columns_in_citizen_data_submissions`): `citizen_data_submissions.family_address` serta `place_of_birth`, `date_of_birth`, `father_name_text`, `mother_name_text` di `citizen_data_submission_members` (kolom anggota menjadi TEXT). `blind-index:rehash` kini juga menghitung ulang `no_kk_hash`/`nik_hash` kedua tabel. Pengajuan yang sudah diputuskan dihapus `citizen-data-submissions:prune` (harian) setelah 90 hari.
+
+> **2026-12-01:** Tabel baru `citizen_data_submissions` dan `citizen_data_submission_members` (pengajuan data penduduk dari halaman publik oleh warga yang belum terdata; lihat 2.6). `citizens.data_source` mendapat nilai `pengajuan_online`. Pendaftar online yang akunnya belum aktif kini bisa login dengan akses terbatas (tanpa perubahan skema; ditentukan dari `account_registrations` terakhir).
 
 > **2026-11-19:** Tabel permintaan akun warga didokumentasikan: `account_registrations` (aktivasi akun pendaftaran online), `profile_photo_requests` (ganti foto profil), `password_reset_requests` (lupa kata sandi tanpa email). `push_subscriptions` mendapat kolom pemantauan `device_label`, `last_success_at`, `last_failed_at`. Akun hasil register dibuat nonaktif sampai disetujui.
 
@@ -28,7 +32,7 @@
 
 ⚠ Diagram tersedia di file terpisah (ERD v8 — Core [1/2] dan Pendukung [2/2], PlantUML) di `docs/diagram/code/erd/`.
 
-ERD mencakup 39 tabel domain inti beserta tabel operasional `activity_log` dan `push_subscriptions` (diperbarui 2026-11-19). Sumber kebenaran adalah migration di `apps/backend/database/migrations/`.
+ERD mencakup 41 tabel domain inti beserta tabel operasional `activity_log` dan `push_subscriptions` (diperbarui 2026-12-05). Sumber kebenaran adalah migration di `apps/backend/database/migrations/`.
 
 ---
 
@@ -124,7 +128,7 @@ Password menggunakan Argon2id. Seluruh role sistem disimpan di tabel ini.
 | role | ENUM | NULL | `warga` \| `rt` \| `rw` \| `kadus` \| `kasi_pemerintahan` \| `kaur_tu_umum` \| `staf_sid` \| `kepala_desa` \| `sekretaris_desa`. Nullable di migration; diisi saat registrasi atau assignment jabatan |
 | village_id | UUID | FK → villages.id, NULL | NULL untuk akun lintas desa |
 | citizen_id | UUID | FK → citizens.id, NULL | Link ke data kependudukan; NULL untuk akun teknis tanpa data kependudukan |
-| is_active | BOOLEAN | NOT NULL | Status akun aktif/nonaktif; tidak ada default di migration, wajib diisi saat create. Akun hasil register online dibuat `false` sampai aktivasinya disetujui (`account_registrations`) |
+| is_active | BOOLEAN | NOT NULL | Status akun aktif/nonaktif; tidak ada default di migration, wajib diisi saat create. Akun hasil register online dibuat `false` sampai aktivasinya disetujui (`account_registrations`); selama pendaftaran terakhirnya menunggu, atau ditolak tetapi NIK belum diblokir, akun itu boleh login dengan akses terbatas |
 | email_verified_at | TIMESTAMP | NULL | |
 | remember_token | VARCHAR(100) | NULL | |
 | created_at, updated_at | TIMESTAMP | | |
@@ -176,7 +180,7 @@ Kolom `nik` dienkripsi dengan cast Laravel `encrypted`; `address` disimpan sebag
 | divorce_date | DATE | NULL | Tanggal perceraian |
 | has_disorder | BOOLEAN | NOT NULL DEFAULT false | Kelainan fisik & mental (F-1.01 kolom 28) |
 | disability | TEXT | NULL | Penyandang cacat (F-1.01 kolom 29), **terenkripsi**; dikosongkan bila `has_disorder` false |
-| data_source | ENUM | NOT NULL, DEFAULT 'manual_input_desa' | `manual_input_desa` \| `import_excel` \| `dukcapil_sync` |
+| data_source | ENUM | NOT NULL, DEFAULT 'manual_input_desa' | `manual_input_desa` \| `import_excel` \| `dukcapil_sync` \| `pengajuan_online` (warga dari pengajuan data penduduk publik yang disetujui; ditambahkan migration `2026_12_01_085900`, di PostgreSQL lewat penggantian CHECK constraint `citizens_data_source_check`) |
 | last_verified_at | TIMESTAMP | NULL | Kapan terakhir dicocokkan dengan dokumen fisik |
 | sync_status | ENUM | NULL | `synced` \| `pending` \| `conflict` |
 | is_active | BOOLEAN | DEFAULT true | |
@@ -829,7 +833,7 @@ PK `(news_id, news_category_id)`. Satu berita wajib 1–2 kategori (dijaga Form 
 
 ---
 
-### 2.6. Permintaan Akun Warga
+### 2.6. Permintaan Akun Warga & Pengajuan Data Penduduk
 
 Ketiga tabel ini berisi permintaan yang diputuskan petugas, satu baris per permintaan sekaligus riwayatnya. Pemegang keputusan `account_registrations` dan `profile_photo_requests` ditentukan saat dibaca (`AreaApprovalRouter`): RT wilayah warga, lalu RW, Kepala Dusun, atau Staf SIDUTama bila jenjang di bawahnya kosong; jenjang yang memutuskan dicatat di `decided_level`.
 
@@ -896,6 +900,62 @@ Lupa kata sandi tanpa email: pengaju mengirim NIK + tanggal lahir, Staf SIDUTama
 
 Index: `idx_password_reset_requests_status (status, created_at)`, `idx_password_reset_requests_user (user_id, status)`. Pengajuan baru menggantikan permintaan akun itu yang masih terbuka.
 
+**Tabel: citizen_data_submissions**
+
+Pengajuan data penduduk dari halaman publik (`POST /api/public/citizen-data-submissions`, tanpa login) oleh warga yang belum terdata di desa. Diperiksa Staf SIDUTama atau Kasi Pemerintahan; disetujui = KK (bila No KK belum ada) dan warga dibuat di data induk. Foto dihapus saat diputuskan; barisnya beserta anggota dihapus `citizen-data-submissions:prune` (harian) setelah `sid.citizen_data_submissions.decided_retention_days` (bawaan 90 hari, env `CITIZEN_DATA_SUBMISSIONS_RETENTION_DAYS`, 0 = tidak dihapus) sejak `decided_at`. Pengajuan yang masih menunggu tidak dihapus.
+
+| Kolom | Tipe | Constraint | Keterangan |
+|---|---|---|---|
+| id | BIGINT | PK | |
+| village_id | UUID | FK → villages.id, ON DELETE CASCADE | Desa dari RT yang dipilih |
+| rt_id | BIGINT | FK → rts.id, ON DELETE NO ACTION | RT aktif tempat KK berdomisili |
+| scope | VARCHAR(20) | NOT NULL | `person` (satu orang, masuk KK yang ada atau KK baru) \| `family` (seluruh anggota satu KK, tepat satu kepala keluarga) |
+| no_kk | TEXT | NOT NULL | No KK, **terenkripsi** |
+| no_kk_hash | VARCHAR(255) | NOT NULL | Blind index No KK (`no_kk:full`, sama dengan `families`) |
+| family_address | TEXT | NOT NULL | Alamat KK, **terenkripsi** (migration `2026_12_05_090000`) |
+| residency_type | VARCHAR(20) | DEFAULT 'lokal' | `lokal` \| `pendatang` |
+| origin_region | VARCHAR(255) | NULL | Daerah asal, wajib untuk pendatang |
+| phone | TEXT | NOT NULL | Nomor HP pengaju, **terenkripsi** |
+| kk_photo_path, face_photo_path | VARCHAR(255) | NULL | Foto KK dan foto wajah pengaju (kamera, 1:1) di disk privat (`citizen-data-submissions/{village}/{uuid}/`); dikosongkan dan berkasnya dihapus begitu diputuskan |
+| claim_token_hash | VARCHAR(64) | UNIQUE | SHA-256 token klaim; token asli hanya di browser pengaju |
+| code | VARCHAR(12) | NULL, UNIQUE | Kode pendek `PD-XXXX-XXXX` (migration `2026_12_01_100000`); cek status dari perangkat lain bersama No KK |
+| status | VARCHAR(20) | DEFAULT 'pending' | `pending` \| `approved` \| `rejected` |
+| requester_ip | VARCHAR(45) | NULL | |
+| family_id | UUID | FK → families.id, NULL, ON DELETE SET NULL | KK di data induk: yang sudah ada saat disetujui, atau yang dibuat |
+| decided_by | UUID | FK → users.id, NULL, ON DELETE SET NULL | |
+| decided_at | TIMESTAMP | NULL | |
+| decision_notes | TEXT | NULL | Wajib saat menolak (5–500 karakter); ditampilkan ke pengaju |
+| created_at, updated_at | TIMESTAMP | NULL | |
+
+Index: `idx_citizen_data_submissions_village_status (village_id, status)`, unique parsial `citizen_data_submissions_single_pending_unique (no_kk_hash) WHERE status = 'pending'` (satu pengajuan menunggu per No KK, juga untuk dua kiriman bersamaan).
+
+**Tabel: citizen_data_submission_members**
+
+Satu orang dalam pengajuan (maks. 15 per pengajuan).
+
+| Kolom | Tipe | Constraint | Keterangan |
+|---|---|---|---|
+| id | BIGINT | PK | |
+| citizen_data_submission_id | BIGINT | FK → citizen_data_submissions.id, ON DELETE CASCADE | |
+| nik | TEXT | NOT NULL | NIK, **terenkripsi** |
+| nik_hash | VARCHAR(255) | NOT NULL | Blind index NIK (`nik:full`) |
+| name | VARCHAR(100) | NOT NULL | |
+| place_of_birth | TEXT | NULL | **Terenkripsi** (migration `2026_12_05_090000`; sebelumnya VARCHAR(100)) |
+| date_of_birth | TEXT | NOT NULL | `Y-m-d` **terenkripsi** (`EncryptedDate`; sebelumnya DATE) |
+| gender | VARCHAR(1) | NOT NULL | `L` \| `P` |
+| religion | VARCHAR(20) | NULL | Nilai enum `Religion` |
+| marital_status | VARCHAR(40) | NULL | Kunci `CitizenLabels::MARITAL_STATUS` (wajib di validasi) |
+| last_education | VARCHAR(20) | NULL | Nilai enum `LastEducation` |
+| family_role | VARCHAR(30) | NOT NULL | SHDK (`FamilyRole`); dicocokkan dengan jenis kelamin dan status kawin |
+| occupation_id | BIGINT | FK → occupations.id, NULL, ON DELETE SET NULL | |
+| father_name_text, mother_name_text | TEXT | NULL | **Terenkripsi** (sebelumnya VARCHAR(255)) |
+| is_applicant | BOOLEAN | DEFAULT false | Anggota yang mengajukan (pemilik foto wajah) |
+| ktp_photo_path | VARCHAR(255) | NULL | Foto KTP; wajib bagi anggota berusia 17+ atau pernah kawin; dihapus begitu diputuskan |
+| citizen_id | UUID | FK → citizens.id, NULL, ON DELETE SET NULL | Warga yang dibuat saat disetujui |
+| created_at, updated_at | TIMESTAMP | NULL | |
+
+Index: `idx_citizen_data_submission_members_nik_hash (nik_hash)`.
+
 ### 2.7. Tabel Operasional
 
 **Tabel operasional: push_subscriptions**
@@ -935,7 +995,7 @@ Dibuat oleh package `spatie/laravel-activitylog`; bukan bagian dari tabel domain
 
 ## 3. Ringkasan Tabel
 
-Ada **39 tabel domain inti** dan **3 tabel operasional** (`letter_number_counters`, `activity_log`, `push_subscriptions`), total **42 tabel aplikasi non-framework**. Tabel framework Laravel (`cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `sessions`, `password_reset_tokens`, `personal_access_tokens`) tidak dihitung.
+Ada **41 tabel domain inti** dan **3 tabel operasional** (`letter_number_counters`, `activity_log`, `push_subscriptions`), total **44 tabel aplikasi non-framework**. Tabel framework Laravel (`cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `sessions`, `password_reset_tokens`, `personal_access_tokens`) tidak dihitung.
 
 ```
 Wilayah (4): villages, hamlets, rws, rts
@@ -947,8 +1007,9 @@ Surat (7): letter_types, letters, letter_approvals, letter_status_logs,
            letter_attachments, letter_signatures, letter_results
 Saksi (1): signature_blocks
 Data Hasil Layanan (2): citizen_businesses, migrant_workers
-Permintaan Akun (3): account_registrations, profile_photo_requests,
-                    password_reset_requests
+Permintaan Akun & Pengajuan Data (5): account_registrations, profile_photo_requests,
+                    password_reset_requests, citizen_data_submissions,
+                    citizen_data_submission_members
 Integrasi (2): integration_clients, disaster_alerts
 Konfigurasi (2): approval_settings, letter_expiry_reminder_settings
 Konten & Komunikasi (7): notifications, news, news_categories,
@@ -956,7 +1017,7 @@ Konten & Komunikasi (7): notifications, news, news_categories,
                          announcements, village_info_pages
 Referensi (1): occupations
 
-Total domain inti: 4 + 4 + 2 + 2 + 2 + 7 + 1 + 2 + 3 + 2 + 2 + 7 + 1 = 39 tabel
+Total domain inti: 4 + 4 + 2 + 2 + 2 + 7 + 1 + 2 + 5 + 2 + 2 + 7 + 1 = 41 tabel
 Operasional: letter_number_counters, activity_log, push_subscriptions (3 tabel)
 Total aplikasi non-framework: 42 tabel
 Di-drop: letter_categories (v5.3); user_signatures, signature_reset_requests (2026-10-31, TTD digital dihapus)
@@ -1070,6 +1131,10 @@ Status: ✅ Aktif = ada di migration; 📋 Planned = rencana, belum di migration
 | profile_photo_requests | idx_profile_photo_requests_village_status / _user_status | (village_id, status) / (user_id, status) | ✅ Aktif |
 | profile_photo_requests | profile_photo_requests_single_pending_unique (parsial) | user_id WHERE status = 'pending' | ✅ Aktif |
 | password_reset_requests | (unique) / idx_password_reset_requests_status / _user | claim_token_hash / (status, created_at) / (user_id, status) | ✅ Aktif |
+| citizen_data_submissions | idx_citizen_data_submissions_village_status | (village_id, status) | ✅ Aktif |
+| citizen_data_submissions | citizen_data_submissions_single_pending_unique (parsial) | no_kk_hash WHERE status = 'pending' | ✅ Aktif |
+| citizen_data_submissions | (unique) / (unique) | claim_token_hash / code | ✅ Aktif |
+| citizen_data_submission_members | idx_citizen_data_submission_members_nik_hash | nik_hash | ✅ Aktif |
 
 **Index pipeline**
 
@@ -1111,8 +1176,10 @@ Sistem mengelola data kependudukan warga (NIK, alamat) yang termasuk kategori da
 | citizen_businesses | email, phone | Kontak usaha warga, dikirim ke Cimart bila warga mendaftar |
 | migrant_workers | phone, email, work_history, guardian_address/phone/email, employer_address/contact, salary_facilities | Kontak, riwayat kerja, dan data kontrak CPMI |
 | password_reset_requests | claim_token_hash | SHA-256 token klaim (bukan enkripsi; token asli tidak disimpan) |
+| citizen_data_submissions | no_kk, phone | No KK dan nomor HP pengaju data penduduk; `claim_token_hash` SHA-256 seperti di atas |
+| citizen_data_submission_members | nik | NIK anggota yang diajukan |
 
-Berkas privat (lampiran surat, hasil dari instansi, foto pendaftaran akun dan permintaan ganti foto) disimpan tidak terenkripsi di disk `private_uploads` (`storage/app/private`) dan hanya dilayani lewat endpoint terautentikasi. `letters.snapshot` menyimpan nama pejabat (dan NIK pejabat formulir Layanan Kependudukan yang memang tercetak), tanpa gambar TTD/stempel.
+Berkas privat (lampiran surat, hasil dari instansi, foto pendaftaran akun dan permintaan ganti foto, foto KK/KTP/wajah pengajuan data penduduk) disimpan tidak terenkripsi di disk `private_uploads` (`storage/app/private`) dan hanya dilayani lewat endpoint terautentikasi. `letters.snapshot` menyimpan nama pejabat (dan NIK pejabat formulir Layanan Kependudukan yang memang tercetak), tanpa gambar TTD/stempel.
 
 **Blind Index NIK dan No KK**
 
@@ -1128,6 +1195,7 @@ Hash tanpa kunci (mis. SHA-256 biasa) tidak cukup untuk NIK dan No KK: keduanya 
 | citizens.nik_prefix12_hash | HMAC 12 digit awal NIK (`nik:prefix12`) | Pencarian 12-15 digit awal di Data Penduduk |
 | no_kk (families) | AES-256 ciphertext | Penyimpanan aman No KK, pola sama dengan NIK |
 | no_kk_hash (families) | HMAC No KK lengkap (`no_kk:full`) | Validasi unik & pencarian No KK |
+| citizen_data_submissions.no_kk_hash, citizen_data_submission_members.nik_hash | HMAC No KK / NIK lengkap | Satu pengajuan menunggu per No KK (unique parsial). Ikut dihitung ulang `blind-index:rehash` |
 
 - **Kunci turunan per jenis index:** `hash_hkdf('sha256', BLIND_INDEX_KEY, 32, 'sid:bidx:v1:<label>')`, sehingga index NIK lengkap, prefix NIK, dan No KK tidak bisa dicocokkan satu sama lain. Kunci rate limiter (`register`, `password-reset-request`) memakai label `ratelimit`. Implementasi: `App\Support\BlindIndex`, scope `Citizen::whereNik()` dan `Family::whereNoKk()`.
 - **Pencarian Data Penduduk** (`CitizenRepository`, setelah `PopulationScope` membatasi wilayah pembaca): teks dicari di nama; 16 digit lewat `nik_hash`; tepat 6 digit lewat `nik_prefix6_hash`; 12-15 digit lewat `nik_prefix12_hash` lalu NIK kandidat didekripsi dan dicocokkan dengan seluruh input. 1-5, 7-11, dan lebih dari 16 digit ditolak `422` (`IndexCitizenRequest`), karena satu-satunya cara melayaninya adalah mendekripsi seluruh warga sekecamatan. Pencarian KK dan pelanggan notifikasi tetap 16 digit.

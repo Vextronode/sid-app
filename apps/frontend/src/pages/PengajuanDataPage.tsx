@@ -45,6 +45,10 @@ function formatDate(value: string | null) {
   return new Date(value).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' })
 }
 
+function formatDay(value: string) {
+  return new Date(value).toLocaleDateString('id-ID', { dateStyle: 'long' })
+}
+
 export default function PengajuanDataPage() {
   const background = useAuthBackground()
   const state = useCitizenDataSubmission()
@@ -152,6 +156,13 @@ function StatusView({ state }: { state: State }) {
       )}
       {status.status === 'rejected' && status.notes && (
         <div className="sid-login-error">Catatan petugas: {status.notes}</div>
+      )}
+      {status.purge_at && (
+        <p className="sid-login-description">
+          Hasil pengajuan ini bisa dilihat sampai {formatDay(status.purge_at)}. Setelah itu
+          pengajuan beserta data dan kodenya dihapus dari sistem
+          {status.status === 'approved' ? '; data Anda di data desa tidak ikut terhapus' : ''}.
+        </p>
       )}
 
       {statusError && <div className="sid-login-error">{statusError}</div>}

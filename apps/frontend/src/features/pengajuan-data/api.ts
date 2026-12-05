@@ -30,6 +30,8 @@ export type SubmissionStatusInfo = {
   notes: string | null
   submitted_at: IsoDateString | null
   decided_at: IsoDateString | null
+  // Sesudah tanggal ini pengajuan dihapus dari sistem; null bila masih menunggu.
+  purge_at: IsoDateString | null
 }
 
 export const getSubmissionOptions = () =>
@@ -51,9 +53,12 @@ export const getSubmissionStatus = (lookup: StatusLookup) =>
 // Petugas (Staf SIDUTama, Kasi Pemerintahan): pemeriksaan
 // ======================================================
 
+// Di daftar NIK, No KK, dan nomor HP hanya tersamar (*_masked). Nilai utuh
+// hanya ada di rincian (getCitizenDataSubmission), yang dicatat di Log Aktivitas.
 export type SubmissionMember = {
   id: number
-  nik: string
+  nik_masked: string
+  nik?: string
   name: string
   place_of_birth: string | null
   date_of_birth: string
@@ -78,26 +83,37 @@ export type CitizenDataSubmission = {
   code: string | null
   status: SubmissionStatus
   scope: SubmissionScope
-  no_kk: string
+  no_kk_masked: string
+  no_kk?: string
   family_exists: boolean | null
   family_id: string | null
   family_address: string
   area: { rt_id: number; rt: string | null; rw: string | null; hamlet: string | null }
   residency_type: 'lokal' | 'pendatang'
   origin_region: string | null
-  phone: string
+  phone_masked: string
+  phone?: string
   has_kk_photo: boolean
   has_face_photo: boolean
   members: SubmissionMember[]
   decided_by: string | null
   decided_at: IsoDateString | null
   decision_notes: string | null
+  // Kapan pengajuan yang sudah diputuskan dihapus otomatis.
+  purge_at: IsoDateString | null
   created_at: IsoDateString | null
 }
 
 export type SubmissionPage = {
   data: CitizenDataSubmission[]
-  meta: { current_page: number; per_page: number; total: number; last_page: number }
+  meta: {
+    current_page: number
+    per_page: number
+    total: number
+    last_page: number
+    // Masa simpan pengajuan yang sudah diputuskan, dalam hari (0 = tidak dihapus).
+    retention_days?: number
+  }
 }
 
 const BASE = '/api/citizen-data-submissions'

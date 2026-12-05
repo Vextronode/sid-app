@@ -3,6 +3,8 @@
 namespace App\Console\Commands\BlindIndex;
 
 use App\Models\Citizen;
+use App\Models\CitizenDataSubmission;
+use App\Models\CitizenDataSubmissionMember;
 use App\Models\Family;
 use App\Models\Letter;
 use App\Models\LetterSignature;
@@ -19,7 +21,10 @@ use RuntimeException;
 /**
  * Menghitung ulang semua blind index dari nilai asal terenkripsi (didekripsi
  * dengan APP_KEY): citizens.nik_hash beserta kedua prefix NIK,
- * families.no_kk_hash, dan letter_signatures.target_nik_hash. Dipakai saat
+ * families.no_kk_hash, letter_signatures.target_nik_hash, serta
+ * citizen_data_submissions.no_kk_hash dan citizen_data_submission_members.nik_hash
+ * (tanpa ini partial unique "satu pengajuan menunggu per No KK" tidak lagi
+ * menangkap pengajuan ganda setelah kunci diganti). Dipakai saat
  * peralihan dari SHA-256, setelah kunci blind index atau
  * BLIND_INDEX_PREFIX_BITS diganti, dan setelah restore dump demo. Kunci
  * lama tidak diperlukan.
@@ -83,6 +88,8 @@ class BlindIndexRehashCommand extends Command
             $this->measure('citizens', fn () => $this->rehashCitizens()),
             $this->measure('families', fn () => $this->rehashFamilies()),
             $this->measure('letter_signatures', fn () => $this->rehashSignatures($legacy)),
+            $this->measure('citizen_data_submissions', fn () => $this->rehashSubmissions()),
+            $this->measure('citizen_data_submission_members', fn () => $this->rehashSubmissionMembers()),
         ]);
 
         $this->line(sprintf(
@@ -120,6 +127,28 @@ class BlindIndexRehashCommand extends Command
         return $this->each(Family::query()->select(['id', 'no_kk', 'no_kk_hash']), function (Family $family): void {
             $family->no_kk_hash = $this->index->noKk($family->no_kk);
         });
+    }
+
+    /** @return array{0: int, 1: int} */
+    private function rehashSubmissions(): array
+    {
+        return $this->each(
+            CitizenDataSubmission::query()->select(['id', 'no_kk', 'no_kk_hash']),
+            function (CitizenDataSubmission $submission): void {
+                $submission->no_kk_hash = $this->index->noKk($submission->no_kk);
+            },
+        );
+    }
+
+    /** @return array{0: int, 1: int} */
+    private function rehashSubmissionMembers(): array
+    {
+        return $this->each(
+            CitizenDataSubmissionMember::query()->select(['id', 'nik', 'nik_hash']),
+            function (CitizenDataSubmissionMember $member): void {
+                $member->nik_hash = $this->index->nik($member->nik);
+            },
+        );
     }
 
     /**
