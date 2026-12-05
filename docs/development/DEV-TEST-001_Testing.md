@@ -4,7 +4,7 @@
 | Atribut Dokumen | Keterangan |
 |---|---|
 | Kode Dokumen | DEV-TEST-001 |
-| Status | Berlaku (Aktif) - Versi 1.3 |
+| Status | Berlaku (Aktif) - Versi 1.4 |
 | Audiens | Developer, QA Coordinator, Tech Lead |
 
 ---
@@ -24,13 +24,14 @@ Mengingat batasan waktu program (target stabilitas ±2 bulan untuk SIDUTama seba
 **Wajib diuji (unit test):**
 - Aturan siapa yang boleh memutus surat (`canDecideOnLetter`, `features/approval/utils/canDecide.test.ts`): tombol Setuju/Tolak hanya untuk peran yang cocok dengan step aktif dan status yang masih dapat diputuskan.
 - Utilitas form schema-driven di `features/surat/utils` (isian/opsi bersyarat `visible_when` di `fieldCondition`, susunan payload `letterFormData`, peringatan batas pelaporan `reportDeadline`, saksi, progres surat) - memastikan form mengikuti `form_fields` per jenis surat.
-- Logika yang juga ada di backend dan harus sama hasilnya, mis. hubungan penanggung jawab CPMI (`features/data-cpmi/guardianRelation.test.ts`).
+- Logika yang juga ada di backend dan harus sama hasilnya, mis. hubungan penanggung jawab CPMI (`features/data-cpmi/guardianRelation.test.ts`), serta wajib KTP dan pilihan hubungan keluarga di Pengajuan Data (`features/pengajuan-data/hooks/useCitizenDataSubmission.test.ts`).
+- Interceptor dan tujuan navigasi lintas fitur: toast `inappropriate_content` (`lib/api.test.ts`), tujuan klik notifikasi non-surat (`features/notifikasi/utils/notificationTarget.test.ts`), dan halaman status untuk akun berakses terbatas (`App.protectedRoute.test.tsx`).
 - Modul API fitur baru (mis. `activity-log/api.test.ts`, `pelanggan-notifikasi/api.test.ts`) dan komponen dengan aturan tampil per peran/flag (mis. `AktivasiAkunSection`, `CpmiSayaCard`).
 
 **Realtime (Laravel Echo):** test tidak membuka WebSocket.
 - `features/realtime/realtimeClient.test.ts` mengganti `laravel-echo` dan `pusher-js` dengan Echo palsu (`vi.hoisted` + `vi.mock`) lalu memicu status koneksi, subscribe sukses/gagal, dan event. Modul menyimpan status di level modul, jadi tiap test memuat salinan baru (`vi.resetModules()` + `await import(...)`).
 - Komponen/hook yang memakai `useLiveRefetchInterval` diuji dengan mock hook itu (bawaan: kembalikan interval polling), lalu memeriksa `query.observers[0].options.refetchInterval` dan `query.meta` di cache React Query (contoh: `useNotifications.test.ts`, `useSuratListQuery.test.tsx`).
-- `RealtimeBridge.test.tsx` me-mock `realtimeClient` dan `useAuth`, lalu memanggil handler event langsung (pakai fake timer untuk debounce surat dan jeda acak peringatan publik).
+- `RealtimeBridge.test.tsx` me-mock `realtimeClient` dan `useAuth`, lalu memanggil handler event langsung (pakai fake timer untuk debounce surat dan jeda acak peringatan publik). Sinyal lokal untuk halaman antrean (`realtimeSignals.ts`: Pengajuan Data, Aktivasi Akun, Ganti Foto) diuji terpisah di `realtimeSignals.test.ts`.
 - Komponen yang kini memakai React Query (mis. bar peringatan bencana di layout publik) dirender dengan `wrapper: TestQueryProvider` (`src/test/TestQueryProvider.tsx`). React Query mendengarkan `visibilitychange` di `window`; di test, kirim event dengan `{ bubbles: true }` seperti browser.
 
 **Tidak wajib pada tahap ini:** pengujian end-to-end (E2E) menyeluruh terhadap seluruh alur pipeline.
@@ -44,6 +45,8 @@ Mengingat batasan waktu program (target stabilitas ±2 bulan untuk SIDUTama seba
 **CI memakai PostgreSQL, bukan SQLite.** Job backend di `.github/workflows/ci.yml` menjalankan service `postgres:16`, `php artisan migrate --force`, `vendor/bin/pint --test`, lalu `php artisan test` dengan `DB_CONNECTION=pgsql`. Akibatnya beberapa kesalahan hanya muncul di CI, terutama tipe kolom: mencari kolom UUID dengan string yang bukan UUID lolos di SQLite tetapi gagal di PostgreSQL. Validasi nilai seperti itu (mis. `Str::isUuid`) sebelum dipakai di query, dan jangan menganggap test lokal yang hijau berarti CI juga hijau.
 
 **Realtime (broadcast).** `phpunit.xml` memakai `BROADCAST_CONNECTION=null`, jadi tidak ada koneksi ke Reverb. Pengiriman event diuji dengan `Event::fake([NamaEvent::class])` lalu `Event::assertDispatched(...)` (lihat `tests/Feature/Realtime/*`). Driver `null` tidak menjalankan otorisasi channel, jadi test `POST /api/broadcasting/auth` memakai trait `Tests\Concerns\UsesReverbBroadcaster` (`useReverbBroadcaster()` mengganti ke driver reverb dengan kredensial palsu, tanpa jaringan, lalu mendaftarkan ulang `routes/channels.php`; `authorizeChannel('private-...')` mengirim request seperti Echo). Reverb yang mati disimulasikan dengan broadcaster palsu yang selalu melempar `BroadcastException` (`Broadcast::extend`) ditambah `Exceptions::fake()`, lalu dipastikan aksinya tetap tersimpan dan galatnya hanya dilaporkan (`RealtimeSignalFailureTest`).
+
+**Penyaring konten aktif di Feature Test.** `RejectInappropriateContent` ada di grup `api` dan `web`, jadi data uji yang dikirim lewat HTTP ikut diperiksa. Isian dari faker atau ID acak bisa kebetulan terbaca sebagai kata terlarang setelah normalisasi (mis. segmen UUID `7aa1` → "tai"); karena itu nilai berbentuk UUID dilewati penyaring, dan kasus seperti ini ditambahkan ke dataset `tests/Unit/ContentFilterTest` (teks yang harus lolos dan yang harus ditolak). Perilaku middleware sendiri diuji di `tests/Feature/RejectInappropriateContentTest`.
 
 Beberapa test menjaga aturan lintas kode, misalnya `tests/Unit/EloquentOnlyWritesTest` (tidak ada mass update langsung ke tabel tertentu) dan `tests/Feature/LetterTypeDefinitionConsistencyTest` (definisi jenis surat di seeder konsisten dengan template dan aturan isiannya).
 
@@ -99,5 +102,6 @@ Selaras dengan struktur task baku program (PIC, Reviewer, Deadline, Definition o
 |---|---|---|
 | 1.0 | - | Rancangan Awal |
 | 1.1 | 2026-09-12 | Menambahkan strategi pengujian Backend dengan PHPUnit, Unit Test, dan Feature Test endpoint. |
+| 1.4 | 2026-12-05 | Frontend: test logika Pengajuan Data yang dicerminkan backend, interceptor `inappropriate_content`, `notificationTarget`, route akses terbatas, `realtimeSignals`. Backend: penyaring konten aktif di Feature Test dan dataset `ContentFilterTest` |
 | 1.3 | 2026-11-21 | Pengujian realtime: frontend (Echo palsu, mock `useLiveRefetchInterval`, `TestQueryProvider`, event `visibilitychange` ber-bubble) dan backend (`Event::fake` untuk event broadcast, trait `UsesReverbBroadcaster` untuk otorisasi channel) |
 | 1.2 | 2026-11-19 | Frontend: setup dan berkas test TypeScript, helper `src/test/fixtures.ts`, langkah CI; daftar wajib-uji diganti komponen yang ada (`canDecideOnLetter`, utilitas form surat, logika yang dicerminkan backend). Backend: CI berjalan di PostgreSQL 16 dengan migrate dan Pint, beda perilaku SQLite vs PostgreSQL, test arsitektur, `--filter` |

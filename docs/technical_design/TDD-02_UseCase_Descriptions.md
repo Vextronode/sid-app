@@ -5,8 +5,8 @@
 | Atribut Dokumen | Keterangan |
 |---|---|
 | Bagian | 2 dari 5 (+ Appendix) |
-| Status | v5.3 — diselaraskan ke source 2026-11-19 |
-| Cakupan | Deskripsi seluruh Use Case aktif (UC-01 s/d UC-36, kecuali yang dipindah ke Appendix) |
+| Status | v5.3 — diselaraskan ke source 2026-12-05 |
+| Cakupan | Deskripsi seluruh Use Case aktif (UC-01 s/d UC-37, kecuali yang dipindah ke Appendix) |
 | UC Next Dev / Tahap 2 (UC-07, UC-11, UC-12, UC-13) | Lihat `TDD-06_Appendix.md` |
 | Dokumen terkait | `TDD-01_Overview_Scope_Roles.md`, `TDD-03_Database_Schema.md`, OpenAPI Spec v5.3 |
 
@@ -20,19 +20,21 @@
 
 > **Pembaruan 2026-11-19:** UC-17 (register tanpa tanggal lahir, foto wajah, akun aktif setelah disetujui), UC-03 (layanan tanpa surat, opsi select bersyarat), dan UC-08 (pilihan kertas A4/F4) diperbarui. UC baru: **UC-30** Aktivasi Akun Warga, **UC-31** Permintaan Ganti Foto Profil, **UC-32** Lupa Kata Sandi tanpa Email, **UC-33** Pendataan CPMI & Data CPMI, **UC-34** Data Usaha Warga & Pendaftaran Cimart, **UC-35** Peringatan Bencana SIGAP & Integrasi Pihak Ketiga, **UC-36** Pantau Pelanggan Notifikasi & Log Aktivitas.
 
+> **Pembaruan 2026-12-05:** UC-01 (akses terbatas pendaftar online), UC-17 (langsung login dengan akses terbatas, ajukan ulang), UC-30 (notifikasi keputusan ke pendaftar), UC-32 (kata sandi baru tidak boleh sama dengan yang lama), UC-33/UC-34 (Data CPMI dan Data Usaha Warga untuk RT/RW/Kadus sebatas wilayah, Data Usaha juga Kades/Sekdes), UC-36 (tab Lainnya) diperbarui. UC baru: **UC-37** Pengajuan Data Penduduk. Semua isian teks ditolak bila berisi kata kasar atau emoji (422 `inappropriate_content`).
+
 > Kontrak endpoint ada di OpenAPI Spec v5.3 — dokumen ini fokus pada alur bisnis. Hal yang pernah tertulis tetapi belum ada di source dicatat di `docs/audit-docs/AUDIT_DOCS_BELUM_DIIMPLEMENTASI.md`.
 
 ---
 
 ## Ringkasan Use Case
 
-Sistem ini mendefinisikan **34 Use Case aktif**. Total UC yang pernah didefinisikan — termasuk yang dipindah keluar MVP tetapi nomornya dipertahankan — adalah **38 UC**.
+Sistem ini mendefinisikan **35 Use Case aktif**. Total UC yang pernah didefinisikan — termasuk yang dipindah keluar MVP tetapi nomornya dipertahankan — adalah **39 UC**.
 
 | Kategori | Jumlah | Daftar |
 |---|---|---|
-| ✅ Aktif | 34 UC | UC-01, 02, 03, 04a (+ sub-flow notif RW/Kadus), 04c, 04d, 05, 06, 08, 09, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36 |
+| ✅ Aktif | 35 UC | UC-01, 02, 03, 04a (+ sub-flow notif RW/Kadus), 04c, 04d, 05, 06, 08, 09, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37 |
 | ❌ Non-MVP (nomor dipertahankan, lihat Appendix) | 4 UC | UC-07, UC-11, UC-12, UC-13 |
-| **Total** | **38 UC** | — |
+| **Total** | **39 UC** | — |
 
 > UC-10 sudah terintegrasi ke UC-03. UC-04b (RW Approval) dan UC-04c versi lama (Kadus Approval) sudah dihapus total — perannya digantikan sub-flow notifikasi pasif (dalam UC-04a) dan UC-04c versi baru (Kades/Sekdes Approval).
 
@@ -60,7 +62,8 @@ Main Flow:
 Alternative Flow:
 - 3a. 5 percobaan gagal per kombinasi `username|IP` → login dikunci 1 jam (RateLimiter)
 - 4a. Kredensial salah → pesan error; percobaan gagal dicatat ke log aplikasi (`Log::warning('Failed login attempt')` beserta username, IP, user agent)
-- 4b. Akun nonaktif → sistem tampilkan "Akun tidak aktif, hubungi administrator"
+- 4b. Akun nonaktif karena pendaftaran online yang masih menunggu, atau ditolak tetapi NIK belum diblokir → login berhasil dengan **akses terbatas**: `GET /api/user` memuat `account_verification` (tanpa `nik` dan `citizen`), aplikasi hanya menampilkan halaman status verifikasi dan notifikasi; endpoint lain 403 `account_unverified` (UC-17, UC-30)
+- 4c. Akun nonaktif lain (dinonaktifkan staf, atau NIK diblokir setelah ditolak 3 kali) → login ditolak; pesan "Akun tidak aktif, hubungi administrator" atau, untuk NIK diblokir, arahan datang ke kantor desa
 
 ---
 
@@ -505,27 +508,28 @@ Notes:
 | Nama | Register Akun Warga |
 | Aktor | Calon pengguna (warga desa) |
 | Pre-condition | NIK aktif terdaftar di tabel `citizens`; belum punya akun aktif atau pendaftaran yang masih menunggu; NIK belum diblokir |
-| Post-condition | Akun warga **nonaktif** dan satu permintaan aktivasi `pending` tercipta (UC-30); respons 201 menampilkan username otomatis. Register tidak membuat sesi |
+| Post-condition | Akun warga **nonaktif** dan satu permintaan aktivasi `pending` tercipta (UC-30); respons 201 menampilkan username otomatis. Register tidak membuat sesi, tetapi pendaftar sudah bisa login dengan akses terbatas |
 
 Main Flow:
 1. Warga membuka halaman registrasi.
 2. Warga mengisi NIK (16 digit), password, konfirmasi password, dan mengambil foto wajah dari kamera (dipotong persegi 1:1 di aplikasi). Tanggal lahir tidak diminta.
 3. Sistem memvalidasi input (foto JPEG/PNG/WebP maks 5 MB, rasio 1:1) dan rate limit registrasi (5/menit per IP, 10/jam per hash NIK).
-4. Sistem generate SHA-256 dari NIK → cari di `citizens.nik_hash` (warga aktif).
+4. Sistem menghitung blind index HMAC NIK → cari di `citizens.nik_hash` (warga aktif).
 5. Bila NIK tidak terdaftar/nonaktif, sudah punya akun aktif atau masih menunggu aktivasi, atau diblokir (ditolak 3 kali) → 422 dengan **satu pesan yang sama** ("Pendaftaran tidak dapat diproses. Periksa kembali NIK Anda, atau datang ke kantor desa.") agar endpoint tidak bisa dipakai menebak data kependudukan.
 6. Foto disimpan di disk privat. Dalam transaksi: akun baru dibuat **nonaktif** dengan nama dari citizen, role `warga`, username otomatis unik `namadepan.namabelakang.NNNN` (nama satu kata: `namadepan.NNNN`); bila pendaftaran terakhir akun itu ditolak, kata sandinya diganti (daftar ulang). Lalu `account_registrations` baru berstatus `pending` dengan wilayah warga.
 7. Petugas wilayah yang saat ini memegang (RT, lalu RW, Kepala Dusun, atau Staf SIDUTama bila jenjang di bawahnya kosong) menerima notifikasi `account_registration_submitted`.
-8. Sistem memicu event `Registered` dan mengembalikan 201 berisi `username` dan `name` beserta pesan bahwa akun aktif setelah disetujui.
-9. Setelah aktif (UC-30), warga login dengan username (UC-01). Username dapat diganti melalui `PATCH /api/profile`; email opsional; password diganti melalui `PUT /api/profile/password`.
+8. Sistem memicu event `Registered` dan mengembalikan 201 berisi `username` dan `name` beserta pesan bahwa pendaftar sudah bisa masuk, dan layanan seperti pengajuan surat terbuka setelah disetujui.
+9. Warga login dengan username (UC-01). Sebelum disetujui (UC-30) ia hanya melihat halaman status verifikasi (menunggu / ditolak beserta catatan dan sisa kesempatan) dan notifikasi; halaman diperbarui sendiri saat keputusan masuk. Setelah disetujui, semua layanan terbuka tanpa login ulang. Username dapat diganti melalui `PATCH /api/profile`; email opsional; password diganti melalui `PUT /api/profile/password`.
 
 Alternatif Flow:
 - Format NIK salah → "NIK harus 16 digit angka".
 - Foto tidak persegi, bukan gambar, atau > 5 MB → 422 dengan petunjuk mengambil ulang.
 - Dua pendaftaran bersamaan untuk NIK yang sama → yang kalah kena unique index (satu pendaftaran menunggu per warga) dan mendapat pesan yang sama seperti langkah 5.
-- Login sebelum disetujui → 403 dengan pesan sesuai status pendaftaran (menunggu; ditolak beserta catatan petugas; atau sudah ditolak 3 kali, datang ke kantor desa).
+- Ditolak (belum 3 kali) → pendaftar mengajukan ulang dari halaman status dengan foto wajah baru (`POST /api/account-registration/reapply`, kata sandi tetap); permintaan baru dirutekan ulang ke pemegang saat ini. Bukan status ditolak atau dua kiriman bersamaan → 409.
+- Ditolak 3 kali → NIK diblokir, akses terbatas tertutup, login dijawab arahan datang ke kantor desa (aktivasi manual UC-30 3c).
 - Password terlalu lemah → error dengan panduan password.
 
-> **Catatan penting:** Tidak ada kategori "warga Non-NIK". Setiap warga tercatat (lokal maupun pendatang) punya NIK di `citizens`; pembeda lokal/pendatang adalah kolom `residency_type`. Warga yang belum tercatat harus dicatat lebih dulu oleh Staf SIDUTama (UC-09) sebelum bisa register.
+> **Catatan penting:** Tidak ada kategori "warga Non-NIK". Setiap warga tercatat (lokal maupun pendatang) punya NIK di `citizens`; pembeda lokal/pendatang adalah kolom `residency_type`. Warga yang belum tercatat harus dicatat lebih dulu, oleh Staf SIDUTama/Kasi Pemerintahan (UC-09) atau lewat Pengajuan Data Penduduk yang disetujui (UC-37), sebelum bisa register.
 
 ---
 
@@ -855,13 +859,14 @@ Alternative Flow:
 | Nama | Aktivasi Akun Warga |
 | Aktor | Pemegang saat ini: RT wilayah warga; bila kosong RW, lalu Kepala Dusun, lalu Staf SIDUTama. Staf SIDUTama juga untuk aktivasi manual |
 | Pre-condition | Ada `account_registrations` berstatus `pending` (UC-17) |
-| Post-condition | Disetujui: akun aktif, foto pendaftaran menjadi foto profil. Ditolak: status `rejected` dengan catatan; warga boleh daftar ulang sampai 3 kali ditolak |
+| Post-condition | Disetujui: akun aktif, foto pendaftaran menjadi foto profil. Ditolak: status `rejected` dengan catatan; warga boleh mengajukan ulang dari aplikasi sampai 3 kali ditolak |
 
 Main Flow:
 1. Petugas membuka menu Manajemen Akun → Aktivasi Akun (`GET /account-registrations`, filter status, berhalaman).
 2. Petugas melihat nama, NIK tersamar, wilayah, jenjang pemegang, jumlah penolakan, dan foto wajah (`GET /account-registrations/{id}/photo`), lalu mencocokkannya dengan warga yang dikenalnya.
 3. Petugas memilih **Setujui** (`POST .../approve`) atau **Tolak** dengan catatan minimal 5 karakter (`POST .../reject`). Tombol hanya tampil bila `can_decide`.
 4. Sistem mengunci baris, memeriksa ulang status dan pemegang, mencatat keputusan (`decided_by`, `decided_level`, `decided_at`), dan mencatat activity log `account_registration`.
+5. Pendaftar menerima notifikasi keputusan: `account_registration_approved`, `account_registration_rejected` (berisi catatan petugas, ajak ajukan ulang), atau `account_registration_banned` (penolakan ke-3). Daftar antrean di layar petugas dan halaman status pendaftar ikut diperbarui lewat sinyal realtime.
 
 Alternative Flow:
 - 3a. Permintaan sudah diputuskan → 409; bukan pemegang saat ini → 403.
@@ -912,6 +917,7 @@ Alternative Flow:
 - 2a. NIK tidak ada, tanggal lahir salah, belum punya akun, atau akun nonaktif → 422 dengan pesan yang sama. Akun Staf SIDUTama → 403 (pemulihan lewat CLI `staf-sid:recover`).
 - 3a. Permintaan sudah diproses → 409.
 - 4a. Belum disetujui, lewat 24 jam, atau sudah tidak berlaku → 409; token tidak dikenal → 404.
+- 4b. Kata sandi baru sama dengan kata sandi lama → 422; permintaan tetap disetujui sehingga pengaju langsung mencoba kata sandi lain. Aturan yang sama berlaku pada reset lewat tautan email (`POST /reset-password`; token tidak terpakai).
 
 ---
 
@@ -921,7 +927,7 @@ Alternative Flow:
 |---|---|
 | Use Case ID | UC-33 |
 | Nama | Pendataan Calon Pekerja Migran Indonesia (F11) & Data CPMI |
-| Aktor | Warga (mengajukan); RT dan Kades/Sekdes (menyetujui, alur UC-04a/UC-04c); Staf SIDUTama, Kades/Sekdes, dan Kasi Pemerintahan (membaca Data CPMI) |
+| Aktor | Warga (mengajukan); RT dan Kades/Sekdes (menyetujui, alur UC-04a/UC-04c); Staf SIDUTama, Kades/Sekdes, dan Kasi Pemerintahan (membaca Data CPMI seluruh desa); Ketua RT/RW dan Kepala Dusun (membaca CPMI warga yang berdomisili di wilayahnya) |
 | Pre-condition | Layanan F11 aktif. Layanan ini `produces_letter = false`: tidak ada surat, formulir, unggah hasil, atau Terapkan |
 | Post-condition | Satu baris `migrant_workers` per keberangkatan tercatat saat final approve; data penduduk tidak berubah |
 
@@ -931,7 +937,7 @@ Main Flow:
 3. Untuk keberangkatan berikutnya, form terisi awal dari pendataan terakhir (`GET /profile/migrant-workers/prefill`); negara, pemberi kerja, kontrak, dan dokumen selalu diisi baru.
 4. RT lalu Kades/Sekdes menyetujui. Rincian pengajuan menampilkan isian per bagian dan tombol membuka dokumen, bukan pratinjau surat.
 5. Saat final approve, sistem mencatat `migrant_workers` di transaksi yang sama dan memberi notifikasi "Pendataan Disetujui" ke pemohon (tanpa notifikasi cetak ke Kasi/Kaur).
-6. Warga melihat riwayatnya di Profil (Data CPMI Saya). Petugas membaca menu Data CPMI (`GET /migrant-workers`, filter negara tujuan, status kontrak, dusun) dan detailnya.
+6. Warga melihat riwayatnya di Profil (Data CPMI Saya). Petugas membaca menu Data CPMI (`GET /migrant-workers`, filter negara tujuan, status kontrak, dusun) dan detailnya. Untuk RT/RW/Kadus daftar, pilihan negara, dan detail dibatasi ke warga yang saat ini berdomisili di wilayahnya (filter dusun disembunyikan); detail di luar wilayah → 403.
 
 Alternative Flow:
 - 5a. Pencatatan gagal → final approve ikut batal.
@@ -946,7 +952,7 @@ Alternative Flow:
 |---|---|
 | Use Case ID | UC-34 |
 | Nama | Data Usaha Warga & Pendaftaran Cimart |
-| Aktor | Warga pemilik usaha; Staf SIDUTama dan Kaur TU & Umum (petugas SKU A01, baca saja); Cimart (aplikasi pihak ketiga) |
+| Aktor | Warga pemilik usaha; Staf SIDUTama, Kades/Sekdes, dan Kaur TU & Umum (petugas SKU A01) seluruh desa, serta Ketua RT/RW dan Kepala Dusun sebatas wilayahnya (baca saja); Cimart (aplikasi pihak ketiga) |
 | Pre-condition | Surat Keterangan Usaha (A01) disetujui final dengan data usaha di isiannya |
 | Post-condition | Usaha tercatat di `citizen_businesses`; status pendaftaran Cimart `pending` / `accepted` / `rejected` / `cancelled` |
 
@@ -954,7 +960,7 @@ Main Flow:
 1. Saat A01 final approve, sistem mencatat usaha (nama, kegiatan, kategori, kontak, alamat) dan, bila pemohon memilihnya di form, mendaftarkannya ke Cimart.
 2. Warga melihat usahanya di Profil (Usaha Saya) dan dapat mendaftar atau mendaftar ulang ke Cimart (`POST /profile/businesses/{id}/cimart-application`) selama SKU masih berlaku, atau membatalkan pendaftaran yang belum diproses (`DELETE`).
 3. Cimart membaca permohonan pedagang dan melaporkan status lewat API integrasi; warga menerima notifikasi status.
-4. Petugas membaca menu Data Usaha Warga (cari, filter kategori, status surat, status Cimart) dan detailnya.
+4. Petugas membaca menu Data Usaha Warga (cari, filter kategori, status surat, status Cimart) dan detailnya. RT/RW/Kadus hanya melihat usaha milik warga yang saat ini berdomisili di wilayahnya.
 
 Alternative Flow:
 - 2a. SKU sudah tidak berlaku → 422; pendaftaran masih menunggu atau sudah diterima → 409.
@@ -996,7 +1002,34 @@ Alternative Flow:
 
 Main Flow:
 1. **Pelanggan Notifikasi** (`GET /web-push-subscribers`): daftar akun yang berlangganan Web Push beserta perangkatnya (label browser/OS, layanan push), status `aktif` (berhasil dikirimi dalam 30 hari), `perlu_dicek`, atau `belum_teruji`, dan ringkasan desa (akun berlangganan, perangkat, akun aktif). Filter: cari nama/username/NIK, peran, wilayah, layanan push, status.
-2. **Log Aktivitas**: tab data penduduk (`/activity-logs/population`), status surat (`/activity-logs/letters`), dan tindakan akun (`/activity-logs/accounts`: aktif/nonaktif, ubah akun, reset sandi, keputusan permintaan reset sandi, aktivasi pendaftaran, ganti foto), dengan filter event dan tanggal.
+2. **Log Aktivitas**: tab data penduduk (`/activity-logs/population`), status surat (`/activity-logs/letters`), dan tindakan akun (`/activity-logs/accounts`: aktif/nonaktif, ubah akun, reset sandi, keputusan permintaan reset sandi, aktivasi pendaftaran, ganti foto), dan lainnya (`/activity-logs/others`: pejabat, buka NIK di surat, data usaha/Cimart, peringatan SIGAP, klien integrasi, keputusan pengajuan data penduduk), dengan filter event dan tanggal (tab Lainnya juga filter jenis).
 
 Alternative Flow:
 - Peran lain → 403. Activity log tidak dibersihkan otomatis.
+
+---
+
+## UC-37: Pengajuan Data Penduduk
+
+| Field | Keterangan |
+|---|---|
+| Use Case ID | UC-37 |
+| Nama | Pengajuan Data Penduduk |
+| Aktor | Warga yang belum terdata (publik, tanpa login); Staf SIDUTama dan Kasi Pemerintahan desa itu (pemeriksa) |
+| Pre-condition | Warga belum tercatat di data penduduk desa (mis. tidak ikut impor); belum ada pengajuan yang menunggu untuk No KK yang sama |
+| Post-condition | Disetujui: KK (bila No KK belum ada) dan semua anggota tercatat di data induk dengan `data_source = pengajuan_online`; warga lalu bisa register (UC-17). Ditolak: catatan tampil ke pengaju. Foto dihapus begitu diputuskan |
+
+Main Flow:
+1. Pengaju membuka halaman **Pengajuan Data** (`/pengajuan-data`, ditautkan dari halaman Daftar) dan memilih per orang (masuk ke KK yang ada atau KK baru) atau satu KK (tepat satu kepala keluarga). Pilihan RT, pekerjaan, agama, pendidikan, SHDK, dan status kawin diambil dari `GET /api/public/citizen-data-submissions/options`.
+2. Pengaju mengisi No KK, alamat, RT, status kependudukan (lokal/pendatang + daerah asal), nomor HP, foto KK, foto wajah dari kamera (1:1), dan anggota (maks. 15): NIK, nama, tempat/tanggal lahir, jenis kelamin, agama, status kawin, pendidikan, hubungan dalam keluarga, pekerjaan, nama ayah/ibu, foto KTP (wajib bagi yang berusia 17 tahun ke atas atau pernah kawin), serta memilih siapa yang mengajukan.
+3. Sistem memvalidasi (hubungan keluarga cocok dengan jenis kelamin dan status kawin, NIK anggota tidak dobel, throttle 3/menit dan 10/jam per IP), menyimpan pengajuan `pending`, lalu mengembalikan token klaim (disimpan di browser) dan kode `PD-XXXX-XXXX` untuk dicatat. Pemeriksa menerima notifikasi `citizen_data_submission_submitted`.
+4. Pengaju memantau status dengan token di perangkat yang sama, atau dengan kode + No KK dari perangkat lain (`POST /api/public/citizen-data-submissions/status`).
+5. Pemeriksa membuka **Pengajuan Data** (`/admin/pengajuan-data`), memfilter status atau kode yang disebutkan warga, lalu memeriksa rincian: anggota (NIK utuh), tanda NIK yang sudah terdata, tanda KK yang sudah ada, dan foto KK/KTP/wajah.
+6. Pemeriksa **Setujui**: dalam satu transaksi sistem membuat KK bila belum ada, membuat semua anggota sebagai warga, menautkan `family_id`/`citizen_id`, dan mencatat activity log `citizen_data_submission`. Atau **Tolak** dengan catatan 5–500 karakter.
+
+Alternative Flow:
+- 3a. Masih ada pengajuan menunggu untuk No KK itu (termasuk dua kiriman bersamaan) → 422 pada `no_kk`.
+- 3b. NIK yang sudah terdata tetap diterima saat pengajuan (jawaban sama untuk semua NIK agar endpoint publik tidak dipakai menebak data); di layar pemeriksa anggota itu ditandai.
+- 4a. Token tidak dikenal, atau kode/No KK tidak cocok → 404 dengan pesan yang sama.
+- 6a. Ada anggota yang NIK-nya sudah terdata → persetujuan ditolak 409; pemeriksa menolak pengajuan dengan catatan atau memperbarui warga itu lewat Data Warga.
+- 6b. No KK terdaftar di desa lain → 409. Pengajuan sudah diputuskan → 409. Bukan pemeriksa → 403; pengajuan desa lain → 404.

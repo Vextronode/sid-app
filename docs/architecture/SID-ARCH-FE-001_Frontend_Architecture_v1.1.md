@@ -4,7 +4,7 @@
 | Atribut Dokumen | Keterangan |
 |---|---|
 | Kode Dokumen | SID-ARCH-FE-001 |
-| Status | Berlaku (Aktif) - Versi 1.19 (diselaraskan ke source `apps/frontend` per 2026-11-21) |
+| Status | Berlaku (Aktif) - Versi 1.21 (diselaraskan ke source `apps/frontend` per 2026-12-05) |
 | Audiens | Frontend Developer, Reviewer, Tech Lead |
 | Sifat Dokumen | Keputusan struktural & alasan di baliknya. Aturan kode sehari-hari ada di `DEV-CODE-001`. |
 | Dokumen Induk | `SID-ARCH-SYS-001` |
@@ -58,8 +58,14 @@ src/
                           PageSizeSelect, usePageSize, pageRange, PageLoader
   constants/              suratStatus
   features/
-    auth/                 AuthContext (patchUser, pemeriksaan role_forbidden), form login/register,
-                          loginRedirect, userPhoto (foto akun vs foto jabatan)
+    auth/                 AuthContext (patchUser, revalidateUser, pemeriksaan role_forbidden), form
+                          login/register, AuthLogo (lambang SIDUTama di kartu auth),
+                          AccountVerificationPage (status verifikasi + ajukan ulang untuk akun
+                          berakses terbatas), loginRedirect, userPhoto (foto akun vs foto jabatan)
+    pengajuan-data/       pengajuan data penduduk publik: api, useCitizenDataSubmission (form per
+                          orang/satu KK, token klaim di localStorage, aturan KTP & hubungan keluarga
+                          sama dengan backend), SubmissionDetail (rincian untuk petugas),
+                          shrinkImage (foto diperkecil ke 1600 px JPEG sebelum dikirim)
     surat/                API surat/tipe/saksi, DynamicSuratForm, FileUploader,
                           SignatureRequestsCard, FulfillmentPanel,
                           LetterTypeSettingsPanel, DetailSuratModal (pemohon), LetterTable,
@@ -77,8 +83,9 @@ src/
     data-warga/, pekerjaan/, kelola-wilayah/, manajemen-user/
     aktivasi-akun/        AktivasiAkunSection (pendaftaran akun menunggu aktivasi: foto, setujui,
                           tolak dengan catatan, aktivasi manual NIK yang diblokir) dan
-                          FotoProfilRequestSection (permintaan ganti foto), PhotoZoom
-    activity-log/         API & label Log Aktivitas (data penduduk, surat, tindakan akun)
+                          FotoProfilRequestSection (permintaan ganti foto), PhotoZoom, fallbackNote
+                          (keterangan kapan permintaan naik ke jenjang RW/Kadus)
+    activity-log/         API & label Log Aktivitas (data penduduk, surat, tindakan akun, lainnya)
     pelanggan-notifikasi/ API & label menu Pelanggan Notifikasi (akun berlangganan Web Push)
     data-usaha/           Data Usaha Warga (CitizenBusinessAccessGate) dan UsahaSayaCard (Usaha Saya,
                           daftar/batal ke Cimart) di halaman Profil
@@ -96,6 +103,7 @@ src/
                           useUnexpiredAlerts menyembunyikan peringatan tepat saat kedaluwarsa
     realtime/             Laravel Echo: realtimeClient (koneksi lazy, status hidup per cakupan),
                           RealtimeBridge (listener terpusat di App.tsx), useLiveRefetchInterval,
+                          realtimeSignals (sinyal lokal untuk halaman antrean non-React Query),
                           api (GET /api/realtime/config, POST /api/broadcasting/auth)
     integrasi/            menu Integrasi (status dan token aplikasi pihak ketiga)
     info-admin/           Kelola Halaman Informasi (ListField: isian daftar dinamis)
@@ -135,7 +143,7 @@ Struktur berbasis fitur menjaga batas domain; halaman (`pages/`) merakit kompone
 
 `src/lib/api.ts` adalah satu instance Axios untuk seluruh panggilan:
 - `baseURL` = `VITE_API_URL` atau origin halaman; `withCredentials` dan `withXSRFToken` aktif; header `Accept: application/json`, `X-Requested-With`.
-- Interceptor respons: 403 dengan `code: password_change_required` → redirect ke `/change-password`.
+- Interceptor respons: 403 dengan `code: password_change_required` → redirect ke `/change-password`; 422 dengan `code: inappropriate_content` (kata kasar atau emoji ditolak backend di form mana pun) → toast peringatan `notifyWarning` di satu tempat, lalu error tetap diteruskan ke form.
 - Error lain diteruskan ke pemanggil; bentuk error backend adalah format Laravel `{ message, errors? }` (bukan `{ error: { code, message, details } }`).
 - Modul API per fitur (`features/*/api*.ts`) membungkus endpoint domainnya.
 
@@ -160,12 +168,12 @@ Bila resource backend berubah, tipe di `src/types/` ikut diperbarui pada perubah
 
 Semua route didefinisikan di `App.tsx`; path publik, auth, profil, dan surat warga diambil dari konstanta `src/lib/constants/routes.ts`. Konvensi penamaan: kebab-case berbahasa Indonesia dan dikelompokkan per peran (`/admin/rt`, `/admin/rt/surat`), kecuali halaman auth yang memakai istilah baku bahasa Inggris (`/login`, `/register`, `/forgot-password`, `/reset-password/:token`, `/change-password`). Link reset password di email dibuat backend (`AppServiceProvider`) dan harus sama dengan `HAL_RESET_PASSWORD`.
 - `GuestRoute` — untuk halaman login/register/lupa & reset password; user yang sudah login diarahkan ke halaman default role (atau `?redirect=` yang diizinkan) dan ke `/change-password` bila wajib ganti kata sandi.
-- `ProtectedRoute allowedRoles` — belum login → `/login?redirect=...`; wajib ganti password → `/change-password`; role tidak diizinkan → `/`.
+- `ProtectedRoute allowedRoles` — belum login → `/login?redirect=...`; wajib ganti password → `/change-password`; akun berakses terbatas (`user.account_verification` terisi: pendaftar online yang menunggu verifikasi atau ditolak) → semua halaman ber-login diganti `AccountVerificationPage` di dalam `WargaLayout restricted` (tanpa menu surat dan Profil Saya); role tidak diizinkan → `/`.
 - **Layout route** menjaga header/sidebar tetap terpasang: `PublicShell` (MainLayout) untuk halaman publik, `OfficialShell` (OfficialLayout, untuk 8 role pejabat) untuk seluruh `/admin/*`. OfficialLayout memakai sidebar operator (`OperatorDesaLayout`) untuk semua pejabat; menunya per peran dari `ROLE_NAVIGATION` (RT/RW/Kadus/Kades/Sekdes: Ringkasan, Permohonan Surat, Surat Saya, Data Penduduk, dan Manajemen Akun untuk RT/RW/Kadus), dengan tautan "Situs Desa" ke beranda publik di kaki sidebar. Warga tetap memakai bilah atas situs publik.
 - Menu sidebar dan peran tiap halaman pejabat dicatat di `features/operator-desa/constants/roleNavigation.ts` (`OPERATOR_ROUTE_CAPABILITIES`), mis. `/admin/rt/*` untuk RT, `/admin/kades/*` untuk Kades & Sekdes, `/admin/data-warga` untuk Petugas, Kasi, Kaur; halaman kelola lain hanya Staf SIDUTama; `/admin/surat-saya` untuk semua pejabat.
 - Data Penduduk & KK khusus-baca untuk RT/RW/Kadus/Kades/Sekdes: `/admin/rt/data-penduduk`, `/admin/rw/data-penduduk`, `/admin/kadus/data-penduduk`, dan `/admin/kades/data-penduduk` (Kades & Sekdes), menu "Data Penduduk" di sidebar. Semuanya memakai `DataWargaReadOnlyPage` yang sama dengan Kaur TU & Umum (tab Data Penduduk / Kartu Keluarga). Isinya dibatasi backend (`PopulationScope`); filter wilayah yang tampil diatur `wilayahFilterLevels(role)`: RT tanpa filter, RW hanya RT, Kadus RW + RT, Kaur/Kades/Sekdes Dusun + RW + RT.
 - Halaman selain beranda dimuat lazy (`React.lazy` + `Suspense`).
-- `/buka-notifikasi` adalah tujuan klik Web Push; meneruskan ke daftar surat yang sesuai peran (atau "Surat Saya" bila penerima adalah pemohon).
+- `/buka-notifikasi` adalah tujuan klik Web Push; meneruskan ke daftar surat yang sesuai peran (atau "Surat Saya" bila penerima adalah pemohon). Notifikasi non-surat diarahkan `features/notifikasi/utils/notificationTarget.ts`: `citizen_data_submission_submitted` → `/admin/pengajuan-data?pengajuan=<id>` (Staf SIDUTama/Kasi Pemerintahan), keputusan pendaftaran akun → `/surat-saya` (warga; tampil sebagai halaman status bila belum disetujui), `password_reset_requested` → `/admin/pengajuan-reset` (Staf SIDUTama).
 - Halaman informasi (Kebijakan Privasi, Aksesibilitas, PPID) aktif di produksi; isian khas desa dari menu Halaman Informasi. Tidak ada konten atau route khusus mode dev.
 - Respons 403 `code: role_forbidden` memancarkan event `sid:role-forbidden`; AuthContext memeriksa `/api/user` tanpa loader dan, bila perannya berubah (mis. dirotasi), memuat ulang ke `/login` sehingga `GuestRoute` meneruskan ke dashboard peran baru. Staf SIDUTama yang merotasi dirinya sendiri langsung dibawa ke `/surat-saya`.
 - Nama aplikasi (`VITE_APP_NAME`, default SIDUTama) dipakai di judul login, `<title>` (plugin kecil di `vite.config.ts`), manifest PWA, dan label peran `staf_sid` ("Staf {nama aplikasi}").
@@ -173,10 +181,10 @@ Semua route didefinisikan di `App.tsx`; path publik, auth, profil, dan surat war
 | Kelompok | Route utama |
 |---|---|
 | Publik | `/`, `/berita`, `/berita/:id`, `/profil-desa` (`#peraturan-desa`, `#perangkat-desa`), `/bpd`, `/lembaga-desa` (`?lembaga=lpm\|karang_taruna\|pkk`), `/kebijakan-privasi`, `/aksesibilitas`, `/ppid`; `/peraturan-desa` diarahkan ke `/profil-desa#peraturan-desa` |
-| Auth | `/login`, `/register`, `/forgot-password`, `/forgot-password/nik`, `/reset-password/:token`, `/change-password` |
+| Auth | `/login`, `/register`, `/forgot-password`, `/forgot-password/nik`, `/reset-password/:token`, `/change-password`; `/pengajuan-data` (`HAL_PENGAJUAN_DATA`, `GuestRoute`: pengajuan data penduduk untuk warga yang belum terdata, ditautkan dari halaman Daftar) |
 | Warga | `/surat-saya` (Beranda: ringkasan Surat Saya), `/jenis-surat` (Ajukan Surat: form pengajuan), `/pengajuan-surat/:kode?`, `/surat-saya/daftar`, `/profil` |
 | RT/RW/Kadus/Kades | `/admin/{rt,rw,kadus,kades}`, `/admin/{rt,rw,kadus,kades}/surat`, `/admin/{rt,rw,kadus,kades}/data-penduduk`, `/admin/{rt,rw,kadus}/manajemen-akun` (aktivasi akun & ganti foto warga) |
-| Operator | `/admin/operator-desa`, `/admin/operator-desa/surat`, `/admin/data-warga`, `/admin/manajemen-user`, `/admin/pejabat-desa`, `/admin/kelola-{wilayah,pekerjaan,berita,peraturan,profil-desa}`, `/admin/pengaturan-persetujuan`, `/admin/alur-persetujuan`, `/admin/log-aktivitas`, `/admin/pengajuan-reset` (lupa sandi tanpa email), `/admin/pelanggan-notifikasi`, `/admin/data-usaha` (+ `/:id`), `/admin/data-cpmi` (+ `/:id`; juga Kasi/Kaur/Kades/Sekdes sesuai flag backend), `/admin/integrasi` (token aplikasi pihak ketiga, khusus Staf SIDUTama), `/admin/organisasi/{bpd,lembaga}`, `/admin/pengumuman` (`?bagian=desa` Pengumuman Desa, `?bagian=sigap` Peringatan SIGAP), `/admin/halaman-informasi` |
+| Operator | `/admin/operator-desa`, `/admin/operator-desa/surat`, `/admin/data-warga`, `/admin/manajemen-user`, `/admin/pejabat-desa`, `/admin/kelola-{wilayah,pekerjaan,berita,peraturan,profil-desa}`, `/admin/pengaturan-persetujuan`, `/admin/alur-persetujuan`, `/admin/log-aktivitas`, `/admin/pengajuan-reset` (lupa sandi tanpa email), `/admin/pengajuan-data` (pengajuan data penduduk; Staf SIDUTama dan Kasi Pemerintahan, `?pengajuan=<id>` membuka rincian), `/admin/pelanggan-notifikasi`, `/admin/data-usaha` (+ `/:id`), `/admin/data-cpmi` (+ `/:id`; juga Kasi/Kaur/Kades/Sekdes sesuai flag backend), `/admin/integrasi` (token aplikasi pihak ketiga, khusus Staf SIDUTama), `/admin/organisasi/{bpd,lembaga}`, `/admin/pengumuman` (`?bagian=desa` Pengumuman Desa, `?bagian=sigap` Peringatan SIGAP), `/admin/halaman-informasi` |
 | Pejabat (umum, termasuk Staf SIDUTama) | `/admin/profil`, `/admin/surat-saya` |
 
 ---
@@ -212,7 +220,10 @@ Bar pagination memakai `PageNumbers` (jendela tiga nomor bergeser dengan elipsis
 Jenis surat dengan `produces_letter = false` tidak punya pratinjau atau unduhan. Popup detail menampilkan rincian isian per section (satu isian per baris, repeater dipecah per entri, tombol buka lampiran), dan `DownloadSuratMenu` diganti label **Data tersimpan**. Kelola Jenis Surat menampilkan hasilnya sebagai "Data (tanpa surat)". Form F11 diisi awal dari pendataan sebelumnya (`GET /profile/migrant-workers/prefill`) dan menampilkan hubungan penanggung jawab dari KK (`GuardianRelationHint`) sebelum dikirim. Menu Data CPMI (`/admin/data-cpmi`, `/admin/data-cpmi/:id`) dan Data Usaha (`/admin/data-usaha`, `/admin/data-usaha/:id`) dijaga dua lapis: peran operator di `roleNavigation`, lalu flag dari `/api/user` (`can_view_migrant_workers`, `can_view_citizen_businesses`) lewat komponen AccessGate. Keduanya juga tampil untuk RT, RW, dan Kadus (isinya dibatasi wilayah oleh backend; filter dusun Data CPMI disembunyikan), dan Data Usaha untuk Kades/Sekdes. Tab Aktivasi Akun dan Ganti Foto di RW/Kadus menampilkan keterangan kapan permintaan naik ke jenjangnya (`fallbackNote`).
 
 ### 6.8 Permintaan akun
-`ManajemenAkunPage` (`/admin/{rt,rw,kadus}/manajemen-akun`, dan bagian dari `/admin/manajemen-user` untuk Staf SIDUTama) memuat `AktivasiAkunSection` dan `FotoProfilRequestSection`: daftar permintaan berhalaman dengan foto (zoom), jenjang pemegang, dan tombol Setujui/Tolak hanya bila `can_decide`. Halaman Daftar mewajibkan foto wajah dari kamera (dipotong 1:1). `/forgot-password/nik` (`PasswordResetRequestPage`) untuk akun tanpa email: mengirim NIK + tanggal lahir, menyimpan token klaim di browser, memeriksa status, lalu membuat kata sandi baru setelah disetujui; Staf SIDUTama memutuskannya di `/admin/pengajuan-reset`.
+`ManajemenAkunPage` (`/admin/{rt,rw,kadus}/manajemen-akun`, dan bagian dari `/admin/manajemen-user` untuk Staf SIDUTama) memuat `AktivasiAkunSection` dan `FotoProfilRequestSection`: daftar permintaan berhalaman dengan foto (zoom), jenjang pemegang, dan tombol Setujui/Tolak hanya bila `can_decide`. Halaman Daftar mewajibkan foto wajah dari kamera (dipotong 1:1). `/forgot-password/nik` (`PasswordResetRequestPage`) untuk akun tanpa email: mengirim NIK + tanggal lahir, menyimpan token klaim di browser, memeriksa status, lalu membuat kata sandi baru setelah disetujui; Staf SIDUTama memutuskannya di `/admin/pengajuan-reset`. Pendaftar yang baru mendaftar bisa langsung masuk: `AccountVerificationPage` menampilkan status (menunggu/ditolak + catatan + sisa kesempatan), memeriksa ulang sesi (`revalidateUser`) saat notifikasi baru masuk atau sinyal realtime pendaftaran miliknya datang, dan bila ditolak menyediakan form ajukan ulang dengan foto kamera baru (`POST /api/account-registration/reapply`). Disetujui = fitur penuh terbuka tanpa login ulang; NIK diblokir = sesi ditolak 403 dan pengguna keluar.
+
+### 6.8a Pengajuan data penduduk
+`PengajuanDataPage` (`/pengajuan-data`, publik) memandu warga yang belum terdata: pilih per orang atau satu KK, isi data KK (RT dari `GET /api/public/citizen-data-submissions/options`), anggota (maks. sesuai `max_members`; pilihan hubungan keluarga disaring menurut jenis kelamin dan status kawin; foto KTP wajib bagi yang berusia 17+ atau pernah kawin), foto KK, dan foto wajah dari kamera (1:1). Foto diperkecil `shrinkImage` sebelum diunggah. Setelah terkirim, token klaim disimpan di `localStorage` dan kode `PD-XXXX-XXXX` ditampilkan untuk dicatat; status bisa dicek dari perangkat lain dengan kode + No KK. `PengajuanDataPendudukPage` (`/admin/pengajuan-data`) adalah antrean pemeriksa: filter status dan kode, rincian (`SubmissionDetail`: anggota, tanda NIK sudah terdata, tanda KK sudah ada, foto KK/KTP/wajah lewat endpoint terlindung), Setujui, dan Tolak dengan catatan; antrean ikut berubah lewat sinyal realtime `citizen-data-submissions`.
 
 ### 6.9 Surat Saya
 `MyLettersList` dipakai halaman Surat Saya pejabat (`/admin/surat-saya`) dan warga (`/surat-saya/daftar`): filter status dengan jumlah dari `GET /letters/summary?scope=mine`, dan jalur tahapan per surat (Diajukan → RT → Desa → Terbit) yang dihitung `letterProgress.ts` dari `status`, `current_step`, dan `rejected_at_step`. Halaman ajukan surat pejabat memakai `LetterTypePicker` (kartu jenis surat) sebelum `DynamicSuratForm`. Ringkasan jenis surat terpilih menampilkan persyaratan, `carry_documents`, dan bagian "Formulir yang diisi tangan" (`HandwrittenForms`) bila `handwritten_forms` tidak kosong: tombol Unduh per formulir memanggil `downloadFile(handwrittenFormUrl(id, key), 'formulir-<kode>-<key>.pdf', { download: 1 })` (sesi login, PDF berisi identitas pemohon), galatnya dibaca `downloadErrorMessage`. Isian tanggal `upcoming` dibatasi `min` hari ini di input dan ditolak skema zod bila sebelum hari ini (kebalikan `past`). Nilai awal isian `prefill_from_applicant` dibaca dari `user.citizen`, termasuk `domicile_duration_hint` (saran lama berdomisili Pengantar SKCK dari backend: "Sejak lahir" untuk warga lokal, lama sejak tercatat untuk pendatang); isian `from_applicant` seperti status perkawinan SKCK disembunyikan bila datanya ada dan baru ditanyakan bila kosong.
@@ -244,13 +255,15 @@ Pengganti polling untuk data yang berubah karena aksi orang lain. Rencana dan ke
 
 Tailwind v4 CSS-first. Token warna aplikasi didefinisikan di `src/index.css` (`@theme static`, palet `pb-*` seperti `pb-ink`, `pb-laut`, `pb-padi`) dan variabel `--sid-*` di `styles/sid-global.css` (mis. `--sid-primary: #185fa5`). Komponen memakai utility dari token tersebut, bukan hex arbitrer.
 
+Toast (`shared/lib/toast.ts`, `ToastHost`) punya nada `success`, `info`, `warning` (ikon segitiga, 6 detik, dipakai penolakan kata kasar/emoji), dan `error`. Logo aplikasi SIDUTama: `public/assets/image/Logo-SID.webp` (penuh), `Logo-SID-full.webp`, dan `Logo-SID-mark.webp` (lambang tanpa tulisan, dipakai `AuthLogo` dan favicon).
+
 ---
 
 ## 8. Build, PWA & Environment
 
 - `.env`: `VITE_APP_NAME`, `VITE_API_URL`. Realtime dan Web Push tidak butuh env frontend: alamat dan key Reverb dibaca saat runtime dari `GET /api/realtime/config`, kunci publik VAPID dari `GET /api/push-subscriptions/config`, jadi image `sid-web` tetap satu untuk semua lingkungan.
 - Dev server `127.0.0.1:5173` mem-proxy `/api` dan `/sanctum` ke `127.0.0.1:8000`. WebSocket lokal langsung ke `php artisan reverb:start` (`127.0.0.1:8080`, dari `REVERB_CLIENT_*` backend).
-- PWA manifest (nama "SIDUTama Cibenda", ikon 192/512/maskable), `navigateFallback` ke `index.html` kecuali `/api`, `/sanctum`, `/storage`, `/up`; gambar di-cache `StaleWhileRevalidate` 7 hari; chunk pdfjs tidak di-precache.
+- PWA manifest (nama "SIDUTama Cibenda", ikon 192/512/maskable dibuat `src/lib/utils/generatePWAIcons.mjs` dari logo SIDUTama berlatar putih agar tidak tampil hitam di launcher; favicon dari `Logo-SID-mark.webp` tetap transparan), `navigateFallback` ke `index.html` kecuali `/api`, `/sanctum`, `/storage`, `/up`; gambar di-cache `StaleWhileRevalidate` 7 hari; chunk pdfjs tidak di-precache.
 - Image Docker `sid-web` menyajikan hasil build lewat Nginx bersama proxy ke PHP-FPM (lihat `deploy/`).
 
 ---
@@ -284,6 +297,7 @@ Tailwind v4 CSS-first. Token warna aplikasi didefinisikan di `src/index.css` (`@
 | 1.11 | 2026-10-31 | `noImplicitAny: true` di `tsconfig.json` (kode aplikasi dan test bebas `any` implisit); `DeepPartial` diekspor dari `src/test/fixtures.ts` |
 | 1.12 | 2026-10-31 | `strictNullChecks: true` di `tsconfig.json`; helper test `present()` di `src/test/fixtures.ts`; `FamilyNumberValue` untuk No. KK di Data Warga; relasi wilayah pejabat (`rt`/`rw`/`hamlet`) boleh `null` |
 | 1.13 | 2026-10-31 | `strict: true` di `tsconfig.json`, migrasi TypeScript selesai; galat `catch` dibaca lewat `getApiErrorMessage`, `apiErrorStatus`, dan `apiErrorBody` (`shared/lib/apiError.ts`) |
+| 1.21 | 2026-12-05 | Sinkron source `dev` e4e9ae35: halaman status akun berakses terbatas (`AccountVerificationPage`, `revalidateUser`, `WargaLayout restricted`, ajukan ulang); pengajuan data penduduk (`features/pengajuan-data`, `/pengajuan-data`, `/admin/pengajuan-data`, 6.8a); interceptor 422 `inappropriate_content` + toast `warning`; `notificationTarget` untuk notifikasi pengajuan data, keputusan pendaftaran, dan pengajuan reset; `AuthLogo` dan ikon PWA dari logo SIDUTama |
 | 1.20 | 2026-12-01 | Menu Data Usaha Warga untuk Kades/Sekdes dan RT/RW/Kadus, Data CPMI untuk RT/RW/Kadus; keterangan jenjang di tab permintaan akun RW/Kadus; realtime antrean Pengajuan Data, Aktivasi Akun, dan Ganti Foto (`realtimeSignals`, channel `citizen-data-submissions.staff` dan `area-requests.staff`) |
 | 1.19 | 2026-11-21 | Realtime Laravel Echo + Reverb (6.10): `features/realtime` (`realtimeClient`, `RealtimeBridge`, `useLiveRefetchInterval`), polling jadi cadangan untuk notifikasi, surat, grafik dashboard, dan peringatan bencana; peringatan bencana pindah ke React Query (`queryKeys.disasterAlerts`, `useUnexpiredAlerts`); `queryKeys.dashboard.letterStats`; `TestQueryProvider` |
 | 1.18 | 2026-11-19 | Sinkronisasi dengan source: folder `aktivasi-akun`, `activity-log`, `pelanggan-notifikasi`, `data-usaha`, `data-cpmi`; route manajemen akun, pengajuan reset, pelanggan notifikasi, Data Usaha, Data CPMI, `/forgot-password/nik`; form ber-section dan opsi select bersyarat; layanan tanpa surat (6.7); permintaan akun (6.8) |

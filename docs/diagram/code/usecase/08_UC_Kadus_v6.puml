@@ -31,6 +31,7 @@ rectangle "SIDUTama" {
   usecase "UC-15: Dashboard Kadus (FYI)" as UC_DASH
   usecase "Ajukan Surat untuk Diri Sendiri" as UC_SELF
   usecase "Data Penduduk & KK\n(RW/RT di dusunnya, read-only)" as UC_POP
+  usecase "Data Usaha Warga & Data CPMI\n(warga yang berdomisili\ndi dusunnya, read-only)" as UC_SVCDATA
   usecase "Manajemen Akun:\naktivasi akun & ganti foto\nwarga (sesuai jenjang)" as UC_ACC
 }
 
@@ -41,6 +42,7 @@ KADUS -- UC_DETAIL
 KADUS -- UC_DASH
 KADUS -- UC_SELF
 KADUS -- UC_POP
+KADUS -- UC_SVCDATA
 KADUS -- UC_ACC
 UC_LIST ..> UC_DETAIL : <<include>>
 note bottom of UC_LIST

@@ -51,6 +51,30 @@ YAML yang diubah ter-parse; `redocly lint` belum dijalankan ulang.
   `GET /realtime/config`).
 YAML yang diubah belum diperiksa `redocly lint`.
 
+**Perubahan 2026-12-05 (sinkron source `dev` e4e9ae35):**
+- Penyaring konten global (`RejectInappropriateContent`): isian teks
+  POST/PUT/PATCH yang mengandung kata kasar atau emoji dijawab 422 dengan
+  `code: inappropriate_content` (lihat `ValidationErrorResponse` dan
+  deskripsi `openapi.yaml`). API integrasi `/integrations/*` dikecualikan.
+- `POST /reset-password` dan `POST /password-reset-requests/complete` menolak
+  kata sandi baru yang sama dengan kata sandi lama (422 `errors.password`).
+- `GET /activity-logs/others` (tab Lainnya di Log Aktivitas) yang sudah ada
+  di source sejak 2026-11-25 kini didokumentasikan (`paths/activity-logs/others.yaml`,
+  schema `OtherLog`), termasuk jenis log baru `citizen_data_submission`.
+- Dicek ulang terhadap `php artisan route:list`: semua route `routes/api.php`
+  dan `routes/auth.php` ada di `paths`, kecuali `/integrations/v1/*` yang
+  memang didokumentasikan di spec partner. Dua operasi yang tidak ada lagi di
+  source dihapus dari spec: `POST /profile/photo` (ganti foto lewat
+  `POST /profile/photo-request` sejak 2026-11-03) dan
+  `DELETE /village-org-positions/{position}/members/{id}`. YAML belum diperiksa
+  `redocly lint`.
+- Perbaikan sesudah sinkron di atas: penyaring konten juga
+  melewati `/broadcasting/auth`, `/push-subscriptions`, `/login`,
+  `/forgot-password`, `/reset-password`, dan UUID di dalam teks lain.
+  `GET /citizen-data-submissions` kini mengirim NIK, No KK, dan nomor HP
+  tersamar (`*_masked`); nilai utuh hanya di detail, yang dicatat
+  `identity_viewed`. Id pengajuan/anggota bukan angka dijawab 404.
+
 Fitur yang pernah ada di spec tetapi tidak ada di source dicatat di
 `../audit-docs/AUDIT_DOCS_BELUM_DIIMPLEMENTASI.md`.
 
@@ -95,17 +119,18 @@ api_spec/
 
 | Domain | Endpoint | Aktor |
 |---|---|---|
-| Auth & profil | `POST /register` (NIK + password + foto wajah, multipart; akun aktif setelah disetujui petugas wilayah), `POST /login`, `POST /logout`, `POST /forgot-password`, `POST /reset-password`, `GET /user` (memuat `role_label`, `photo_url`), `PATCH /profile`, `PUT /profile/password`, `POST/DELETE /profile/photo` (hanya role warga), `GET/POST /profile/photo-request` (warga mengajukan ganti foto dari kamera, berlaku setelah disetujui petugas wilayah) | Publik / semua user |
+| Auth & profil | `POST /register` (NIK + password + foto wajah, multipart; langsung bisa login dengan akses terbatas, akses penuh setelah disetujui petugas wilayah), `POST /account-registration/reapply` (ajukan ulang setelah ditolak), `POST /login`, `POST /logout`, `POST /forgot-password`, `POST /reset-password`, `GET /user` (memuat `role_label`, `photo_url`), `PATCH /profile`, `PUT /profile/password`, `DELETE /profile/photo` (hanya role warga), `GET/POST /profile/photo-request` (warga mengajukan ganti foto dari kamera, berlaku setelah disetujui petugas wilayah) | Publik / semua user |
 | Permintaan akun | `GET /account-registrations` (+ `/{id}/photo`, `POST /{id}/approve\|reject`, `POST /{id}/manual-activation` khusus Staf SIDUTama untuk NIK yang diblokir setelah ditolak 3 kali), `GET /profile-photo-requests` (+ `/{id}/photo`, `POST /{id}/approve\|reject`); pemegang ditentukan saat ini: RT, lalu RW, Kepala Dusun, atau Staf SIDUTama bila jenjang di bawahnya kosong. `GET /password-reset-requests` (+ `POST /{id}/approve\|reject`) untuk lupa sandi tanpa email; sisi pengaju (web, tanpa `/api`, belum login): `POST /password-reset-requests` (NIK + tanggal lahir, mengembalikan token klaim), `POST /password-reset-requests/status`, `POST /password-reset-requests/complete` | RT, RW, Kepala Dusun, Staf SIDUTama; reset sandi hanya Staf SIDUTama |
 | Permintaan saksi | `GET /signature-requests`, `POST /signature-requests/{id}/accept\|reject`, `GET /signature-blocks`, `DELETE /signature-blocks/{id}` | Pemilik NIK yang dituju |
 | Surat | `GET/POST /letters`, `GET /letters/summary`, `GET /letters/export` (Excel, filter sama dengan daftar), `GET/DELETE /letters/{id}`, `GET /letters/{letter}/download\|preview\|supporting-document` (opsional `?paper=a4\|f4`, PDF diskalakan ke kertas pilihan), `GET /letters/{letter}/attachments/{attachment}`, `GET /letters/{letter}/payload-identity?path=` (NIK/No. KK utuh pihak lain di isian, tercatat), `POST /letters/{letter}/signatures/{slot}`, `GET/POST /letters/{letter}/fulfillment` | Sesuai LetterPolicy |
 | Keputusan | `PATCH /rt/letters/{letter}/decision`, `PATCH /kades/letters/{letter}/decision` | RT; Kades/Sekdes |
 | Konfigurasi surat | `GET /letter-types`, `GET /letter-types/{id}/forms/{key}` (formulir isi tangan, khusus warga pemohon), `PUT /letter-types/{id}`, `GET /approval-flows`, `GET /approval-flows/{id}`, `GET/PATCH /approval-settings`, `GET/PATCH /letter-expiry-reminder-settings`, `PATCH /letter-expiry-reminder-settings/send-at` | Staf SIDUTama (GET letter-types lintas-role) |
 | Kependudukan | `/citizens` (GET juga untuk Kasi/Kaur), `/citizens/import`, `POST /citizens/import/preview`, `GET /citizens/import-template`, `/citizens/wilayah`, `/families` (berhalaman), `GET /families/options`, `/families/{id}/socioeconomic`, `/occupations` (GET daftar aktif juga untuk semua role, dipakai isian pekerjaan form surat) | Staf SIDUTama dan Kasi Pemerintahan (kelola); Kaur TU & Umum, Kades, Sekdes (seluruh desa) serta Kadus, RW, RT (wilayahnya, `PopulationScope`) hanya GET `/citizens` dan `/families` |
+| Pengajuan data penduduk | Publik (tanpa login): `GET /public/citizen-data-submissions/options`, `POST /public/citizen-data-submissions` (multipart: data KK, foto KK, foto wajah 1:1, anggota + foto KTP; menerima token klaim dan kode `PD-XXXX-XXXX`; throttle 3/menit dan 10/jam per IP), `POST /public/citizen-data-submissions/status` (token, atau kode + No KK). Petugas: `GET /citizen-data-submissions` (filter `status`, `code`), `GET /citizen-data-submissions/{id}` (+ `/photos/kk\|face`, `/members/{member}/ktp`), `POST /citizen-data-submissions/{id}/approve\|reject`; disetujui = KK (bila belum ada) dan warga dibuat dengan `data_source=pengajuan_online` | Publik; Staf SIDUTama dan Kasi Pemerintahan |
 | Data usaha warga | `GET /citizen-businesses` (cari, filter `category`/`letter_status`/`cimart_status`), `GET /citizen-businesses/{id}`; Usaha Saya: `GET /profile/businesses`, `POST`/`DELETE /profile/businesses/{id}/cimart-application` | Baca saja: Staf SIDUTama, Kades/Sekdes, dan petugas SKU (`assigned_role` A01) seluruh desa; RT/RW/Kadus hanya usaha warga yang berdomisili di wilayahnya; warga pemilik usaha untuk Usaha Saya |
 | Data CPMI | `GET /migrant-workers` (cari, filter `destination_country`/`contract_status`/`hamlet_id`), `GET /migrant-workers/{id}` (identitas, rincian, 10 dokumen); milik sendiri: `GET /profile/migrant-workers`, `GET /profile/migrant-workers/prefill` (nilai awal form F11) | Baca saja: Staf SIDUTama, Kades/Sekdes, dan petugas F11 (`assigned_role`) seluruh desa; RT/RW/Kadus hanya CPMI warga yang berdomisili di wilayahnya; warga pemilik data |
 | Integrasi pihak ketiga | `GET /integration-clients`, `PATCH /integration-clients/{id}/status`, `POST /integration-clients/{id}/tokens` (rotate, token tampil sekali), `DELETE /integration-clients/{id}/tokens/{token}`; kata sandi wajib saat mengaktifkan, rotate, dan cabut. Endpoint untuk aplikasi itu sendiri (`/integrations/v1/*`, bearer token client) ada di `../thirdparty/cimart/api-spec/openapi.yaml` (permohonan pedagang) dan `../thirdparty/sigap/api-spec/openapi.yaml` (peringatan bencana) | Staf SIDUTama; `/integrations/v1/*` hanya token client integrasi |
-| Akun & jabatan | `/users`, `/users/{user}/reset-password`, `/users/{user}/toggle-status`, `/users/{user}/photo` (POST/DELETE, akun warga), `/officials` (+ promote, candidates/lookup, demote, rotate, photo POST/DELETE), `/official-position-types`, `GET /activity-logs/population\|letters\|accounts` (Log Aktivitas) | Staf SIDUTama (`staf_sid`, satu per desa) |
+| Akun & jabatan | `/users`, `/users/{user}/reset-password`, `/users/{user}/toggle-status`, `/users/{user}/photo` (POST/DELETE, akun warga), `/officials` (+ promote, candidates/lookup, demote, rotate, photo POST/DELETE), `/official-position-types`, `GET /activity-logs/population\|letters\|accounts\|others` (Log Aktivitas) | Staf SIDUTama (`staf_sid`, satu per desa) |
 | Wilayah | `/hamlets`, `/rws`, `/rts`; `GET /village-areas` (pohon Dusun -> RW -> RT aktif untuk isian `village_area` form surat) | Staf SIDUTama; `/village-areas` semua role |
 | Notifikasi | `/notifications`, `/notifications/unread-count` (`{ data: { count } }`), `/notifications/read-all`, `/notifications/{id}/read`, `POST/DELETE /push-subscriptions`, `GET /push-subscriptions/config` (`{ data: { public_key } }`, kunci publik VAPID saat runtime; `null` = push belum dikonfigurasi); `GET /web-push-subscribers` (menu Pelanggan Notifikasi, ringkasan di `meta.summary`) hanya Staf SIDUTama | Semua user |
 | Realtime | `GET /realtime/config` (publik; `{ data: { enabled, key, host, port, scheme } }`, `enabled=false` = frontend polling), `POST /broadcasting/auth` (otorisasi channel private). Channel: `private-App.Models.User.{id}` (`notification.created`, `letter.changed`), `private-letters.staff` (`letter.changed`, akun non-warga), `private-citizen-data-submissions.staff` (`citizen-data-submission.changed`, Staf/Kasi Pemerintahan), `private-area-requests.staff` (`account-registration.changed`, `profile-photo-request.changed`; RT/RW/Kadus/Staf, juga ke channel akun pemilik permintaan), `disaster-alerts` publik (`disaster-alerts.changed`); payload hanya `{ type, id }` | Publik (config); semua user login (auth) |

@@ -199,3 +199,4 @@ components:
       notes: { type: string, nullable: true, description: Catatan petugas bila ditolak. }
       submitted_at: { type: string, format: date-time }
       decided_at: { type: string, format: date-time, nullable: true }
+      purge_at: { type: string, format: date-time, nullable: true, description: "Sesudah waktu ini pengajuan dihapus dari sistem (status lalu dijawab 404). Null bila masih menunggu atau masa simpan dimatikan." }

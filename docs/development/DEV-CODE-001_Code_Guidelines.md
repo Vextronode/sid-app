@@ -4,7 +4,7 @@
 | Atribut Dokumen | Keterangan |
 |---|---|
 | Kode Dokumen | DEV-CODE-001 |
-| Status | Berlaku (Aktif) - Versi 1.4 |
+| Status | Berlaku (Aktif) - Versi 1.5 |
 | Audiens | Seluruh Developer (Frontend & Backend), Reviewer |
 | Sifat Dokumen | Aturan penulisan kode sehari-hari yang konkret dan dapat langsung diterapkan/diperiksa saat code review. Alasan struktural di baliknya ada di `SID-ARCH-FE-001`/`SID-ARCH-BE-001`. |
 
@@ -43,6 +43,8 @@
 1. Form pengajuan surat bersifat **schema-driven**, dibangun dari `letter_type.form_fields` yang dikirim Backend (`DynamicSuratForm`, `features/surat/utils/letterFormData.ts`) - bukan satu komponen form React per jenis surat. Validasi akhir tetap di Backend (`LetterFormSchema`).
 2. Validasi menggunakan **React Hook Form + Zod**.
 3. Pesan kesalahan validasi ditampilkan dengan pola konsisten (posisi, warna) mengikuti design token status.
+4. Penolakan kata kasar/emoji (422 `code: inappropriate_content`) sudah ditampilkan sebagai toast peringatan oleh interceptor `src/lib/api.ts`; form tidak perlu menampilkan toast sendiri, cukup menampilkan `errors` per isian seperti 422 lain.
+5. Aturan form yang juga diperiksa backend (mis. wajib KTP dan kecocokan hubungan keluarga di Pengajuan Data, hubungan penanggung jawab CPMI) ditulis sama persis dengan backend dan diberi test; backend tetap penentu akhir.
 
 ### A.5 State Management (aturan praktis)
 
@@ -116,6 +118,8 @@ Alur Backend wajib mengikuti: **Controller -> Service -> Repository -> Model**.
 3. Respons data API wajib menggunakan **Laravel API Resource** di `app/Http/Resources`, bukan mengembalikan model Eloquent secara langsung.
 4. Endpoint yang mengembalikan satu entitas menggunakan `{Entity}Resource`; endpoint daftar/paginasi menggunakan `{Entity}Collection`.
 5. Resource menentukan bentuk data API, termasuk relasi yang boleh diekspos. Field internal atau sensitif tidak boleh diteruskan ke client.
+6. Semua isian teks POST/PUT/PATCH (kecuali endpoint di `content_filter.skip_paths`) melewati `RejectInappropriateContent` sebelum Form Request. Isian baru yang berisi rahasia acak atau kata sandi (bukan teks yang dibaca orang) ditambahkan ke `content_filter.skip_fields`; endpoint baru yang seluruh isiannya data teknis ditambahkan ke `skip_paths`. UUID, utuh maupun di dalam teks lain, sudah dilewati otomatis.
+7. Endpoint baru yang harus terbuka untuk akun berakses terbatas (pendaftar yang belum diverifikasi) ditambahkan ke `EnsureUserIsActive::UNVERIFIED_PATHS`; tanpa itu akun tersebut mendapat 403 `account_unverified`.
 
 ### B.3 Naming Convention
 
@@ -145,4 +149,5 @@ Alur Backend wajib mengikuti: **Controller -> Service -> Repository -> Model**.
 | 1.1 | 2026-09-12 | Menambahkan pedoman struktur Backend, Form Request, API Resource, dan Resource Collection. |
 | 1.2 | 2026-10-30 | Frontend TypeScript: konvensi ekstensi dan nama tipe, props bertipe (menggantikan JSDoc typedef), bagian A.8 TypeScript, `npm run typecheck`. |
 | 1.3 | 2026-10-31 | A.8 diperbarui untuk `strict: true` (guard null, galat `catch`, helper test); A.7: `npm run format:check` di CI dan aturan `no-console`. |
+| 1.5 | 2026-12-05 | A.4: toast `inappropriate_content` terpusat di interceptor, aturan form yang dicerminkan backend; B.2: penyaring konten (`skip_fields`) dan `UNVERIFIED_PATHS` untuk endpoint akses terbatas. |
 | 1.4 | 2026-11-19 | Contoh di A.1 dan A.8 diganti nama yang ada di source (`useSuratDetail`, `DEFAULT_PAPER`, `getApiErrorMessage`, tipe `Letter`, endpoint `/api/letter-types`); nama lama dari rancangan awal sudah tidak dipakai. |
