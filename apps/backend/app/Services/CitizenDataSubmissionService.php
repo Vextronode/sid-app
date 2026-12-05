@@ -11,6 +11,7 @@ use App\Models\Family;
 use App\Models\Rt;
 use App\Models\User;
 use App\Notifications\AccountApprovalNotification;
+use App\Support\BlindIndex;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -169,11 +170,30 @@ class CitizenDataSubmissionService
             ->paginate($filters['per_page'] ?? 15);
     }
 
+    /**
+     * Rincian untuk pemeriksa, dengan NIK, No KK, dan nomor HP utuh (di
+     * daftar hanya tersamar). Setiap pembukaan dicatat di Log Aktivitas,
+     * sama seperti tombol "lihat" identitas di Data Penduduk.
+     */
     public function find(User $actor, CitizenDataSubmission $submission): CitizenDataSubmission
     {
         $this->ensureCanReview($actor, $submission);
 
-        return $submission->load(['members.occupation:id,name', 'rt.rw.hamlet', 'decider:id,name']);
+        $submission->load(['members.occupation:id,name', 'rt.rw.hamlet', 'decider:id,name']);
+
+        activity('citizen_data_submission')
+            ->performedOn($submission)
+            ->causedBy($actor)
+            ->event('identity_viewed')
+            ->withProperties([
+                'village_id' => $submission->village_id,
+                'subject_label' => $submission->members->firstWhere('is_applicant', true)?->name,
+                'actor_role' => $actor->role,
+                'field' => 'NIK, No KK, dan nomor HP pengajuan',
+            ])
+            ->log('Melihat NIK, No KK, dan nomor HP pengajuan');
+
+        return $submission;
     }
 
     /**
@@ -313,15 +333,84 @@ class CitizenDataSubmissionService
         return Storage::disk(self::DISK)->response($path, null, ['Cache-Control' => 'no-store, private']);
     }
 
-    /** Anggota yang NIK-nya sudah terdata di data warga desa ini. */
-    public function isRegistered(CitizenDataSubmissionMember $member): bool
+    /**
+     * Menghapus pengajuan yang sudah disetujui/ditolak lebih lama dari masa
+     * simpan, beserta anggotanya. Foto sudah dihapus saat diputuskan; data
+     * yang disetujui sudah ada di data induk, dan keputusannya tetap ada di
+     * Log Aktivitas (nama pengaju disimpan di properties). Pengaju yang cek
+     * status setelahnya mendapat 404 seperti token yang tidak dikenal.
+     *
+     * @return int Jumlah pengajuan yang dihapus.
+     */
+    public function pruneDecided(): int
     {
-        return Citizen::query()->whereNik($member->nik)->exists();
+        $days = CitizenDataSubmission::retentionDays();
+
+        if ($days === 0) {
+            return 0;
+        }
+
+        $deleted = 0;
+
+        CitizenDataSubmission::query()
+            ->where('status', '!=', CitizenDataSubmission::STATUS_PENDING)
+            ->where('decided_at', '<', now()->subDays($days))
+            ->select('id')
+            ->chunkById(200, function (Collection $submissions) use (&$deleted): void {
+                $ids = $submissions->modelKeys();
+
+                DB::transaction(function () use ($ids): void {
+                    CitizenDataSubmissionMember::query()->whereIn('citizen_data_submission_id', $ids)->delete();
+                    CitizenDataSubmission::query()->whereKey($ids)->delete();
+                });
+
+                $deleted += count($ids);
+            });
+
+        return $deleted;
     }
 
-    public function familyExists(CitizenDataSubmission $submission): bool
+    /**
+     * Tanda untuk pengajuan yang masih menunggu: No KK sudah ada di data
+     * induk (anggota masuk ke KK itu) dan NIK anggota yang sudah terdata.
+     * Dihitung sekaligus untuk satu halaman daftar (dua query), bukan per
+     * baris. Pengajuan yang sudah diputuskan mendapat null.
+     *
+     * @param  iterable<CitizenDataSubmission>  $submissions  Dengan relasi members.
+     * @return array<int, array{family_exists: bool|null, registered: array<int, bool|null>}>
+     */
+    public function reviewFlags(iterable $submissions): array
     {
-        return Family::query()->whereNoKk($submission->no_kk)->exists();
+        $index = app(BlindIndex::class);
+        $kkHashes = [];
+        $nikHashes = [];
+
+        foreach ($submissions as $submission) {
+            if ($submission->isPending()) {
+                $kkHashes[$submission->id] = $index->noKk($submission->no_kk);
+
+                foreach ($submission->members as $member) {
+                    $nikHashes[$member->id] = $index->nik($member->nik);
+                }
+            }
+        }
+
+        $existingKk = $kkHashes === [] ? [] : array_flip(Family::query()->whereIn('no_kk_hash', array_values($kkHashes))->pluck('no_kk_hash')->all());
+        $existingNik = $nikHashes === [] ? [] : array_flip(Citizen::query()->whereIn('nik_hash', array_values($nikHashes))->pluck('nik_hash')->all());
+
+        $flags = [];
+
+        foreach ($submissions as $submission) {
+            $pending = isset($kkHashes[$submission->id]);
+            $flags[$submission->id] = [
+                'family_exists' => $pending ? isset($existingKk[$kkHashes[$submission->id]]) : null,
+                'registered' => $submission->members->mapWithKeys(fn (CitizenDataSubmissionMember $member): array => [
+                    $member->id => $pending ? isset($existingNik[$nikHashes[$member->id]]) : null,
+                ])->all(),
+            ];
+        }
+
+        return $flags;
     }
 
     public function isReviewer(User $user): bool

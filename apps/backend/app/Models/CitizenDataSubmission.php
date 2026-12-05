@@ -6,6 +6,7 @@ use App\Support\BlindIndex;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Pengajuan data penduduk dari halaman publik oleh warga yang belum terdata
@@ -57,6 +58,7 @@ class CitizenDataSubmission extends Model
 
     protected $casts = [
         'no_kk' => 'encrypted',
+        'family_address' => 'encrypted',
         'phone' => 'encrypted',
         'decided_at' => 'datetime',
     ];
@@ -125,5 +127,29 @@ class CitizenDataSubmission extends Model
     public function isPending(): bool
     {
         return $this->status === self::STATUS_PENDING;
+    }
+
+    /**
+     * Masa simpan pengajuan yang sudah diputuskan, dalam hari
+     * (config sid.citizen_data_submissions.decided_retention_days). 0 = tidak
+     * dihapus.
+     */
+    public static function retentionDays(): int
+    {
+        return max(0, (int) config('sid.citizen_data_submissions.decided_retention_days'));
+    }
+
+    /**
+     * Kapan pengajuan ini dihapus `citizen-data-submissions:prune`; null bila
+     * masih menunggu atau masa simpan dimatikan. Prune berjalan harian, jadi
+     * barisnya hilang paling lambat sehari setelah tanggal ini.
+     */
+    public function purgeAt(): ?Carbon
+    {
+        $days = self::retentionDays();
+
+        return $this->isPending() || $days === 0 || ! $this->decided_at
+            ? null
+            : $this->decided_at->copy()->addDays($days);
     }
 }

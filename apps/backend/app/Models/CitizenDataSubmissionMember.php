@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\EncryptedDate;
 use App\Support\BlindIndex;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -37,8 +38,12 @@ class CitizenDataSubmissionMember extends Model
     ];
 
     protected $casts = [
+        // Kolom pribadi terenkripsi seperti di citizens.
         'nik' => 'encrypted',
-        'date_of_birth' => 'date',
+        'place_of_birth' => 'encrypted',
+        'date_of_birth' => EncryptedDate::class,
+        'father_name_text' => 'encrypted',
+        'mother_name_text' => 'encrypted',
         'is_applicant' => 'boolean',
     ];
 

@@ -14,6 +14,7 @@ use App\Notifications\AccountApprovalNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -78,6 +79,15 @@ class CitizenDataSubmissionTest extends TestCase
         $submission = CitizenDataSubmission::query()->sole();
         $this->assertSame(self::NO_KK, $submission->no_kk);
         $this->assertStringNotContainsString(self::NO_KK, (string) $submission->getRawOriginal('no_kk'));
+        // Kolom pribadi lain juga terenkripsi, seperti di citizens/families.
+        $this->assertSame('Jl. Melati 1', $submission->family_address);
+        $this->assertStringNotContainsString('Melati', (string) $submission->getRawOriginal('family_address'));
+        $raw = (array) DB::table('citizen_data_submission_members')->where('name', 'Budi Pengaju')->first();
+        foreach (['place_of_birth', 'date_of_birth'] as $column) {
+            $this->assertNotNull($raw[$column]);
+            $this->assertStringStartsWith('eyJ', $raw[$column], $column);
+        }
+        $this->assertSame('1990-01-01', $submission->members()->where('name', 'Budi Pengaju')->first()->date_of_birth->toDateString());
         $this->assertSame(2, $submission->members()->count());
         $this->assertTrue($submission->members()->where('name', 'Budi Pengaju')->value('is_applicant'));
         Storage::disk('private_uploads')->assertExists($submission->kk_photo_path);
@@ -208,9 +218,12 @@ class CitizenDataSubmissionTest extends TestCase
             ->getJson('/api/citizen-data-submissions?status=pending')
             ->assertOk()
             ->assertJsonPath('data.0.id', $submission->id)
-            ->assertJsonPath('data.0.no_kk', self::NO_KK)
+            ->assertJsonPath('data.0.no_kk_masked', '************0099')
+            ->assertJsonMissingPath('data.0.no_kk')
+            ->assertJsonMissingPath('data.0.phone')
             ->assertJsonPath('data.0.family_exists', false)
-            ->assertJsonPath('data.0.members.0.nik', '3207010101900011')
+            ->assertJsonPath('data.0.members.0.nik_masked', '************0011')
+            ->assertJsonMissingPath('data.0.members.0.nik')
             ->assertJsonPath('data.0.members.0.registered', false);
         $this->get("/api/citizen-data-submissions/{$submission->id}/photos/kk")->assertOk();
         $memberId = $submission->members()->where('is_applicant', true)->value('id');
@@ -239,6 +252,54 @@ class CitizenDataSubmissionTest extends TestCase
 
         // Setelah disetujui warga bisa daftar akun sendiri (NIK sudah terdata).
         $this->assertTrue(Citizen::query()->whereNik('3207010101900011')->where('is_active', true)->exists());
+    }
+
+    public function test_detail_reveals_identity_and_logs_the_view(): void
+    {
+        $this->submit()->assertCreated();
+        $submission = CitizenDataSubmission::query()->sole();
+
+        $this->actingAs($this->staf)
+            ->getJson("/api/citizen-data-submissions/{$submission->id}")
+            ->assertOk()
+            ->assertJsonPath('data.no_kk', self::NO_KK)
+            ->assertJsonPath('data.phone', '081234567890')
+            ->assertJsonPath('data.members.0.nik', '3207010101900011');
+
+        $log = Activity::query()->where('log_name', 'citizen_data_submission')->where('event', 'identity_viewed')->sole();
+        $this->assertTrue($log->causer->is($this->staf));
+        $this->assertSame('Budi Pengaju', $log->properties['subject_label']);
+
+        // Daftar tidak membuka identitas, jadi tidak dicatat.
+        $this->getJson('/api/citizen-data-submissions')->assertOk();
+        $this->assertSame(1, Activity::query()->where('event', 'identity_viewed')->count());
+    }
+
+    public function test_list_checks_registration_flags_per_page_not_per_row(): void
+    {
+        foreach (['3207010101900097', '3207010101900098', '3207010101900099'] as $i => $noKk) {
+            $this->submit(fn (array $payload) => [
+                ...$payload,
+                'no_kk' => $noKk,
+                'members' => array_map(fn (array $member) => [...$member, 'nik' => substr($member['nik'], 0, 14).$i.substr($member['nik'], -1)], $payload['members']),
+            ])->assertCreated();
+        }
+
+        $this->actingAs($this->staf);
+        DB::enableQueryLog();
+        $this->getJson('/api/citizen-data-submissions')->assertOk()->assertJsonCount(3, 'data');
+        $citizenOrFamilyChecks = collect(DB::getQueryLog())
+            ->filter(fn (array $query): bool => preg_match('/from "(citizens|families)"/', $query['query']) === 1)
+            ->count();
+        DB::disableQueryLog();
+
+        $this->assertSame(2, $citizenOrFamilyChecks);
+    }
+
+    public function test_non_numeric_submission_id_is_not_found(): void
+    {
+        $this->actingAs($this->staf)->getJson('/api/citizen-data-submissions/abc')->assertNotFound();
+        $this->getJson('/api/citizen-data-submissions/1/members/abc/ktp')->assertNotFound();
     }
 
     public function test_person_submission_joins_an_existing_family(): void
@@ -338,6 +399,49 @@ class CitizenDataSubmissionTest extends TestCase
         $this->actingAs($otherStaf)->getJson('/api/citizen-data-submissions')->assertOk()->assertJsonCount(0, 'data');
         $this->actingAs($otherStaf)->getJson("/api/citizen-data-submissions/{$submission->id}")->assertNotFound();
         $this->actingAs($otherStaf)->postJson("/api/citizen-data-submissions/{$submission->id}/approve")->assertNotFound();
+    }
+
+    public function test_decided_submissions_are_pruned_after_the_retention_period(): void
+    {
+        $tokens = [];
+
+        foreach (['3207010101900091', '3207010101900092', '3207010101900093', '3207010101900094'] as $noKk) {
+            $tokens[] = $this->submit(fn (array $payload): array => ['no_kk' => $noKk] + $payload)->assertCreated()->json('token');
+        }
+
+        [$oldRejected, $recentRejected, $oldApproved, $oldPending] = CitizenDataSubmission::query()->orderBy('id')->pluck('id')->all();
+        $decide = fn (int $id, string $status, int $daysAgo) => DB::table('citizen_data_submissions')
+            ->where('id', $id)
+            ->update(['status' => $status, 'decided_at' => now()->subDays($daysAgo), 'created_at' => now()->subDays(120)]);
+        $decide($oldRejected, 'rejected', 91);
+        $decide($recentRejected, 'rejected', 89);
+        $decide($oldApproved, 'approved', 91);
+        DB::table('citizen_data_submissions')->where('id', $oldPending)->update(['created_at' => now()->subDays(400)]);
+
+        // 0 = masa simpan dimatikan.
+        config(['sid.citizen_data_submissions.decided_retention_days' => 0]);
+        $this->artisan('citizen-data-submissions:prune')->doesntExpectOutputToContain('dihapus')->assertSuccessful();
+        $this->assertSame(4, CitizenDataSubmission::query()->count());
+
+        config(['sid.citizen_data_submissions.decided_retention_days' => 90]);
+        $this->artisan('citizen-data-submissions:prune')
+            ->expectsOutput('Pengajuan data penduduk lama dihapus: 2.')
+            ->assertSuccessful();
+
+        $this->assertEqualsCanonicalizing([$recentRejected, $oldPending], CitizenDataSubmission::query()->pluck('id')->all());
+        $this->assertSame(0, DB::table('citizen_data_submission_members')->whereIn('citizen_data_submission_id', [$oldRejected, $oldApproved])->count());
+        $this->assertSame(4, DB::table('citizen_data_submission_members')->count());
+
+        $this->postJson('/api/public/citizen-data-submissions/status', ['token' => $tokens[0]])->assertNotFound();
+        // Pengaju dan pemeriksa diberi tahu kapan pengajuan dihapus.
+        $this->postJson('/api/public/citizen-data-submissions/status', ['token' => $tokens[1]])
+            ->assertJsonPath('data.status', 'rejected')
+            ->assertJsonPath('data.purge_at', fn (?string $date): bool => $date !== null && now()->addDay()->isSameDay($date));
+        $this->postJson('/api/public/citizen-data-submissions/status', ['token' => $tokens[3]])
+            ->assertJsonPath('data.purge_at', null);
+        $this->actingAs($this->staf)->getJson('/api/citizen-data-submissions?status=rejected')
+            ->assertJsonPath('meta.retention_days', 90)
+            ->assertJsonPath('data.0.purge_at', fn (?string $date): bool => $date !== null);
     }
 
     /**
