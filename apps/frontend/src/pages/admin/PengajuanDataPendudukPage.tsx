@@ -74,10 +74,15 @@ export default function PengajuanDataPendudukPage() {
   const [error, setError] = useState('')
 
   const [detail, setDetail] = useState<CitizenDataSubmission | null>(null)
+  // Rincian yang dijawab 404 (mis. tautan notifikasi lama ke pengajuan yang
+  // sudah dihapus karena lewat masa simpan).
+  const [missingId, setMissingId] = useState<number | null>(null)
 
   const openId = Number(searchParams.get('pengajuan')) || null
-  const selected =
-    items.find((item) => item.id === openId) ?? (detail?.id === openId ? detail : null)
+  // Rincian selalu dari endpoint rincian: daftar hanya berisi NIK/No KK/HP
+  // tersamar, sedangkan pemeriksa perlu nilai utuh untuk dicocokkan dengan foto.
+  const selected = detail?.id === openId ? detail : null
+  const retentionDays = meta.retention_days ?? 0
 
   const load = useCallback(async () => {
     try {
@@ -96,22 +101,38 @@ export default function PengajuanDataPendudukPage() {
     }
   }, [status, code, page])
 
-  // Rincian yang dibuka (mis. dari notifikasi) tetapi tidak ada di halaman
-  // daftar saat ini: muat sendiri. Juga disegarkan setelah diputuskan.
+  // Rincian yang dibuka (dari daftar atau notifikasi). Setiap pemuatan
+  // dicatat backend di Log Aktivitas (identity_viewed).
   const loadDetail = useCallback(async (id: number) => {
     try {
       const response = await getCitizenDataSubmission(id)
       setDetail(response.data.data)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Pengajuan tidak ditemukan.'))
+      if ((requestError as { response?: { status?: number } })?.response?.status === 404) {
+        setMissingId(id)
+      } else {
+        setError(getApiErrorMessage(requestError, 'Pengajuan gagal dimuat.'))
+      }
     }
   }, [])
 
   const inList = items.some((item) => item.id === openId)
+  const detailId = detail?.id
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!loading && openId && !inList) void loadDetail(openId)
-  }, [loading, openId, inList, loadDetail])
+    if (openId && detailId !== openId) void loadDetail(openId)
+  }, [openId, detailId, loadDetail])
+
+  // Pengajuan yang terbuka diputuskan pemeriksa lain: status di daftar
+  // berubah, rinciannya ikut disegarkan.
+  const listedStatus = items.find((item) => item.id === openId)?.status
+  const detailStatus = detail?.status
+  useEffect(() => {
+    if (detailId && listedStatus && detailStatus && listedStatus !== detailStatus) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void loadDetail(detailId)
+    }
+  }, [detailId, listedStatus, detailStatus, loadDetail])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -201,6 +222,8 @@ export default function PengajuanDataPendudukPage() {
             <p>
               Data yang diajukan warga yang belum terdata di desa. Periksa data dan foto KK/KTP,
               lalu setujui untuk memasukkannya ke data induk penduduk.
+              {retentionDays > 0 &&
+                ` Pengajuan yang sudah disetujui atau ditolak dihapus otomatis ${retentionDays} hari setelah diputuskan.`}
             </p>
           </div>
           <div className="sid-kelola-wilayah-header-actions">
@@ -269,6 +292,14 @@ export default function PengajuanDataPendudukPage() {
           </div>
         )}
 
+        {openId !== null && missingId === openId && (
+          <div className="sid-kelola-wilayah-error" role="alert">
+            Pengajuan ini tidak ditemukan.
+            {retentionDays > 0 &&
+              ` Pengajuan yang sudah diputuskan dihapus otomatis ${retentionDays} hari setelah diputuskan; keputusannya tetap tercatat di Log Aktivitas.`}
+          </div>
+        )}
+
         {selected && (
           <SubmissionDetail
             submission={selected}
@@ -315,7 +346,7 @@ export default function PengajuanDataPendudukPage() {
                         <td>
                           <span className="sid-wilayah-name">{applicant?.name ?? '-'}</span>
                           <small className="sid-admin-cell-meta">
-                            {[item.code, `KK ${item.no_kk}`].filter(Boolean).join(' · ')}
+                            {[item.code, `KK ${item.no_kk_masked}`].filter(Boolean).join(' · ')}
                           </small>
                         </td>
                         <td className="center">
