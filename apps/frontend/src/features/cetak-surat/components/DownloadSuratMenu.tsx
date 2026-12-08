@@ -9,7 +9,7 @@
 
 import '@/styles/surat-dokumen.css'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown, Download, FileText } from 'lucide-react'
+import { ChevronDown, Download, FileText, LoaderCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 import { downloadSuratPDF } from '@/features/cetak-surat/utils/generateSuratPDF'
@@ -75,6 +75,24 @@ function downloadOptions(surat: PrintableLetter | null | undefined): DownloadOpt
 }
 
 const MENU_WIDTH = 288
+
+// Isi tombol. Saat menyiapkan unduhan hanya ikonnya yang berganti menjadi
+// pemutar, labelnya tetap: tombol tidak melebar dan tidak keluar dari kolom
+// Aksi atau kartu surat. Status "menyiapkan" dibacakan lewat teks tersembunyi.
+function TriggerContent({ busy, label }: { busy: boolean; label: string }) {
+  return (
+    <>
+      {busy ? (
+        <LoaderCircle size={16} aria-hidden="true" className="sid-download-spinner" />
+      ) : (
+        <Download size={16} aria-hidden="true" />
+      )}
+      <span>{label}</span>
+      {busy && <span className="sr-only">, sedang menyiapkan surat</span>}
+      <ChevronDown size={14} aria-hidden="true" className="sid-download-chevron" />
+    </>
+  )
+}
 
 // Layanan pendataan (mis. CPMI): tidak ada surat untuk diunduh.
 export function DownloadSuratMenu(props: DownloadSuratMenuProps) {
@@ -220,14 +238,13 @@ function LetterDownloadMenu({
         type="button"
         className={`sid-download-trigger ${variant} ${className}`}
         disabled={disabled || busy}
+        aria-busy={busy || undefined}
         title={title}
         aria-haspopup="menu"
         aria-expanded={false}
         onClick={handleLazyOpen}
       >
-        <Download size={16} aria-hidden="true" />
-        <span>{busy ? 'Menyiapkan...' : triggerLabel}</span>
-        <ChevronDown size={14} aria-hidden="true" className="sid-download-chevron" />
+        <TriggerContent busy={busy} label={triggerLabel} />
       </button>
     )
   }
@@ -239,6 +256,7 @@ function LetterDownloadMenu({
         type="button"
         className={`sid-download-trigger ${variant} ${className}`}
         disabled={disabled || busy}
+        aria-busy={busy || undefined}
         title={title}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -248,9 +266,7 @@ function LetterDownloadMenu({
           setOpen((value) => !value)
         }}
       >
-        <Download size={16} aria-hidden="true" />
-        <span>{busy ? 'Menyiapkan...' : triggerLabel}</span>
-        <ChevronDown size={14} aria-hidden="true" className="sid-download-chevron" />
+        <TriggerContent busy={busy} label={triggerLabel} />
       </button>
 
       {open && (

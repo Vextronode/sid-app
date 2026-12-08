@@ -5,6 +5,7 @@ import { openProtectedFile } from '@/lib/downloadFile'
 import { getApiErrorMessage } from '@/shared/lib/apiError'
 import { GENDER_LABELS, labelOf, MARITAL_STATUS_LABELS, RELIGION_LABELS } from '@/shared/lib/labels'
 import { getLetterDetail } from '../api/letterExtrasApi'
+import { DossierFacts } from './dossier/DossierParts'
 
 type Row = { label: string; value: ReactNode }
 type Block = { title: string | null; rows: Row[] }
@@ -229,14 +230,14 @@ export function FormAnswersReview({ letterId }: { letterId: Id }) {
                 className="sid-form-review-block"
               >
                 {block.title && <p className="sid-form-review-block-title">{block.title}</p>}
-                <dl className="sid-form-review-list">
-                  {block.rows.map((row, rowIndex) => (
-                    <div key={`${row.label}-${rowIndex}`} className="sid-form-review-row">
-                      <dt>{row.label}</dt>
-                      <dd>{row.value}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <DossierFacts
+                  label={block.title ?? section.title}
+                  items={block.rows.map((row, rowIndex) => ({
+                    key: `${row.label}-${rowIndex}`,
+                    label: row.label,
+                    value: row.value,
+                  }))}
+                />
               </div>
             ))}
         </section>

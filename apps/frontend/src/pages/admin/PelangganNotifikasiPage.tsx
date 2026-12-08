@@ -2,7 +2,9 @@
 // PelangganNotifikasiPage.tsx
 // Pelanggan Notifikasi (Staf SIDUTama): akun desa yang mengaktifkan
 // notifikasi browser (Web Push) beserta status tiap perangkatnya. Hanya
-// baca. Endpoint dan kunci push tidak pernah dikirim backend.
+// baca. Endpoint dan kunci push tidak pernah dikirim backend. Daftar
+// diperbarui realtime saat perangkat berlangganan, berhenti, atau berganti
+// status (channel web-push-subscribers.staff).
 // ==========================================
 
 import { Fragment, useState } from 'react'
@@ -35,10 +37,16 @@ import {
   STATUS_OPTIONS,
   STATUS_TONES,
 } from '@/features/pelanggan-notifikasi/labels'
+import { REALTIME_QUERY_META } from '@/features/realtime/constants'
+import { useLiveRefetchInterval } from '@/features/realtime/hooks/useLiveRefetchInterval'
 import { useDebouncedValue } from '@/features/surat/hooks/useSuratListQuery'
 import { useQueryRefresh } from '@/shared/hooks/useQueryRefresh'
+import { queryKeys } from '@/shared/lib/queryKeys'
 
 const COLUMN_COUNT = 7
+
+// Polling cadangan saat realtime mati atau terputus.
+const SUBSCRIBER_REFRESH_MS = 60 * 1000
 
 type Filters = { role: string; push_service: PushService | ''; status: PushDeviceStatus | '' }
 
@@ -147,13 +155,17 @@ export default function PelangganNotifikasiPage() {
     per_page: pageSize,
   }
 
+  // Diperbarui lewat realtime (RealtimeBridge); lihat SUBSCRIBER_REFRESH_MS.
+  const refetchInterval = useLiveRefetchInterval('web-push-subscribers', SUBSCRIBER_REFRESH_MS)
   const { data, isPending, isError } = useQuery({
-    queryKey: ['web-push-subscribers', params],
+    queryKey: queryKeys.webPushSubscribers.list(params),
     queryFn: () => getWebPushSubscribers(params),
     placeholderData: keepPreviousData,
+    refetchInterval,
+    meta: REALTIME_QUERY_META,
   })
 
-  const pageRefresh = useQueryRefresh(['web-push-subscribers'])
+  const pageRefresh = useQueryRefresh(queryKeys.webPushSubscribers.all)
 
   const subscribers = data?.data ?? []
   const meta = data?.meta

@@ -12,19 +12,26 @@ vi.mock('@/features/kelola-wilayah/api', () => ({
   getRts: vi.fn().mockResolvedValue({ data: { data: [] } }),
 }))
 vi.mock('@/components/layout/SiteFooter', () => ({ SiteFooter: (): null => null }))
+vi.mock('@/features/realtime/hooks/useLiveRefetchInterval', () => ({
+  useLiveRefetchInterval: vi.fn((_scope: string, fallbackMs: number) => fallbackMs),
+}))
 
+import { useLiveRefetchInterval } from '@/features/realtime/hooks/useLiveRefetchInterval'
 import PelangganNotifikasiPage from './PelangganNotifikasiPage'
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <PelangganNotifikasiPage />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PelangganNotifikasiPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  }
 }
 
 const response = {
@@ -125,6 +132,17 @@ describe('PelangganNotifikasiPage', () => {
         expect.objectContaining({ role: 'rt', status: 'perlu_dicek', page: 1 }),
       ),
     )
+  })
+
+  // Diperbarui lewat channel realtime web-push-subscribers.staff; polling
+  // per menit hanya cadangan saat realtime mati.
+  it('follows realtime updates and polls only as a fallback', async () => {
+    const { client } = renderPage()
+
+    expect(await screen.findByText('Budi Santoso')).toBeInTheDocument()
+    expect(useLiveRefetchInterval).toHaveBeenCalledWith('web-push-subscribers', 60_000)
+    const [query] = client.getQueryCache().findAll({ queryKey: ['web-push-subscribers'] })
+    expect(query.meta).toEqual({ realtime: true })
   })
 
   it('shows an error message when loading fails', async () => {

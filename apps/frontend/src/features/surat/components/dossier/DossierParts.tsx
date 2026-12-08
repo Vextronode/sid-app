@@ -3,6 +3,7 @@
 // Bagian-bagian panel berkas pada LetterDossierModal.
 // ==========================================
 
+import '@/styles/surat-dokumen.css'
 import { useId } from 'react'
 import type { ReactNode } from 'react'
 
@@ -20,21 +21,30 @@ export function DossierSection({ title, children }: { title: string; children?: 
   )
 }
 
-/** Daftar label-nilai; baris tanpa nilai dilewati. */
-export function DossierFacts({ items }: { items: { label: string; value: ReactNode }[] }) {
+export type DossierFact = { label: ReactNode; value: ReactNode; key?: string }
+
+/**
+ * Tabel label-nilai dua kolom (data pemohon, isian surat, saksi); baris
+ * tanpa nilai dilewati. `label` menamai tabel bagi pembaca layar.
+ */
+export function DossierFacts({ items, label }: { items: DossierFact[]; label?: string }) {
   const rows = items.filter(
     (item) => item.value !== null && item.value !== undefined && item.value !== '',
   )
 
+  if (!rows.length) return null
+
   return (
-    <dl className="sid-dossier-facts">
-      {rows.map((item) => (
-        <div key={item.label}>
-          <dt>{item.label}</dt>
-          <dd>{item.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <table className="sid-dossier-facts" aria-label={label}>
+      <tbody>
+        {rows.map((item, index) => (
+          <tr key={item.key ?? (typeof item.label === 'string' ? item.label : index)}>
+            <th scope="row">{item.label}</th>
+            <td>{item.value}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 

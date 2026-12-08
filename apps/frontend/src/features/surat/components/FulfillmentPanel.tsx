@@ -28,6 +28,20 @@ function display(value: unknown) {
   return value === null || value === undefined || value === '' ? '-' : String(value)
 }
 
+// Kolom berisi 16 digit angka: isian dibatasi supaya tidak bisa lebih
+// panjang atau berisi huruf.
+const DIGIT_COLUMNS = ['nik', 'no_kk']
+const DIGIT_LENGTH = 16
+
+const onlyDigits = (value: string) => value.replace(/\D/g, '').slice(0, DIGIT_LENGTH)
+
+const digitInputProps = (label: string) => ({
+  inputMode: 'numeric' as const,
+  maxLength: DIGIT_LENGTH,
+  pattern: `[0-9]{${DIGIT_LENGTH}}`,
+  title: `${label} terdiri dari ${DIGIT_LENGTH} digit angka`,
+})
+
 /**
  * "Terapkan": Kasi/Kaur yang ditugaskan (atau Staf SIDUTama sebagai
  * cadangan) meninjau nilai yang diusulkan warga, boleh mengoreksinya, lalu
@@ -59,7 +73,14 @@ export function FulfillmentPanel({
   const [message, setMessage] = useState('')
   const [needsInput, setNeedsInput] = useState(false)
   const section = useRef<HTMLElement>(null)
+  const errorRef = useRef<HTMLParagraphElement>(null)
   const autoStarted = useRef(false)
+
+  // Pesan gagal Terapkan (mis. NIK sudah ada) tampil di atas tombol dan
+  // digulir ke layar, jadi tidak perlu menggulir ke atas untuk membacanya.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [error])
 
   useEffect(() => {
     let active = true
@@ -183,11 +204,6 @@ export function FulfillmentPanel({
           {message}
         </p>
       )}
-      {error && (
-        <p role="alert" className="sid-warning-box">
-          {error}
-        </p>
-      )}
 
       {done ? (
         <p className="sid-modal-note-text">
@@ -211,7 +227,7 @@ export function FulfillmentPanel({
           onDone={handleSemiManualDone}
         />
       ) : (
-        <form onSubmit={handleApply}>
+        <form onSubmit={handleApply} className="flex flex-col gap-3">
           <p className="sid-modal-note-text">
             Tinjau nilai yang diusulkan warga. Anda boleh mengoreksinya sebelum diterapkan. Kolom
             yang dikosongkan tidak diubah.
@@ -227,10 +243,9 @@ export function FulfillmentPanel({
               <input
                 id={`subject-nik-${letterId}`}
                 className="sid-input"
-                inputMode="numeric"
-                maxLength={16}
+                {...digitInputProps('NIK')}
                 value={subjectNik}
-                onChange={(event) => setSubjectNik(event.target.value)}
+                onChange={(event) => setSubjectNik(onlyDigits(event.target.value))}
                 placeholder="16 digit NIK"
               />
               <p className="sid-modal-note-text">
@@ -242,7 +257,7 @@ export function FulfillmentPanel({
           )}
 
           <div className="sid-operator-table-wrapper">
-            <table className="sid-operator-table">
+            <table className="sid-operator-table sid-fulfillment-table">
               <thead>
                 <tr>
                   <th>Data</th>
@@ -281,6 +296,20 @@ export function FulfillmentPanel({
                             </option>
                           ))}
                         </select>
+                      ) : DIGIT_COLUMNS.includes(field.column) ? (
+                        <input
+                          className="sid-input"
+                          aria-label={`Nilai diterapkan untuk ${field.label}`}
+                          {...digitInputProps(field.label)}
+                          placeholder={`${DIGIT_LENGTH} digit`}
+                          value={String(values[field.column] ?? '')}
+                          onChange={(event) =>
+                            setValues((current) => ({
+                              ...current,
+                              [field.column]: onlyDigits(event.target.value),
+                            }))
+                          }
+                        />
                       ) : (
                         <input
                           className="sid-input"
@@ -300,6 +329,12 @@ export function FulfillmentPanel({
               </tbody>
             </table>
           </div>
+
+          {error && (
+            <p ref={errorRef} role="alert" className="sid-warning-box">
+              {error}
+            </p>
+          )}
 
           <button type="submit" disabled={saving} className="sid-primary-button">
             {saving ? 'Menerapkan...' : 'Terapkan'}

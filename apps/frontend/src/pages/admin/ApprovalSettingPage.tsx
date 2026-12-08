@@ -21,19 +21,23 @@ type SettingRow = Omit<ApprovalSetting, 'deadline_hours' | 'reminder_hours'> & {
   reminder_hours: number | string
 }
 
+// Galat muat tampil di atas daftar (id null); galat simpan di baris tahapnya,
+// dekat tombol Simpan yang ditekan.
+type PageError = { id: number | null; message: string }
+
 export default function ApprovalSettingPage() {
   const { user } = useAuth()
 
   const [settings, setSettings] = useState<SettingRow[]>([])
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState<number | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<PageError | null>(null)
 
   useEffect(() => {
     const loadSettings = async () => {
       try {
         setLoading(true)
-        setError('')
+        setError(null)
 
         const response = await getApprovalSettings()
 
@@ -41,7 +45,10 @@ export default function ApprovalSettingPage() {
       } catch (err) {
         console.error('GET APPROVAL SETTINGS ERROR:', err)
 
-        setError(getApiErrorMessage(err, 'Gagal memuat konfigurasi deadline approval.'))
+        setError({
+          id: null,
+          message: getApiErrorMessage(err, 'Gagal memuat konfigurasi deadline approval.'),
+        })
       } finally {
         setLoading(false)
       }
@@ -63,31 +70,33 @@ export default function ApprovalSettingPage() {
           : setting,
       ),
     )
-    setError('')
+    setError(null)
   }
 
   const handleSave = async (setting: SettingRow) => {
     const deadlineHours = Number(setting.deadline_hours)
     const reminderHours = Number(setting.reminder_hours)
 
+    const rowError = (message: string) => setError({ id: setting.id, message })
+
     if (!Number.isInteger(deadlineHours) || deadlineHours < 1) {
-      setError('Batas waktu harus berupa bilangan bulat minimal 1 jam.')
+      rowError('Batas waktu harus berupa bilangan bulat minimal 1 jam.')
       return
     }
 
     if (!Number.isInteger(reminderHours) || reminderHours < 0) {
-      setError('Reminder harus berupa bilangan bulat minimal 0 jam.')
+      rowError('Pengingat harus berupa bilangan bulat minimal 0 jam.')
       return
     }
 
     if (reminderHours >= deadlineHours) {
-      setError('Reminder harus lebih kecil dari deadline.')
+      rowError('Pengingat harus lebih kecil dari batas waktu.')
       return
     }
 
     try {
       setSavingId(setting.id)
-      setError('')
+      setError(null)
 
       const response = await updateApprovalSetting(setting.id, {
         deadline_hours: deadlineHours,
@@ -113,7 +122,7 @@ export default function ApprovalSettingPage() {
     } catch (err) {
       console.error('UPDATE APPROVAL SETTING ERROR:', err)
 
-      setError(getApiErrorMessage(err, 'Gagal menyimpan konfigurasi deadline approval.'))
+      rowError(getApiErrorMessage(err, 'Gagal menyimpan konfigurasi deadline approval.'))
     } finally {
       setSavingId(null)
     }
@@ -127,22 +136,26 @@ export default function ApprovalSettingPage() {
     return null
   }
 
+  // Satu tata letak untuk semua layar (dulu sid-desktop-page, kosong di ponsel).
   return (
-    <div className="sid-desktop-page">
+    <div>
       <div className="sid-page">
         <div className="mb-6">
           <h1 className="sid-page-title">Pengaturan Batas Waktu Persetujuan</h1>
 
           <p className="sid-page-description">
-            Atur batas waktu proses dan waktu pengingat untuk setiap tahap approval surat. Pengingat
-            dikirim sekali ke approver saat sisa waktu tinggal sejumlah jam reminder (0 = tepat saat
-            deadline).
+            Atur batas waktu proses dan waktu pengingat untuk setiap tahap persetujuan surat.
+            Pengingat dikirim sekali ke pejabat yang memproses saat sisa waktu tinggal sejumlah jam
+            pengingat (0 = tepat saat batas waktu habis).
           </p>
         </div>
 
-        {error && (
-          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
+        {error?.id === null && (
+          <div
+            role="alert"
+            className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {error.message}
           </div>
         )}
 
@@ -178,78 +191,81 @@ export default function ApprovalSettingPage() {
           ) : (
             <div className="divide-y divide-[var(--sid-border)]">
               {orderedSettings.map((setting) => (
+                // Ponsel: tahap + status, lalu batas + pengingat, lalu Simpan.
+                // Desktop: satu baris dengan kolom tetap agar semua tahap sejajar.
                 <div
                   key={setting.id}
-                  className="grid gap-5 px-5 py-5 md:grid-cols-[1.35fr_1fr_1fr_auto_auto] md:items-end"
+                  className="grid grid-cols-2 items-end gap-4 px-5 py-5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_6rem_8.5rem] md:gap-5"
                 >
-                  <div>
+                  <div className="md:col-start-1 md:row-start-1">
                     <p className="mb-1.5 text-xs font-medium text-gray-600">Tahap Persetujuan</p>
                     <p className="text-sm font-medium text-[var(--sid-text)]">
                       {APPROVAL_SETTING_LABELS[setting.approval_level] ?? setting.approval_level}
                     </p>
                   </div>
 
-                  <label className="block">
-                    <span className="mb-1.5 block text-xs font-medium text-gray-600">
-                      Batas Waktu (jam)
-                    </span>
-
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        min="1"
-                        step="1"
-                        required
-                        value={setting.deadline_hours}
-                        onChange={(event) =>
-                          handleChange(setting.id, 'deadline_hours', event.target.value)
-                        }
-                        className="sid-input w-full"
-                      />
-
-                      <span className="flex-none text-sm text-gray-500">jam</span>
-                    </div>
-                  </label>
-
-                  <label className="block">
-                    <span className="mb-1.5 block text-xs font-medium text-gray-600">
-                      Reminder Hours (sebelum deadline)
-                    </span>
-
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        required
-                        value={setting.reminder_hours}
-                        onChange={(event) =>
-                          handleChange(setting.id, 'reminder_hours', event.target.value)
-                        }
-                        className="sid-input w-full"
-                      />
-
-                      <span className="flex-none text-sm text-gray-500">jam</span>
-                    </div>
-                  </label>
-
-                  <div>
+                  <div className="justify-self-end text-right md:col-start-4 md:row-start-1 md:justify-self-start md:text-left">
                     <p className="mb-1.5 text-xs font-medium text-gray-600">Status</p>
                     <StatusPill active={setting.is_active}>
                       {setting.is_active ? 'Aktif' : 'Nonaktif'}
                     </StatusPill>
                   </div>
 
+                  <label className="block md:col-start-2 md:row-start-1">
+                    <span className="mb-1.5 block text-xs font-medium text-gray-600">
+                      Batas waktu (jam)
+                    </span>
+
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      required
+                      value={setting.deadline_hours}
+                      onChange={(event) =>
+                        handleChange(setting.id, 'deadline_hours', event.target.value)
+                      }
+                      className="sid-input w-full min-w-0"
+                    />
+                  </label>
+
+                  <label className="block md:col-start-3 md:row-start-1">
+                    <span className="mb-1.5 block text-xs font-medium text-gray-600">
+                      Pengingat (jam sebelum batas)
+                    </span>
+
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      required
+                      value={setting.reminder_hours}
+                      onChange={(event) =>
+                        handleChange(setting.id, 'reminder_hours', event.target.value)
+                      }
+                      className="sid-input w-full min-w-0"
+                    />
+                  </label>
+
                   <button
                     type="button"
                     onClick={() => handleSave(setting)}
                     disabled={savingId === setting.id}
-                    className="sid-button-primary inline-flex items-center justify-center gap-2 rounded-(--sid-radius-button) px-4 py-2 text-sm font-medium disabled:opacity-60"
+                    className="sid-button-primary col-span-2 inline-flex items-center justify-center gap-2 rounded-(--sid-radius-button) px-4 py-2 text-sm font-medium whitespace-nowrap disabled:opacity-60 md:col-span-1 md:col-start-5 md:row-start-1"
                   >
                     <Save size={16} />
 
                     {savingId === setting.id ? 'Menyimpan...' : 'Simpan'}
                   </button>
+
+                  {error?.id === setting.id && (
+                    <p
+                      role="alert"
+                      className="col-span-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 md:col-span-5"
+                    >
+                      {error.message}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>

@@ -11,11 +11,9 @@
 // approved
 // rejected
 //
-// Workflow tampilan:
-// Pengajuan -> RT -> Kades -> Selesai
-//
-// Selesai:
-// Surat sudah menyelesaikan proses Operator.
+// Workflow tampilan (sama dengan daftar Surat Saya):
+// Diajukan -> RT -> Desa -> Terbit (+ Unggah hasil -> Verifikasi untuk
+// formulir pelayanan).
 // ==========================================
 
 import { useEffect, useRef, useState } from 'react'
@@ -33,194 +31,90 @@ import { DATA_ONLY_RESULT_NOTE, producesLetter } from '@/features/cetak-surat/ut
 
 import { useLetters } from '@/features/surat/hooks/useLetters'
 import { useLetterReapply } from '@/features/surat/hooks/useLetterReapply'
+import { getLetterProgress, getStageState } from '@/features/surat/utils/letterProgress'
 import { HAL_PENGAJUAN_SURAT } from '@/lib/constants/routes'
 import type { Id, LetterListItem } from '@/types'
 
 // ==========================================
-// TRACKING STEPS
-// ==========================================
-
-const STEPS = ['Pengajuan', 'RT', 'Kades', 'Selesai']
-
-// ==========================================
-// TRACKING STATE
-// ==========================================
-
-function getTrackingState(surat: LetterListItem) {
-  const status = surat?.status
-
-  const currentStepOrder = Number(surat?.current_step_order)
-
-  const rejectedAtStep = Number(surat?.rejected_at_step) || null
-
-  // ==========================================
-  // REJECTED
-  // ==========================================
-
-  if (status === SURAT_STATUS.REJECTED) {
-    return {
-      currentStep: rejectedAtStep || currentStepOrder || 1,
-      rejectedStep: rejectedAtStep || currentStepOrder || 1,
-      completed: false,
-    }
-  }
-
-  // ==========================================
-  // APPROVED
-  // ==========================================
-
-  if (status === SURAT_STATUS.APPROVED) {
-    return {
-      currentStep: 4,
-      rejectedStep: null,
-      completed: true,
-    }
-  }
-
-  // ==========================================
-  // PENDING / IN PROGRESS
-  // ==========================================
-
-  const step =
-    currentStepOrder >= 1 && currentStepOrder <= 3
-      ? currentStepOrder
-      : status === SURAT_STATUS.PENDING
-        ? 1
-        : 2
-
-  return {
-    currentStep: step,
-    rejectedStep: null,
-    completed: false,
-  }
-}
-
-// ==========================================
 // TRACKING STEPPER
+// Jalur tahapan sama dengan daftar Surat Saya (getLetterProgress):
+// Diajukan -> RT -> Desa -> Terbit, ditambah Unggah hasil -> Verifikasi
+// untuk formulir pelayanan. Posisi diambil dari penyetuju yang sedang
+// memegang surat, bukan dari nomor urut tahap saja.
 // ==========================================
 
 function TrackingStepper({ surat }: { surat: LetterListItem }) {
-  const { currentStep, rejectedStep, completed } = getTrackingState(surat)
+  const progress = getLetterProgress(surat)
+  const lastIndex = progress.stages.length - 1
 
   return (
     <div className="sid-tracker-scroll">
-      <div className="sid-tracker-stepper">
-        {STEPS.map((label, index) => {
-          const stepNumber = index + 1
+      <ol className="sid-tracker-stepper" aria-label="Tahapan surat">
+        {progress.stages.map((label, index) => {
+          const state = getStageState(index, progress)
 
-          // =================================
-          // REJECTED
-          // =================================
+          let circleContent: ReactNode = index + 1
 
-          const isRejected = !completed && rejectedStep === stepNumber
+          if (state === 'rejected') circleContent = <X size={15} strokeWidth={2.5} />
+          else if (state === 'done') circleContent = <Check size={15} strokeWidth={2.5} />
+          else if (state === 'current') circleContent = <Clock size={15} />
 
-          // =================================
-          // DONE
-          // =================================
-
-          const isDone = completed || (!isRejected && stepNumber < currentStep)
-
-          // =================================
-          // CURRENT
-          // =================================
-
-          const isCurrent = !completed && !isRejected && stepNumber === currentStep
-
-          // =================================
-          // DEFAULT
-          // =================================
-
-          let circleClass = 'sid-tracker-circle sid-tracker-circle-waiting'
-
-          let labelClass = 'sid-tracker-label'
-
-          let circleContent: ReactNode = stepNumber
-
-          // =================================
-          // REJECTED
-          // =================================
-
-          if (isRejected) {
-            circleClass = 'sid-tracker-circle sid-tracker-circle-rejected'
-
-            labelClass = 'sid-tracker-label sid-tracker-label-rejected'
-
-            circleContent = <X size={15} strokeWidth={2.5} />
-          }
-
-          // =================================
-          // DONE
-          // =================================
-          else if (isDone) {
-            circleClass = 'sid-tracker-circle sid-tracker-circle-done'
-
-            labelClass = 'sid-tracker-label sid-tracker-label-done'
-
-            circleContent = <Check size={15} strokeWidth={2.5} />
-          }
-
-          // =================================
-          // CURRENT
-          // =================================
-          else if (isCurrent) {
-            circleClass = 'sid-tracker-circle sid-tracker-circle-current'
-
-            labelClass = 'sid-tracker-label sid-tracker-label-current'
-
-            circleContent = <Clock size={15} />
-          }
-
-          // =================================
-          // CONNECTOR
-          // =================================
-
-          const connectorDone = completed || stepNumber < currentStep
+          const circleState = state === 'upcoming' ? 'waiting' : state
 
           return (
-            <div key={label} className="sid-tracker-step">
+            <li
+              key={label}
+              className="sid-tracker-step"
+              aria-current={state === 'current' ? 'step' : undefined}
+            >
               <div className="sid-tracker-node">
-                <div className={circleClass}>{circleContent}</div>
+                <div className={`sid-tracker-circle sid-tracker-circle-${circleState}`}>
+                  {circleContent}
+                </div>
 
-                {stepNumber < STEPS.length && (
+                {index < lastIndex && (
                   <div
-                    className={`sid-tracker-line${connectorDone ? ' sid-tracker-line-done' : ''}`}
+                    className={`sid-tracker-line${index < progress.current ? ' sid-tracker-line-done' : ''}`}
                   />
                 )}
               </div>
 
               <div className="sid-tracker-label-wrapper">
-                <span className={labelClass}>{label}</span>
+                <span className={`sid-tracker-label sid-tracker-label-${circleState}`}>
+                  {label}
+                </span>
               </div>
-            </div>
+            </li>
           )
         })}
-      </div>
+      </ol>
+
+      {progress.rejected ? (
+        <RejectionReason surat={surat} stage={progress.stages[progress.current]} />
+      ) : (
+        <p className={`sid-tracker-message is-${progress.tone}`}>{progress.message}</p>
+      )}
     </div>
   )
 }
 
 // ==========================================
 // REJECTION REASON
+// Menggantikan kalimat posisi surat: alasan penolakan langsung tampil di
+// bawah tahapan, tanpa perlu membuka detail surat.
 // ==========================================
 
-function RejectionReason({ surat }: { surat: LetterListItem }) {
-  if (surat?.status !== SURAT_STATUS.REJECTED) {
-    return null
-  }
-
+function RejectionReason({ surat, stage }: { surat: LetterListItem; stage: string }) {
   const reason = surat?.rejection_reason || 'Tidak ada catatan penolakan.'
 
   return (
-    <div className="sid-date-tracker-rejection">
-      <div className="sid-date-tracker-rejection-header">
-        <p className="sid-date-tracker-rejection-title">Surat Ditolak</p>
+    <div className="sid-date-tracker-rejection" role="note">
+      <p className="sid-date-tracker-rejection-title">Ditolak di tahap {stage}</p>
 
-        <span className="sid-decision-badge rejected">DITOLAK</span>
-      </div>
-
-      <p className="sid-date-tracker-rejection-label">Alasan Penolakan</p>
-
-      <div className="sid-date-tracker-rejection-content">{reason}</div>
+      <p className="sid-date-tracker-rejection-content">
+        <span className="sid-date-tracker-rejection-label">Alasan: </span>
+        <span>{reason}</span>
+      </p>
     </div>
   )
 }
@@ -449,8 +343,8 @@ export default function SuratDateTracker() {
 
               <p className="sid-date-tracker-letter-number">
                 Surat {slideIndex + 1} dari {totalLetters}
-                {' · #'}
-                {activeSurat?.letter_number ?? `SKD-${activeSurat?.id}`}
+                {' · '}
+                {activeSurat?.letter_number ? `No. ${activeSurat.letter_number}` : 'Belum bernomor'}
               </p>
             </div>
 
@@ -467,17 +361,13 @@ export default function SuratDateTracker() {
 
           {/* STATUS */}
 
-          <div className="mb-4">
+          <div className="sid-tracker-status">
             <StatusBadge status={activeSurat?.status} />
           </div>
 
           {/* TRACKING */}
 
           <TrackingStepper surat={activeSurat} />
-
-          {/* REJECTION */}
-
-          <RejectionReason surat={activeSurat} />
 
           {/* DOT SLIDER */}
 

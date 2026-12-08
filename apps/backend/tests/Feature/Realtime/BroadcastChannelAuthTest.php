@@ -10,8 +10,8 @@ use Tests\Concerns\UsesReverbBroadcaster;
 use Tests\TestCase;
 
 /**
- * Otorisasi channel private lewat POST /api/broadcasting/auth
- * (docs/task/feature/realtime-reverb.md, bagian Channel).
+ * Otorisasi channel private lewat POST /api/broadcasting/auth (aturannya di
+ * routes/channels.php).
  */
 class BroadcastChannelAuthTest extends TestCase
 {

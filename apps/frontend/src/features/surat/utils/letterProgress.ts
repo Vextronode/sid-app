@@ -12,7 +12,7 @@ export type LetterProgress = {
 }
 
 // Bagian surat yang menentukan posisinya di jalur tahapan.
-type ProgressLetter = Partial<
+export type ProgressLetter = Partial<
   Pick<
     LetterListItem,
     | 'status'
@@ -145,6 +145,15 @@ export function getLetterProgress(letter: ProgressLetter | null | undefined): Le
     rejected: false,
     message: `Menunggu persetujuan ${(position ? POSITION_NAME[position] : undefined) ?? STAGE_NAME[current]}.`,
   }
+}
+
+export type LetterStageState = 'done' | 'current' | 'rejected' | 'upcoming'
+
+/** Keadaan satu tahap (indeks dari 0) di jalur `progress`. */
+export function getStageState(index: number, progress: LetterProgress): LetterStageState {
+  if (index < progress.current) return 'done'
+  if (index === progress.current) return progress.rejected ? 'rejected' : 'current'
+  return 'upcoming'
 }
 
 export function formatLetterDate(value: string | null | undefined) {

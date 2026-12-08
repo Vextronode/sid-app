@@ -42,6 +42,10 @@ const AREA_ROLES = ['rt', 'rw', 'kadus']
 export default function DataWargaReadOnlyPage() {
   const { user } = useAuth()
   const filterLevels = wilayahFilterLevels(user?.role)
+  // Sama dengan route backend GET /families/{id}/socioeconomic: Kaur TU &
+  // Umum boleh melihat survei sosio-ekonomi (tanpa mengubah); pejabat
+  // pembaca lain tidak.
+  const canViewSocioeconomic = user?.role === 'kaur_tu_umum'
   const [searchParams, setSearchParams] = useSearchParams()
   const activeSection = searchParams.get('tab') === 'kk' ? 'kk' : 'penduduk'
   const switchSection = (value: string) =>
@@ -148,6 +152,7 @@ export default function DataWargaReadOnlyPage() {
             <FamilyManagementPanel
               familyList={familyList}
               canEdit={false}
+              canViewSocioeconomic={canViewSocioeconomic}
               canViewHistory={false}
               filterLevels={filterLevels}
             />

@@ -5,6 +5,7 @@ import { useAuth } from '@/features/auth/contexts/AuthContext'
 import { downloadFile, openProtectedFile } from '@/lib/downloadFile'
 import { getLetterDetail, supportingDocumentUrl } from '../api/letterExtrasApi'
 import { refillLetterSignature } from '../api/signatureApi'
+import { DossierFacts } from './dossier/DossierParts'
 import { FulfillmentPanel } from './FulfillmentPanel'
 import { LetterResultPanel } from './LetterResultPanel'
 import { notifySuccess } from '@/shared/lib/toast'
@@ -238,34 +239,39 @@ export function LetterExtrasPanel({ letterId }: { letterId: Id }) {
       {signatures.length > 0 && (
         <section className="sid-modal-note" aria-label="Saksi">
           <p className="sid-modal-note-label">Saksi</p>
-          <ul className="sid-modal-note-text">
-            {signatures.map((slot) => (
-              <li key={slot.slot_key}>
-                <strong>{slot.slot_label}</strong> -{' '}
-                {WITNESS_STATUS_LABELS[slot.status] ?? slot.status}
-                {slot.signer_name ? ` (${slot.signer_name})` : ''}
-                {slot.status === 'signed'
-                  ? `, ${WITNESS_METHOD_LABELS[slot.method] ?? slot.method}`
-                  : ''}
-                {canRefill && ['rejected', 'expired', 'cancelled'].includes(slot.status) && (
-                  <WitnessRefill letterId={letter.id} slot={slot} onDone={load} />
-                )}
-              </li>
-            ))}
-          </ul>
+          <DossierFacts
+            label="Saksi"
+            items={signatures.map((slot) => ({
+              key: slot.slot_key,
+              label: slot.slot_label,
+              value: (
+                <>
+                  {WITNESS_STATUS_LABELS[slot.status] ?? slot.status}
+                  {slot.signer_name ? ` (${slot.signer_name})` : ''}
+                  {slot.status === 'signed'
+                    ? `, ${WITNESS_METHOD_LABELS[slot.method] ?? slot.method}`
+                    : ''}
+                  {canRefill && ['rejected', 'expired', 'cancelled'].includes(slot.status) && (
+                    <WitnessRefill letterId={letter.id} slot={slot} onDone={load} />
+                  )}
+                </>
+              ),
+            }))}
+          />
         </section>
       )}
 
       {formValues.length > 0 && (
         <section className="sid-modal-note" aria-label="Isian surat">
           <p className="sid-modal-note-label">Isian Surat</p>
-          <ul className="sid-modal-note-text">
-            {formValues.map((item) => (
-              <li key={item.name}>
-                <strong>{item.label}:</strong> {item.value}
-              </li>
-            ))}
-          </ul>
+          <DossierFacts
+            label="Isian surat"
+            items={formValues.map((item) => ({
+              key: item.name,
+              label: item.label ?? item.name,
+              value: item.value,
+            }))}
+          />
         </section>
       )}
 

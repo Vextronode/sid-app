@@ -30,6 +30,11 @@ class PushSubscriptionService
 
     public function unsubscribe(User $user, string $endpoint): void
     {
-        $user->deletePushSubscription($endpoint);
+        // Dihapus per model, bukan deletePushSubscription() package yang
+        // menghapus lewat query: PushSubscriptionRealtimeObserver perlu event
+        // `deleted` untuk memperbarui menu Pelanggan Notifikasi.
+        foreach ($user->pushSubscriptions()->where('endpoint', $endpoint)->get() as $subscription) {
+            $subscription->delete();
+        }
     }
 }

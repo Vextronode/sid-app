@@ -11,6 +11,7 @@ export const REALTIME_EVENTS = {
   citizenDataSubmissionChanged: '.citizen-data-submission.changed',
   accountRegistrationChanged: '.account-registration.changed',
   profilePhotoRequestChanged: '.profile-photo-request.changed',
+  webPushSubscriberChanged: '.web-push-subscriber.changed',
 } as const
 
 export const realtimeChannels = {
@@ -22,6 +23,8 @@ export const realtimeChannels = {
   citizenDataSubmissionsStaff: 'citizen-data-submissions.staff',
   // private: aktivasi akun dan ganti foto profil (RT, RW, Kadus, Staf SIDUTama).
   areaRequestsStaff: 'area-requests.staff',
+  // private: menu Pelanggan Notifikasi (Staf SIDUTama).
+  webPushSubscribersStaff: 'web-push-subscribers.staff',
   // publik: peringatan bencana, juga untuk pengunjung tanpa login.
   disasterAlerts: 'disaster-alerts',
 }
@@ -29,6 +32,11 @@ export const realtimeChannels = {
 // Satu aksi bisa menyimpan surat beberapa kali (mis. status lalu nomor
 // surat); sinyal yang berdekatan digabung menjadi satu pengambilan ulang.
 export const LETTER_SIGNAL_DEBOUNCE_MS = 300
+
+// Pelanggan Notifikasi: satu langganan mengirim dua sinyal (perangkat lalu
+// labelnya), dan pengumuman ke seluruh warga bisa mengubah status banyak
+// perangkat beruntun; jedanya lebih panjang agar digabung jadi satu.
+export const WEB_PUSH_SIGNAL_DEBOUNCE_MS = 1000
 
 // Bar peringatan publik bisa terbuka di banyak perangkat sekaligus saat
 // bencana; pengambilan ulangnya disebar acak dalam rentang ini supaya

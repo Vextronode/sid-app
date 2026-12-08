@@ -1,12 +1,12 @@
 import { createRef } from 'react'
 import type { ComponentProps } from 'react'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 import { partialFixture, present } from '@/test/fixtures'
 
-import { getFamily } from '../api'
+import { getFamily, getFamilySocioeconomic, saveFamilySocioeconomic } from '../api'
 import FamilyManagementPanel from './FamilyManagementPanel'
 import type { FamilyManagementPanelHandle } from './FamilyManagementPanel'
 
@@ -17,6 +17,8 @@ vi.mock('../api', () => ({
 }))
 
 const mockedGetFamily = vi.mocked(getFamily, { partial: true, deep: true })
+const mockedGetSocioeconomic = vi.mocked(getFamilySocioeconomic, { partial: true, deep: true })
+const mockedSaveSocioeconomic = vi.mocked(saveFamilySocioeconomic, { partial: true, deep: true })
 
 const familyList = partialFixture<ComponentProps<typeof FamilyManagementPanel>['familyList']>({
   families: [
@@ -154,6 +156,102 @@ describe('FamilyManagementPanel', () => {
       ['P', '-', '-'],
     ])
     expect(within(rows[2]).getByTitle('Perempuan')).toBeTruthy()
+  })
+
+  describe('productive assets in the socioeconomic survey', () => {
+    async function openSurvey(productiveAssets: unknown, props = {}) {
+      mockedGetSocioeconomic.mockResolvedValue({
+        data: { data: { water_source: 'pdam', productive_assets: productiveAssets } },
+      })
+      mockedSaveSocioeconomic.mockReset()
+      mockedSaveSocioeconomic.mockResolvedValue({ data: { data: {} } })
+      renderPanel(props)
+      fireEvent.click(screen.getByRole('button', { name: /survei sosio-ekonomi/i }))
+      await screen.findByText('Survei Sosio-Ekonomi')
+    }
+    const save = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+      await waitFor(() => expect(mockedSaveSocioeconomic).toHaveBeenCalledTimes(1))
+
+      return mockedSaveSocioeconomic.mock.calls[0][1] as Record<string, unknown>
+    }
+
+    it('edits the assets row by row instead of as JSON', async () => {
+      await openSurvey({ kendaraan: 'motor' })
+
+      expect(await screen.findByDisplayValue('kendaraan')).toBe(
+        screen.getByRole('combobox', { name: 'Jenis aset 1' }),
+      )
+      expect(screen.queryByText(/JSON/)).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Tambah aset' }))
+      fireEvent.change(screen.getByRole('combobox', { name: 'Jenis aset 2' }), {
+        target: { value: 'Ternak' },
+      })
+      fireEvent.change(screen.getByRole('textbox', { name: 'Keterangan aset 2' }), {
+        target: { value: '2 ekor sapi' },
+      })
+
+      expect((await save()).productive_assets).toEqual({
+        kendaraan: 'motor',
+        Ternak: '2 ekor sapi',
+      })
+    })
+
+    it('keeps untouched assets out of the request so older data stays as it is', async () => {
+      await openSurvey({ sawah: 2 })
+      await screen.findByDisplayValue('sawah')
+
+      fireEvent.change(screen.getByRole('combobox', { name: 'Sumber Air' }), {
+        target: { value: 'sumur' },
+      })
+
+      const payload = await save()
+      expect(payload.water_source).toBe('sumur')
+      expect(payload).not.toHaveProperty('productive_assets')
+    })
+
+    it('clears the assets when every row is removed', async () => {
+      await openSurvey({ kendaraan: 'motor' })
+      await screen.findByDisplayValue('kendaraan')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Hapus aset 1' }))
+      expect(screen.getByText('Belum ada aset produktif yang dicatat.')).toBeTruthy()
+
+      expect((await save()).productive_assets).toBeNull()
+    })
+
+    it('names the problem instead of saving a type listed twice', async () => {
+      await openSurvey({ Ternak: 'sapi' })
+      await screen.findByDisplayValue('Ternak')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Tambah aset' }))
+      fireEvent.change(screen.getByRole('combobox', { name: 'Jenis aset 2' }), {
+        target: { value: 'ternak' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+
+      // Pesannya tampil di modal, dekat tombol Simpan.
+      const modal = screen.getByText('Survei Sosio-Ekonomi').closest('form')!
+      expect((await within(modal).findByRole('alert')).textContent).toBe(
+        'Jenis aset "ternak" tercantum lebih dari sekali.',
+      )
+      expect(mockedSaveSocioeconomic).not.toHaveBeenCalled()
+    })
+
+    it('only shows the assets to readers', async () => {
+      await openSurvey(['sawah'], {
+        canEdit: false,
+        canViewSocioeconomic: true,
+        canViewHistory: false,
+      })
+
+      // Teks biasa, bukan isian terkunci, agar keterangan panjang tetap terbaca.
+      expect(await screen.findByText('sawah')).toBeTruthy()
+      expect(screen.queryByRole('combobox', { name: 'Jenis aset 1' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Tambah aset' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Hapus aset 1' })).toBeNull()
+    })
   })
 
   it('is read-only for Kaur TU & Umum', () => {

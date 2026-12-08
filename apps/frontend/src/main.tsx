@@ -6,6 +6,7 @@ import './index.css'
 import '@/styles/sid-global.css'
 import App from './App'
 import { DialogHost } from '@/components/ui/DialogHost'
+import { HorizontalScrollHints } from '@/components/ui/HorizontalScrollHints'
 import { ToastHost } from '@/components/ui/ToastHost'
 
 const root = document.getElementById('root')
@@ -18,6 +19,7 @@ createRoot(root).render(
       <App />
       <DialogHost />
       <ToastHost />
+      <HorizontalScrollHints />
     </QueryClientProvider>
   </StrictMode>,
 )

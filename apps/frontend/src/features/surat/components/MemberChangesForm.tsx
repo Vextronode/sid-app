@@ -84,7 +84,7 @@ export function MemberChangesForm({ letterId, proposal, onDone }: FulfillmentFor
           </p>
 
           <div className="sid-operator-table-wrapper">
-            <table className="sid-operator-table">
+            <table className="sid-operator-table sid-fulfillment-table">
               <thead>
                 <tr>
                   <th>Data</th>

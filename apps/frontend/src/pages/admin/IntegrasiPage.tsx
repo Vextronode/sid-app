@@ -166,7 +166,10 @@ export default function IntegrasiPage() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
+                {/* Tombol tidak ikut menyusut: deskripsi di kiri yang terlipat, jadi
+                    keduanya tetap sebaris saat sidebar terbuka. Di bawah 900px
+                    toolbar menjadi kolom; di ponsel tombol mengisi barisnya. */}
+                <div className="flex shrink-0 flex-wrap gap-2 max-sm:*:grow">
                   {client.is_active ? (
                     <button
                       type="button"
