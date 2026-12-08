@@ -10,13 +10,17 @@ import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Newspaper } from 'lucide-react'
 
 import { usePublicNews } from '@/features/berita/usePublicNews'
+import { usePublicVillageInfo } from '@/features/info-desa/usePublicVillageInfo'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { PublicPageHead } from '@/components/layout/PublicPageHead'
 import { cardTitleHover, chip, errorBox, metaRow, stateBox } from '@/features/beranda/publicClasses'
+import { formatVillageName } from '@/shared/lib/villageName'
 
 const ITEMS_PER_PAGE = 6
 
-const page = 'bd-container pt-[clamp(32px,20px+3vw,64px)]'
+// Konten dimulai dengan gambar berita utama: jarak dari kepala halaman
+// dibuat lebih rapat daripada halaman publik lain yang dimulai dengan teks.
+const page = 'bd-container pt-[clamp(24px,12px+2vw,40px)]'
 const imageFill = '[&>img]:block [&>img]:size-full [&>img]:object-cover'
 const placeholder = 'flex size-full items-center justify-center text-pb-laut'
 const readMore =
@@ -32,6 +36,11 @@ export function BeritaPage() {
   // ==========================================
 
   const { news, loading, error } = usePublicNews()
+
+  // Nama desa dari data desa (Kelola Profil Desa), bukan teks tetap.
+  const { village } = usePublicVillageInfo()
+  const villageName = formatVillageName(village?.name)
+  const fromVillage = villageName ?? 'desa'
 
   const [safeCurrentPage, setCurrentPage] = useState(1)
 
@@ -78,8 +87,8 @@ export function BeritaPage() {
   // ==========================================
 
   const pageHead = (
-    <PublicPageHead title="Berita Desa Cibenda">
-      <p>Kabar dan informasi terbaru dari Desa Cibenda.</p>
+    <PublicPageHead title={villageName ? `Berita ${villageName}` : 'Berita Desa'}>
+      <p>Kabar dan informasi terbaru dari {fromVillage}.</p>
     </PublicPageHead>
   )
 
@@ -235,14 +244,14 @@ export function BeritaPage() {
         ====================================== */}
 
         <section>
-          <div className="mt-(--pb-section) mb-8 flex flex-wrap items-end justify-between gap-4 border-t border-pb-line pt-8">
+          <div className="mt-[clamp(40px,28px+2.5vw,64px)] mb-8 flex flex-wrap items-end justify-between gap-4 border-t border-pb-line pt-8">
             <div>
               <h2 className="m-0 font-display text-[clamp(22px,18px+0.8vw,28px)] font-bold tracking-[-0.02em]">
                 Semua Berita
               </h2>
 
               <p className="mt-1.5 mb-0 text-base text-pb-muted">
-                Kabar dan pengumuman terbaru dari Desa Cibenda
+                Kabar dan pengumuman terbaru dari {fromVillage}
               </p>
             </div>
 
