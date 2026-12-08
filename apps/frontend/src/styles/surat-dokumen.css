@@ -85,6 +85,19 @@
   transform: rotate(180deg);
 }
 
+/* Ikon pemutar saat unduhan disiapkan (label tombol tetap). */
+.sid-download-spinner {
+  flex-shrink: 0;
+
+  animation: sid-download-spin 0.8s linear infinite;
+}
+
+@keyframes sid-download-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .sid-download-menu {
   position: fixed;
   z-index: 1000;
@@ -165,6 +178,10 @@
   .sid-download-chevron {
     transition: none;
   }
+
+  .sid-download-spinner {
+    animation-duration: 2.4s;
+  }
 }
 
 /* ---------- Tabel daftar surat & tombol aksi baris ---------- */
@@ -231,7 +248,9 @@
   align-items: center;
 }
 
-/* Kolom Aksi selebar grup tombol terlengkap; tombol rata tengah. */
+/* Kolom Aksi selebar grup tombol terlengkap. Tombol rata kiri dan tombol
+   pertama (Detail/Proses) selebar sama, jadi tombolnya sejajar di setiap
+   baris walau hanya sebagian baris yang punya tombol Unduh. */
 .sid-letter-table td.sid-letter-table-actions {
   width: 1%;
 
@@ -239,7 +258,11 @@
 }
 
 .sid-letter-table td.sid-letter-table-actions .sid-row-actions {
-  justify-content: center;
+  justify-content: flex-start;
+}
+
+.sid-letter-table .sid-row-action {
+  min-width: 6.25rem;
 }
 
 .sid-letter-table-number span {
@@ -431,18 +454,34 @@
     font-weight: 500;
   }
 
+  /* Di tabel desktop kolom Aksi dibuat selebar isinya (width: 1%,
+     nowrap). Di kartu nilai itu harus dilepas: sel selebar 1% membuat
+     tombol Detail/Proses/Unduh terdorong keluar kartu dan terpotong. */
   .sid-letter-table tbody td.sid-letter-table-actions {
     grid-template-columns: minmax(0, 1fr);
 
+    width: auto;
     margin-top: 0.25rem;
+
+    white-space: normal;
   }
 
   .sid-letter-table tbody td.sid-letter-table-actions::before {
     display: none;
   }
 
+  .sid-letter-table td.sid-letter-table-actions .sid-row-actions {
+    flex-wrap: wrap;
+  }
+
   .sid-letter-table .sid-row-actions > * {
-    flex: 1;
+    flex: 1 1 8rem;
+  }
+
+  .sid-letter-table .sid-row-actions .sid-row-action,
+  .sid-letter-table .sid-row-actions .sid-download-trigger {
+    width: 100%;
+    height: 2.5rem;
   }
 
   .sid-letter-table tbody td.sid-letter-table-message {
@@ -458,6 +497,9 @@
 
 .sid-dossier-overlay {
   padding: 1.5rem;
+
+  /* Gulir di dalam popup tidak diteruskan ke halaman di belakangnya. */
+  overscroll-behavior: contain;
 }
 
 .sid-dossier {
@@ -572,6 +614,7 @@
 .sid-dossier-document {
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 
   padding: 1.5rem;
 
@@ -644,6 +687,7 @@
 .sid-dossier-panel {
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 
   padding: 0 1.5rem 1.5rem;
 
@@ -687,33 +731,61 @@
   line-height: 1.5;
 }
 
+/* Data label-nilai (pemohon, isian surat, saksi) sebagai tabel dua kolom
+   bergaris: label di kolom kiri berlatar abu-abu, nilai di kanan. */
 .sid-dossier-facts {
-  display: grid;
-  gap: 0.625rem;
-
-  margin: 0;
-}
-
-.sid-dossier-facts > div {
-  display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
-  gap: 0.75rem;
-}
-
-.sid-dossier-facts dt {
-  color: var(--sid-text-muted);
-
-  font-size: 0.8125rem;
-}
-
-.sid-dossier-facts dd {
+  width: 100%;
   margin: 0;
 
-  color: var(--sid-text-primary);
+  border: 1px solid var(--sid-border);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--radius-md);
+
+  overflow: hidden;
 
   font-size: 0.875rem;
+}
+
+.sid-dossier-facts th,
+.sid-dossier-facts td {
+  padding: 0.5625rem 0.75rem;
+
+  border-bottom: 1px solid var(--sid-border);
+
+  text-align: left;
+  vertical-align: top;
+}
+
+.sid-dossier-facts tr:last-child th,
+.sid-dossier-facts tr:last-child td {
+  border-bottom: 0;
+}
+
+.sid-dossier-facts th {
+  width: 38%;
+
+  border-right: 1px solid var(--sid-border);
+
+  background: var(--sid-surface-page);
+  color: var(--sid-text-secondary);
+
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.sid-dossier-facts td {
+  color: var(--sid-text-primary);
+
   line-height: 1.45;
   overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* Isian di dalam sel (mis. ganti saksi) tetap selebar sel. */
+.sid-dossier-facts td form {
+  margin-top: 0.5rem;
 }
 
 .sid-dossier-quote {
@@ -924,7 +996,14 @@
 }
 
 @media (max-width: 900px) {
+  /* Popup layar penuh setinggi area yang benar-benar terlihat (dvh), jadi
+     footer Setuju/Tolak tetap menempel di bawah saat bilah alamat browser
+     muncul atau hilang. Hanya isi di tengah yang bergulir. */
   .sid-dossier-overlay {
+    bottom: auto;
+
+    height: 100vh;
+    height: 100dvh;
     padding: 0;
   }
 
@@ -940,6 +1019,7 @@
     flex-direction: column;
 
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .sid-dossier-panel,
@@ -972,7 +1052,12 @@
   }
 
   .sid-dossier-footer {
-    padding: 0.75rem 1rem;
+    position: relative;
+    z-index: 1;
+
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+
+    box-shadow: 0 -6px 16px -12px rgba(44, 44, 42, 0.35);
   }
 
   .sid-dossier-hint {
@@ -1416,6 +1501,31 @@
 .sid-result-panel > * {
   margin-top: 0;
   margin-bottom: 0;
+}
+
+/* Tabel Terapkan (FulfillmentPanel, MemberChangesForm): semua isi kolom
+   rata tengah dan isian selebar sel. Lebar tabel mengikuti isinya, bukan
+   minimal 900px seperti tabel halaman; di panel sempit tabel digeser
+   menyamping. */
+.sid-operator-table.sid-fulfillment-table {
+  min-width: 0;
+}
+
+.sid-operator-table.sid-fulfillment-table th,
+.sid-operator-table.sid-fulfillment-table td {
+  padding: 0.625rem 0.75rem;
+
+  text-align: center;
+  vertical-align: middle;
+}
+
+.sid-operator-table.sid-fulfillment-table td .sid-input,
+.sid-operator-table.sid-fulfillment-table td .sid-select {
+  width: 100%;
+  min-width: 10rem;
+
+  text-align: center;
+  text-align-last: center;
 }
 
 /* Terapkan perubahan per anggota keluarga (MemberChangesForm). */
