@@ -14,6 +14,7 @@ import {
   requiresKtp,
   useCitizenDataSubmission,
 } from './useCitizenDataSubmission'
+import { toLocalDateString } from '@/shared/lib/localDate'
 
 const STATUS_URL = '/api/public/citizen-data-submissions/status'
 
@@ -104,7 +105,7 @@ function yearsAgo(years: number, dayOffset = 0) {
   date.setFullYear(date.getFullYear() - years)
   date.setDate(date.getDate() + dayOffset)
 
-  return date.toISOString().slice(0, 10)
+  return toLocalDateString(date)
 }
 
 describe('requiresKtp (sama dengan aturan backend)', () => {

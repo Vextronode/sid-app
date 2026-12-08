@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Events\AccountRequestChanged;
 use App\Events\CitizenDataSubmissionChanged;
+use App\Events\WebPushSubscriberChanged;
 use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -14,7 +15,6 @@ use Illuminate\Support\Facades\Broadcast;
 | SPA, middleware di bootstrap/app.php). Event hanya membawa sinyal
 | { type, id }; data tetap diambil lewat endpoint REST beserta aturan
 | aksesnya, jadi channel tidak pernah memuat data warga.
-| Rencana: docs/task/feature/realtime-reverb.md.
 */
 
 // Sinyal milik satu akun: notifikasi baru, perubahan surat yang
@@ -42,6 +42,12 @@ Broadcast::channel(CitizenDataSubmissionChanged::CHANNEL, function (User $user):
 // diambil ulang tetap disaring AreaApprovalRouter sesuai jenjang dan wilayah.
 Broadcast::channel(AccountRequestChanged::CHANNEL, function (User $user): bool {
     return in_array($user->role, [UserRole::Rt->value, UserRole::Rw->value, UserRole::Kadus->value, UserRole::StafSid->value], true);
+});
+
+// Menu Pelanggan Notifikasi: hanya Staf SIDUTama, sama dengan route
+// web-push-subscribers. Hanya id akun pemilik perangkat.
+Broadcast::channel(WebPushSubscriberChanged::CHANNEL, function (User $user): bool {
+    return $user->role === UserRole::StafSid->value;
 });
 
 // `disaster-alerts` adalah channel publik (tanpa otorisasi): bar peringatan

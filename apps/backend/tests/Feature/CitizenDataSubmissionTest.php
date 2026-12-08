@@ -13,6 +13,7 @@ use App\Models\Village;
 use App\Notifications\AccountApprovalNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -436,7 +437,10 @@ class CitizenDataSubmissionTest extends TestCase
         // Pengaju dan pemeriksa diberi tahu kapan pengajuan dihapus.
         $this->postJson('/api/public/citizen-data-submissions/status', ['token' => $tokens[1]])
             ->assertJsonPath('data.status', 'rejected')
-            ->assertJsonPath('data.purge_at', fn (?string $date): bool => $date !== null && now()->addDay()->isSameDay($date));
+            // JSON memuat waktu UTC (...Z); bandingkan sebagai titik waktu, bukan
+            // tanggal kalender, agar tidak meleset di zona waktu aplikasi (WIB).
+            ->assertJsonPath('data.purge_at', fn (?string $date): bool => $date !== null
+                && Carbon::parse($date)->between(now()->addDay()->subMinute(), now()->addDay()->addMinute()));
         $this->postJson('/api/public/citizen-data-submissions/status', ['token' => $tokens[3]])
             ->assertJsonPath('data.purge_at', null);
         $this->actingAs($this->staf)->getJson('/api/citizen-data-submissions?status=rejected')

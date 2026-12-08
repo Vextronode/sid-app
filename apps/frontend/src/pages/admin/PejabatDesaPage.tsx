@@ -43,6 +43,7 @@ import type {
   OfficialPositionType,
 } from '@/features/profil-desa-admin/types'
 import type { Hamlet, Official, Rt, Rw } from '@/types'
+import { todayDate as today } from '@/shared/lib/localDate'
 
 // Nomor RW per id RW, untuk RT yang relasi RW-nya tidak dimuat.
 type RwNumbers = Map<string, string>
@@ -152,8 +153,6 @@ const PHOTO_TYPES = 'image/png,image/jpeg,image/webp'
 
 // Dashboard warga, tujuan Staf SIDUTama setelah menyerahkan jabatannya.
 const WARGA_HOME = '/surat-saya'
-
-const today = () => new Date().toISOString().slice(0, 10)
 
 type PromotionForm = {
   candidate: OfficialCandidate | null

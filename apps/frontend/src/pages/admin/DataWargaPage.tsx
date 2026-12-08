@@ -156,10 +156,10 @@ export default function DataWargaPage() {
   // Log Aktivitas hanya dapat dibuka Staf SIDUTama.
   const canViewHistory = user?.role === 'staf_sid'
   // Sama dengan route backend: hanya Staf SIDUTama dan Kasi Pemerintahan
-  // yang mengubah data penduduk; Kaur TU & Umum membaca saja (termasuk
-  // survei sosio-ekonomi, tanpa mengubah).
+  // yang mengubah data penduduk. Kaur TU & Umum memakai DataWargaReadOnlyPage
+  // (lihat DataWargaAccessPage) dan membuka survei dari sana tanpa mengubah.
   const canManagePopulation = user?.role === 'staf_sid' || user?.role === 'kasi_pemerintahan'
-  const canViewSocioeconomic = canManagePopulation || user?.role === 'kaur_tu_umum'
+  const canViewSocioeconomic = canManagePopulation
   const hasRowActions = canManagePopulation || canViewHistory
   const columnCount = hasRowActions ? 12 : 11
   const [searchParams, setSearchParams] = useSearchParams()

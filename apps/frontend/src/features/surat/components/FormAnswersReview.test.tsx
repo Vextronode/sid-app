@@ -111,10 +111,11 @@ const letter = {
   },
 }
 
+// Rincian tampil sebagai tabel dua kolom: label di <th>, nilai di <td>.
 const valueOf = (label: string) => {
-  const row = screen.getAllByText(label, { selector: 'dt' })[0].closest('div')
+  const row = screen.getAllByText(label, { selector: 'th' })[0].closest('tr')
 
-  return row?.querySelector('dd')?.textContent
+  return row?.querySelector('td')?.textContent
 }
 
 describe('FormAnswersReview', () => {
@@ -142,7 +143,7 @@ describe('FormAnswersReview', () => {
     // Status kawin kosong di data penduduk: jawaban form.
     expect(valueOf('Status Perkawinan')).toBe('Belum Kawin')
     // Isian dari data penduduk tidak diulang sebagai isian terpisah.
-    expect(screen.getAllByText('Agama', { selector: 'dt' })).toHaveLength(1)
+    expect(screen.getAllByText('Agama', { selector: 'th' })).toHaveLength(1)
     expect(valueOf('Tinggi Badan (cm)')).toBe('160')
 
     // Baris berulang dipecah per isian, bukan digabung dengan garis miring.

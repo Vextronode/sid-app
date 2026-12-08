@@ -156,4 +156,43 @@ describe('DataWargaReadOnlyPage', () => {
     expect(await screen.findByText('Daftar Kartu Keluarga (hanya lihat).')).toBeInTheDocument()
     expect(filterNames()).toEqual(['Filter RT'])
   })
+
+  describe('survei sosio-ekonomi', () => {
+    const family = {
+      id: 'family-1',
+      no_kk_masked: '************0001',
+      head_of_family: { name: 'Kepala Rumah' },
+      members_count: 3,
+      family_address: 'Dusun Krajan',
+      family_status: 'aktif',
+    }
+
+    async function openFamilyTab(role: string) {
+      auth.role = role
+      api.getFamilies.mockResolvedValue({
+        data: { data: [family], meta: { total: 1, last_page: 1 } },
+      })
+      renderPage()
+      fireEvent.click(screen.getByRole('tab', { name: 'Kartu Keluarga' }))
+      await screen.findByText('Kepala Rumah')
+    }
+
+    it('lets Kaur TU & Umum view the survey without editing the family', async () => {
+      await openFamilyTab('kaur_tu_umum')
+
+      expect(screen.getByRole('button', { name: 'Lihat survei sosio-ekonomi' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Edit KK' })).not.toBeInTheDocument()
+    })
+
+    it.each(['rt', 'rw', 'kadus', 'kepala_desa', 'sekretaris_desa'])(
+      'hides the survey from %s',
+      async (role) => {
+        await openFamilyTab(role)
+
+        expect(
+          screen.queryByRole('button', { name: /survei sosio-ekonomi/i }),
+        ).not.toBeInTheDocument()
+      },
+    )
+  })
 })

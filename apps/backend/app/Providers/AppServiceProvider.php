@@ -18,6 +18,7 @@ use App\Models\Official;
 use App\Models\OfficialPositionType;
 use App\Models\PersonalAccessToken;
 use App\Models\ProfilePhotoRequest;
+use App\Models\PushSubscription;
 use App\Models\Rt;
 use App\Models\Rw;
 use App\Models\Village;
@@ -29,6 +30,7 @@ use App\Observers\AccountRequestRealtimeObserver;
 use App\Observers\CitizenDataSubmissionRealtimeObserver;
 use App\Observers\LetterRealtimeObserver;
 use App\Observers\PopulationAuditObserver;
+use App\Observers\PushSubscriptionRealtimeObserver;
 use App\Policies\RegionPolicy;
 use App\Support\AuditContext;
 use App\Support\BlindIndex;
@@ -80,7 +82,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Sinyal realtime (Reverb) setiap kali surat berubah, dari service
-        // mana pun; lihat docs/task/feature/realtime-reverb.md.
+        // mana pun.
         Letter::observe(LetterRealtimeObserver::class);
 
         // Antrean pengajuan data penduduk, aktivasi akun, dan ganti foto
@@ -88,6 +90,10 @@ class AppServiceProvider extends ServiceProvider
         CitizenDataSubmission::observe(CitizenDataSubmissionRealtimeObserver::class);
         AccountRegistration::observe(AccountRequestRealtimeObserver::class);
         ProfilePhotoRequest::observe(AccountRequestRealtimeObserver::class);
+
+        // Menu Pelanggan Notifikasi: perangkat berlangganan, berhenti, atau
+        // kedaluwarsa (status setelah push dikirim: RecordWebPushDelivery).
+        PushSubscription::observe(PushSubscriptionRealtimeObserver::class);
 
         // Format id parameter route dicek sebelum query: PostgreSQL melempar
         // error (500) untuk `where id = 'abc'` pada kolom bigint/uuid. Id

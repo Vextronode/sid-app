@@ -25,6 +25,7 @@ import { confirmDialog } from '@/shared/lib/dialog'
 import { notifySuccess } from '@/shared/lib/toast'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { isFormDirty } from '@/shared/lib/isFormDirty'
+import { todayDate as today } from '@/shared/lib/localDate'
 import { getApiErrorMessage } from '@/shared/lib/apiError'
 import type {
   AddOrgMemberPayload,
@@ -79,8 +80,6 @@ const SLOT_LABEL: Record<OrgSlot, string> = {
   wakil_ketua: 'Wakil Ketua',
   anggota: 'Anggota',
 }
-
-const today = () => new Date().toISOString().slice(0, 10)
 
 const formatDate = (value: string | null | undefined) =>
   value

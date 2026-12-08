@@ -36,6 +36,7 @@ import {
 import type { MemberForm } from '@/features/pengajuan-data/hooks/useCitizenDataSubmission'
 import type { Option, SubmissionOptions } from '@/features/pengajuan-data/api'
 import { HAL_DAFTAR, HAL_LOGIN } from '@/lib/constants/routes'
+import { todayDate } from '@/shared/lib/localDate'
 
 type State = ReturnType<typeof useCitizenDataSubmission>
 
@@ -501,7 +502,7 @@ function MemberFields({
             type="date"
             className="sid-login-input"
             value={member.date_of_birth}
-            max={new Date().toISOString().slice(0, 10)}
+            max={todayDate()}
             onChange={(event) => set('date_of_birth')(event.target.value)}
           />
         </Field>

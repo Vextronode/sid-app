@@ -4,9 +4,9 @@
 | Atribut Dokumen | Keterangan |
 |---|---|
 | Kode Dokumen | SID-ARCH-BE-001 |
-| Status | Berlaku (Aktif) - Versi 1.13 |
+| Status | Berlaku (Aktif) - Versi 1.14 |
 | Audiens | Backend Developer, Reviewer, Tech Lead, QA Coordinator |
-| Sifat Dokumen | Keputusan struktural & alasan di baliknya, diselaraskan ke source `apps/backend` per 2026-12-05. Aturan penulisan kode ada di `DEV-CODE-001`. Skema tabel lengkap ada di `TDD-03_Database_Schema.md`. |
+| Sifat Dokumen | Keputusan struktural & alasan di baliknya, diselaraskan ke source `apps/backend` per 2026-12-08. Aturan penulisan kode ada di `DEV-CODE-001`. Skema tabel lengkap ada di `TDD-03_Database_Schema.md`. |
 | Dokumen Induk | `SID-ARCH-SYS-001` (System Architecture) |
 
 > Bila dokumen ini berbeda dengan source, source yang berlaku. Hal yang pernah didokumentasikan tetapi belum ada di source dicatat di `docs/audit-docs/AUDIT_DOCS_BELUM_DIIMPLEMENTASI.md`.
@@ -272,7 +272,7 @@ Client dibuat dan diubah ability-nya hanya lewat artisan `integration:*`; Staf S
 
 ### 7.1 Realtime (Laravel Reverb)
 
-Pengganti polling frontend untuk notifikasi, surat, peringatan bencana, serta antrean pengajuan data penduduk, aktivasi akun, dan ganti foto profil. Rencana dan keputusan: `docs/task/feature/realtime-reverb.md`.
+Pengganti polling frontend untuk notifikasi, surat, peringatan bencana, antrean pengajuan data penduduk, aktivasi akun, dan ganti foto profil, serta daftar Pelanggan Notifikasi.
 
 - **Isi event hanya sinyal** `{ type, id }`. Frontend meng-invalidate cache lalu mengambil ulang lewat endpoint REST yang sudah ada, jadi aturan akses tetap di satu tempat dan data warga (nama, NIK, isi surat) tidak pernah lewat WebSocket.
 - **Pengiriman**: semua event `ShouldBroadcast` (lewat antrean, `sid_worker`) + `ShouldDispatchAfterCommit` + `ShouldRescue`. Reverb yang mati hanya menunda sinyal, tidak menggagalkan aksi pengguna; sinyal tidak mendahului data yang di-commit. `ShouldRescue` menjaga hal yang sama saat broadcast berjalan di dalam request (`QUEUE_CONNECTION=sync`): galatnya hanya dilaporkan ke log. Frontend tetap polling sebagai cadangan.
@@ -284,12 +284,14 @@ Pengganti polling frontend untuk notifikasi, surat, peringatan bencana, serta an
 | `letters.staff` | private | `role !== warga` | `letter.changed` |
 | `citizen-data-submissions.staff` | private | Staf SIDUTama, Kasi Pemerintahan | `citizen-data-submission.changed` |
 | `area-requests.staff` | private | Ketua RT, Ketua RW, Kepala Dusun, Staf SIDUTama | `account-registration.changed`, `profile-photo-request.changed` |
+| `web-push-subscribers.staff` | private | Staf SIDUTama | `web-push-subscriber.changed` |
 | `disaster-alerts` | publik | semua | `disaster-alerts.changed` |
 
 - **`NotificationCreated`**: listener `BroadcastNewDatabaseNotification` pada `NotificationSent` kanal `database` (penerima `User`), tanpa mengubah kelas notifikasi. Notifikasi massal ditandai `App\Notifications\Contracts\BroadcastsInBulk` (`DisasterAlertNotification`) dan dilewati listener; `SendDisasterAlertNotifications` mengirim satu event per kelompok 200 akun (broadcaster memecahnya per 100 channel), bukan satu job per akun.
 - **`LetterChanged`**: `LetterRealtimeObserver` (didaftarkan di `AppServiceProvider`) pada `created`, `deleted`, dan `updated` bila ada kolom berubah selain `updated_at`, `expiry_notified_days`, `snapshot`. Bukan hanya `status`: perpindahan giliran (`current_step_order`) mengubah antrean pejabat tanpa mengubah status. Penulisan `letters` selalu lewat Eloquent (`EloquentOnlyWritesTest`), jadi observer menangkap semua jalur. Penerima: `letters.staff` + akun `submitted_by`.
 - **`CitizenDataSubmissionChanged`**: `CitizenDataSubmissionRealtimeObserver` pada `created`, `deleted`, dan `updated` (selain hanya `updated_at`). Penerima: `citizen-data-submissions.staff`. Pengaju tidak punya akun; statusnya dicek dengan kode + No KK.
 - **`AccountRequestChanged`** (`type` = `account-registration` atau `profile-photo-request`, nama event `{type}.changed`): `AccountRequestRealtimeObserver` pada `AccountRegistration` dan `ProfilePhotoRequest`, kejadian yang sama. Penerima: `area-requests.staff` + akun `user_id` pemilik permintaan (termasuk pendaftar yang belum diverifikasi; `api/broadcasting/auth` ada di `UNVERIFIED_PATHS`). Daftar yang diambil ulang tetap disaring `AreaApprovalRouter`. Perubahan susunan pejabat yang memindahkan permintaan antarjenjang tidak mengirim sinyal; tombol Muat Ulang tetap ada.
+- **`WebPushSubscriberChanged`** (`id` = akun pemilik perangkat): `PushSubscriptionRealtimeObserver` pada `created`, `deleted`, dan `updated` (selain hanya `updated_at`), yaitu saat perangkat berlangganan, memperbarui langganan, berhenti berlangganan, berpindah akun, atau dihapus package karena kedaluwarsa (404/410). Berhenti berlangganan (`PushSubscriptionService::unsubscribe`) menghapus per model, bukan `deletePushSubscription()` package yang menghapus lewat query tanpa event. Hasil kirim push (`last_success_at`/`last_failed_at`) ditulis `RecordWebPushDelivery` lewat query dasar; listener itu mengirim sinyal hanya bila status perangkat berganti (mis. `belum_teruji` → `aktif`, `aktif` → `perlu_dicek`), sehingga pengumuman ke seluruh warga tidak mengirim satu sinyal per push. Penerima: `web-push-subscribers.staff`.
 - **`DisasterAlertsChanged`**: dari `DisasterAlertService` saat peringatan diterima, diperbarui, diakhiri SIGAP, diturunkan, atau ditampilkan lagi. Pembaruan yang diabaikan (basi/sudah diakhiri) dan `prune` tidak mengirim sinyal.
 - **Konfigurasi browser**: `GET /api/realtime/config` (publik, `RealtimeConfigController`) mengembalikan `{ enabled, key, host, port, scheme }`. `enabled` = `BROADCAST_CONNECTION=reverb` dan `REVERB_APP_KEY` terisi; ini saklar mati realtime. `host/port/scheme` dari `REVERB_CLIENT_*` (`config/sid.php`, kosong = origin halaman). Secret tidak pernah dikirim.
 - **Server** (`config/reverb.php`): `REVERB_ALLOWED_ORIGINS` (host halaman, bawaan `*`), client event (whisper) dimatikan (`accept_client_events_from=none`), `REVERB_APP_MAX_CONNECTIONS` (Docker: 900, karena event loop bawaan `stream_select` dibatasi ±1.024 file terbuka).
@@ -364,6 +366,7 @@ Pengganti polling frontend untuk notifikasi, surat, peringatan bencana, serta an
 | 1.1 | - | v5.1 Auth & Approval Flow |
 | 1.2 | 2026-10-06 | v5.2: sosio-ekonomi per KK, pekerjaan baku, stempel desa, upload privat |
 | 1.3 | 2026-10-16 | v5.3: kategori surat & verification_type dihapus; jenis surat data-driven (form_fields, data_action, signature_slots, supporting_template, classification_code); snapshot render; nomor surat per kode klasifikasi; TTD akun & permintaan TTD; lampiran; Terapkan; surat ditahan saat RT kosong; Web Push; jabatan tanpa akun dinamis & foto pejabat; kategori berita; identitas desa & cache halaman publik; register dengan tanggal lahir; paginasi; index performa; Docker |
+| 1.14 | 2026-12-08 | Realtime menu Pelanggan Notifikasi: event `WebPushSubscriberChanged` (channel `web-push-subscribers.staff`, Staf SIDUTama) dari `PushSubscriptionRealtimeObserver` dan `RecordWebPushDelivery` (hanya saat status perangkat berganti); berhenti berlangganan menghapus langganan per model |
 | 1.13 | 2026-12-05 | Sinkron source `dev` e4e9ae35: akses terbatas pendaftar online (`EnsureUserIsActive::UNVERIFIED_PATHS`, `account_unverified`, `account_verification`, ajukan ulang, notifikasi keputusan); pengajuan data penduduk publik (`CitizenDataSubmissionService`, `data_source = pengajuan_online`); penyaring kata kasar dan emoji (`RejectInappropriateContent`, `ContentFilter`); tolak kata sandi lama saat atur ulang; tab Log Aktivitas Lainnya |
 | 1.12 | 2026-12-01 | Data Usaha Warga untuk Kades/Sekdes dan RT/RW/Kepala Dusun, Data CPMI untuk RT/RW/Kepala Dusun, sebatas wilayah (`PopulationScope::areaFor`, `applyThroughCitizen`); realtime antrean pengajuan data penduduk, aktivasi akun, dan ganti foto (`CitizenDataSubmissionChanged`, `AccountRequestChanged`, channel `citizen-data-submissions.staff` dan `area-requests.staff`) |
 | 1.11 | 2026-11-21 | Realtime Laravel Reverb (7.1): channel `App.Models.User.{id}`, `letters.staff`, `disaster-alerts`; event `NotificationCreated` (listener `BroadcastNewDatabaseNotification`, notifikasi massal `BroadcastsInBulk`), `LetterChanged` (`LetterRealtimeObserver`), `DisasterAlertsChanged`; `GET /api/realtime/config`; service `sid_reverb` |

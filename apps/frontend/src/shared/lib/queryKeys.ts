@@ -33,6 +33,11 @@ export const queryKeys = {
     // Grafik pengajuan surat per hari (SuratStatChart); diikuti tanggal dan jenis.
     letterStats: ['dashboard', 'letter-stats'],
   },
+  // Menu Pelanggan Notifikasi (Staf SIDUTama); diikuti filter dan halaman.
+  webPushSubscribers: {
+    all: ['web-push-subscribers'],
+    list: (params: unknown) => ['web-push-subscribers', params],
+  },
   cms: {
     news: ['cms', 'news'],
     regulations: ['cms', 'regulations'],

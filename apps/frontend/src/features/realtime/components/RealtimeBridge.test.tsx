@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { queryKeys } from '@/shared/lib/queryKeys'
 import type { User } from '@/types'
-import { LETTER_SIGNAL_DEBOUNCE_MS, PUBLIC_ALERT_REFRESH_JITTER_MS } from '../constants'
+import {
+  LETTER_SIGNAL_DEBOUNCE_MS,
+  PUBLIC_ALERT_REFRESH_JITTER_MS,
+  WEB_PUSH_SIGNAL_DEBOUNCE_MS,
+} from '../constants'
 import { onRealtimeSignal } from '../realtimeSignals'
 import type { RealtimeSignal } from '../realtimeSignals'
 import { RealtimeBridge } from './RealtimeBridge'
@@ -261,6 +265,44 @@ describe('RealtimeBridge', () => {
 
     expect(isSubscribed('citizen-data-submissions.staff')).toBe(submissions)
     expect(isSubscribed('area-requests.staff')).toBe(areaRequests)
+  })
+
+  it.each([
+    ['staf_sid', true],
+    ['kasi_pemerintahan', false],
+    ['kaur_tu_umum', false],
+    ['kepala_desa', false],
+    ['rt', false],
+    ['warga', false],
+  ])('subscribes %s to the notification subscribers channel: %s', (role, expected) => {
+    auth.user = { ...official, role: role as User['role'] }
+
+    renderBridge()
+
+    expect(isSubscribed('web-push-subscribers.staff')).toBe(expected)
+  })
+
+  it('refreshes the notification subscribers list once for a burst of signals', () => {
+    auth.user = { ...official, role: 'staf_sid' }
+    const { invalidate } = renderBridge()
+    const channel = subscription('web-push-subscribers.staff')
+    const onChange = channel.handlers['.web-push-subscriber.changed']
+
+    expect(channel.scopes).toEqual(['web-push-subscribers'])
+
+    onChange({ id: 'u-1' })
+    act(() => {
+      vi.advanceTimersByTime(WEB_PUSH_SIGNAL_DEBOUNCE_MS - 1)
+    })
+    onChange({ id: 'u-2' })
+    expect(invalidate).not.toHaveBeenCalled()
+
+    act(() => {
+      vi.advanceTimersByTime(WEB_PUSH_SIGNAL_DEBOUNCE_MS)
+    })
+
+    expect(invalidate).toHaveBeenCalledTimes(1)
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.webPushSubscribers.all })
   })
 
   it('never subscribes citizens to the request queues', () => {

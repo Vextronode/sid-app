@@ -7,6 +7,9 @@ import { getFamily, getFamilySocioeconomic, saveFamilySocioeconomic } from '../a
 import type { useFamilyList } from '../hooks/useFamilyList'
 import type { WilayahFilters } from '../hooks/useWilayahFilter'
 import { WilayahFilterSelects } from './WilayahFilterSelects'
+import { ProductiveAssetsField } from './ProductiveAssetsField'
+import { assetRowsFrom, assetsPayload } from '../utils/productiveAssets'
+import type { AssetRow } from '../utils/productiveAssets'
 import { PageNumbers } from '@/components/ui/PageNumbers'
 import { PageSizeSelect } from '@/components/ui/PageSizeSelect'
 import { formatPageRange } from '@/components/ui/pageRange'
@@ -55,14 +58,15 @@ const FAMILY_STATUS_TONE: Record<string, StatusTone> = {
   bubar: 'danger',
 }
 
-// dependents_count: angka dari API atau teks dari input.
+// dependents_count: angka dari API atau teks dari input; productive_assets
+// diisi per baris (lihat ProductiveAssetsField).
 type SocioeconomicForm = {
   household_income_range: string
   house_ownership_status: string
   water_source: string
   electricity_source: string
   dependents_count: number | string
-  productive_assets: string
+  productive_assets: AssetRow[]
 }
 
 const EMPTY_SOCIOECONOMIC: SocioeconomicForm = {
@@ -71,7 +75,7 @@ const EMPTY_SOCIOECONOMIC: SocioeconomicForm = {
   water_source: '',
   electricity_source: '',
   dependents_count: '',
-  productive_assets: '',
+  productive_assets: [],
 }
 
 const fieldStyle = {
@@ -219,9 +223,7 @@ export default function FamilyManagementPanel({
         water_source: result.water_source ?? '',
         electricity_source: result.electricity_source ?? '',
         dependents_count: result.dependents_count ?? '',
-        productive_assets: result.productive_assets
-          ? JSON.stringify(result.productive_assets, null, 2)
-          : '',
+        productive_assets: assetRowsFrom(result.productive_assets),
       }
       setSocioeconomic(loaded)
       setBaseline(loaded)
@@ -258,21 +260,20 @@ export default function FamilyManagementPanel({
   const handleSocioeconomicSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!selectedFamily || !canEdit) return
+    const assets = assetsPayload(socioeconomic.productive_assets)
+    if (assets.error !== undefined) {
+      setMessage(assets.error)
+      return
+    }
+    // Aset dikirim hanya bila barisnya diubah, jadi data lama yang tidak
+    // disentuh tersimpan apa adanya; tanpa baris tersisa, aset dikosongkan.
+    const assetsChanged = isFormDirty(
+      { rows: socioeconomic.productive_assets },
+      { rows: (baseline as SocioeconomicForm | null)?.productive_assets ?? [] },
+    )
     setBusy(true)
     setMessage('')
     try {
-      let productiveAssets = null
-      if (socioeconomic.productive_assets.trim()) {
-        productiveAssets = JSON.parse(socioeconomic.productive_assets)
-        if (
-          !productiveAssets ||
-          Array.isArray(productiveAssets) ||
-          typeof productiveAssets !== 'object'
-        ) {
-          setMessage('Aset produktif harus berupa JSON object.')
-          return
-        }
-      }
       const payload = Object.fromEntries(
         Object.entries({
           household_income_range: socioeconomic.household_income_range,
@@ -283,7 +284,7 @@ export default function FamilyManagementPanel({
             socioeconomic.dependents_count === ''
               ? undefined
               : Number(socioeconomic.dependents_count),
-          productive_assets: socioeconomic.productive_assets.trim() ? productiveAssets : undefined,
+          productive_assets: assetsChanged ? assets.value : undefined,
         }).filter(([, value]) => value !== undefined && value !== ''),
       )
       await saveFamilySocioeconomic(selectedFamily.id, payload)
@@ -760,21 +761,13 @@ export default function FamilyManagementPanel({
                       }
                     />
                   </label>
-                  <label className="sid-form-group">
-                    <span className="sid-form-label">Aset Produktif (JSON object)</span>
-                    <textarea
-                      style={fieldStyle}
-                      rows={4}
-                      value={socioeconomic.productive_assets}
-                      onChange={(event) =>
-                        setSocioeconomic({
-                          ...socioeconomic,
-                          productive_assets: event.target.value,
-                        })
-                      }
-                      placeholder='{"kendaraan":"motor"}'
-                    />
-                  </label>
+                  <ProductiveAssetsField
+                    rows={socioeconomic.productive_assets}
+                    onChange={(rows) =>
+                      setSocioeconomic({ ...socioeconomic, productive_assets: rows })
+                    }
+                    readOnly={socioeconomicReadOnly}
+                  />
                 </fieldset>
               </>
             )}
