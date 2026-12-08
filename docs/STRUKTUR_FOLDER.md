@@ -50,7 +50,8 @@ apps/frontend/
 │   ├── assets/
 │   ├── components/
 │   │   ├── layout/          # MainLayout, OfficialLayout, OperatorDesaLayout, WargaLayout, AppHeader, SiteFooter, ...
-│   │   └── ui/              # Button, Input, StatusBadge, OverdueBadge, SimplePagination, PageLoader
+│   │   └── ui/              # Button, Input, StatusBadge, OverdueBadge, SimplePagination, PageLoader,
+│   │                        # HorizontalScrollHints (penanda gulir menyamping)
 │   ├── constants/           # suratStatus
 │   ├── features/            # kode per domain, mis.:
 │   │   ├── auth/            # contexts/AuthContext, hooks, schemas, services, utils
@@ -68,7 +69,8 @@ apps/frontend/
 │   │   ├── api.ts           # instance axios tunggal (withCredentials, withXSRFToken)
 │   │   └── constants/       # konstanta route
 │   ├── pages/               # halaman publik & warga; pages/admin/ untuk pejabat & operator
-│   ├── shared/lib/          # queryClient, queryKeys, apiError, toast, dialog, villageName, villageMap, api/
+│   ├── shared/lib/          # queryClient, queryKeys, apiError, toast, dialog, villageName, villageMap, localDate, api/
+│   ├── shared/hooks/        # useBodyScrollLock, useConfirmDiscard, useQueryRefresh
 │   ├── styles/              # sid-global.css, public.css, beranda.css
 │   ├── test/                # setup Vitest, fixtures.ts (partialFixture)
 │   └── types/               # tipe domain & API lintas fitur (import dari @/types)

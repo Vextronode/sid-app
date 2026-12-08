@@ -6,6 +6,11 @@ get:
     Push beserta perangkatnya, berpaginasi, plus ringkasan desa di
     `meta.summary`. Pencarian 16 digit dicocokkan ke NIK (lewat `nik_hash`),
     selain itu ke nama/username.
+
+    Realtime: event `web-push-subscriber.changed` di channel
+    `private-web-push-subscribers.staff` menandai daftar ini berubah
+    (perangkat berlangganan, berhenti, kedaluwarsa, atau berganti status);
+    frontend mengambil ulang lewat endpoint ini.
   operationId: listWebPushSubscribers
   security:
     - sanctumCookie: []

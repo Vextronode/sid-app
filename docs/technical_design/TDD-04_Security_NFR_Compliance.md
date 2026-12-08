@@ -5,7 +5,7 @@
 | Atribut Dokumen | Keterangan |
 |---|---|
 | Bagian | 4 dari 5 (+ Appendix) |
-| Status | v5.3 — diselaraskan ke source 2026-12-05 |
+| Status | v5.3 — diselaraskan ke source 2026-12-08 |
 | Cakupan | Keamanan per layer, klasifikasi data & threat modeling, NFR, compliance |
 | Dokumen terkait | `TDD-03_Database_Schema.md` (enkripsi field), `SID-ARCH-BE-001` (S8), OpenAPI Spec v5.3, `docs/audit-docs/AUDIT_DOCS_BELUM_DIIMPLEMENTASI.md` |
 
@@ -27,7 +27,7 @@
 - Pengajuan data penduduk publik (tanpa login): throttle 3/menit dan 10/jam per IP, satu pengajuan menunggu per No KK; NIK yang sudah terdata tetap diterima (jawaban seragam, tahan enumerasi) dan baru ditandai di layar pemeriksa. Status hanya dibuka token klaim (hash disimpan server) atau kode `PD-XXXX-XXXX` + No KK yang cocok (jawaban 404 seragam). Jawaban status tidak memuat NIK atau No KK. Pemeriksa hanya Staf SIDUTama/Kasi Pemerintahan desa itu.
 - API integrasi pihak ketiga (`/api/integrations/v1`): bearer token milik `IntegrationClient` (guard `integration`), ditolak di route internal dan sebaliknya; hak per endpoint lewat Sanctum abilities; 60 request/menit per client; aksi menu Integrasi Staf SIDUTama mewajibkan kata sandi ulang.
 - Session lifetime 120 menit (`SESSION_LIFETIME`), driver database.
-- Realtime (Laravel Reverb): channel private diotorisasi `POST /api/broadcasting/auth` dengan sesi Sanctum + CSRF dan middleware yang sama (`auth:sanctum`, `account.active`, `password.changed`). `App.Models.User.{id}` hanya untuk akun itu (pembanding string, tanpa query), termasuk pendaftar berakses terbatas; `letters.staff` untuk akun non-warga; `citizen-data-submissions.staff` untuk Staf SIDUTama/Kasi Pemerintahan; `area-requests.staff` untuk RT/RW/Kadus/Staf SIDUTama. Channel `disaster-alerts` publik. Frontend meninggalkan channel private saat logout/berganti akun.
+- Realtime (Laravel Reverb): channel private diotorisasi `POST /api/broadcasting/auth` dengan sesi Sanctum + CSRF dan middleware yang sama (`auth:sanctum`, `account.active`, `password.changed`). `App.Models.User.{id}` hanya untuk akun itu (pembanding string, tanpa query), termasuk pendaftar berakses terbatas; `letters.staff` untuk akun non-warga; `citizen-data-submissions.staff` untuk Staf SIDUTama/Kasi Pemerintahan; `area-requests.staff` untuk RT/RW/Kadus/Staf SIDUTama; `web-push-subscribers.staff` hanya untuk Staf SIDUTama. Channel `disaster-alerts` publik. Frontend meninggalkan channel private saat logout/berganti akun.
 - Menyetujui permintaan tanda tangan mewajibkan kata sandi ulang (`current_password`).
 
 **Data in Transit**

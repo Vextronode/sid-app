@@ -15,6 +15,8 @@ post:
       Pemerintahan (pemeriksa pengajuan data penduduk).
     - `private-area-requests.staff`: Ketua RT, Ketua RW, Kepala Dusun, dan
       Staf SIDUTama (pemegang aktivasi akun dan ganti foto profil).
+    - `private-web-push-subscribers.staff`: hanya Staf SIDUTama (pembaca
+      menu Pelanggan Notifikasi).
 
     Channel `disaster-alerts` publik dan tidak melewati endpoint ini.
   operationId: authorizeBroadcastChannel

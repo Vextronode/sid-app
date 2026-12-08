@@ -22,8 +22,9 @@ get:
     permintaan milik akun itu), `private-letters.staff` (`letter.changed`,
     akun non-warga), `private-citizen-data-submissions.staff`
     (`citizen-data-submission.changed`), `private-area-requests.staff`
-    (`account-registration.changed`, `profile-photo-request.changed`), dan
-    `disaster-alerts` publik (`disaster-alerts.changed`). Payload event hanya `{ type, id }`; data
+    (`account-registration.changed`, `profile-photo-request.changed`),
+    `private-web-push-subscribers.staff` (`web-push-subscriber.changed`,
+    Staf SIDUTama), dan `disaster-alerts` publik (`disaster-alerts.changed`). Payload event hanya `{ type, id }`; data
     diambil ulang lewat endpoint REST masing-masing.
   operationId: getRealtimeConfig
   responses:
