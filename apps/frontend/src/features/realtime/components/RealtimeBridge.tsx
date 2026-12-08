@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { QueryClient } from '@tanstack/react-query'
+import type { QueryClient, QueryKey } from '@tanstack/react-query'
 
 import { useAuth } from '@/features/auth/contexts/AuthContext'
 import { queryKeys } from '@/shared/lib/queryKeys'
@@ -8,6 +8,7 @@ import {
   LETTER_SIGNAL_DEBOUNCE_MS,
   PUBLIC_ALERT_REFRESH_JITTER_MS,
   REALTIME_EVENTS,
+  WEB_PUSH_SIGNAL_DEBOUNCE_MS,
   realtimeChannels,
 } from '../constants'
 import { onRealtimeReconnect, subscribeRealtime } from '../realtimeClient'
@@ -17,13 +18,18 @@ import { ALL_REALTIME_SIGNALS, emitRealtimeSignal } from '../realtimeSignals'
 // sama dengan otorisasi channel di backend (routes/channels.php).
 const SUBMISSION_REVIEWER_ROLES = new Set(['staf_sid', 'kasi_pemerintahan'])
 const AREA_REQUEST_ROLES = new Set(['rt', 'rw', 'kadus', 'staf_sid'])
+// Pembaca menu Pelanggan Notifikasi.
+const WEB_PUSH_MONITOR_ROLES = new Set(['staf_sid'])
 
 const emitAccountRegistrations = () => emitRealtimeSignal('account-registrations')
 const emitProfilePhotoRequests = () => emitRealtimeSignal('profile-photo-requests')
 
-// Daftar surat, ringkasan, detail (semua di bawah ['surat']) dan grafik
-// pengajuan per hari, digabung untuk sinyal yang berdekatan.
-function createLetterRefresh(queryClient: QueryClient) {
+// Invalidasi `keys` sekali untuk sinyal yang berdekatan (dalam `delayMs`).
+function createDebouncedRefresh(
+  queryClient: QueryClient,
+  keys: readonly QueryKey[],
+  delayMs: number,
+) {
   let timer: ReturnType<typeof setTimeout> | null = null
 
   const run = () => {
@@ -31,9 +37,8 @@ function createLetterRefresh(queryClient: QueryClient) {
 
     timer = setTimeout(() => {
       timer = null
-      void queryClient.invalidateQueries({ queryKey: queryKeys.surat.all })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.letterStats })
-    }, LETTER_SIGNAL_DEBOUNCE_MS)
+      keys.forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }))
+    }, delayMs)
   }
 
   const cancel = () => {
@@ -43,6 +48,23 @@ function createLetterRefresh(queryClient: QueryClient) {
 
   return { run, cancel }
 }
+
+// Daftar surat, ringkasan, detail (semua di bawah ['surat']) dan grafik
+// pengajuan per hari.
+const createLetterRefresh = (queryClient: QueryClient) =>
+  createDebouncedRefresh(
+    queryClient,
+    [queryKeys.surat.all, queryKeys.dashboard.letterStats],
+    LETTER_SIGNAL_DEBOUNCE_MS,
+  )
+
+// Daftar dan ringkasan menu Pelanggan Notifikasi.
+const createSubscriberRefresh = (queryClient: QueryClient) =>
+  createDebouncedRefresh(
+    queryClient,
+    [queryKeys.webPushSubscribers.all],
+    WEB_PUSH_SIGNAL_DEBOUNCE_MS,
+  )
 
 /**
  * Listener realtime terpusat, dipasang sekali di root (App.tsx). Event dari
@@ -60,6 +82,8 @@ function createLetterRefresh(queryClient: QueryClient) {
  *   jadi event diteruskan sebagai sinyal (realtimeSignals), bukan invalidasi.
  *   Warga pemilik permintaan menerimanya lewat channel akun: sesi diperiksa
  *   ulang (akun disetujui/diblokir, foto profil baru) dan statusnya dimuat ulang.
+ * - `web-push-subscribers.staff` (Staf): perangkat berlangganan, berhenti,
+ *   atau berganti status; daftar Pelanggan Notifikasi diinvalidasi.
  * Channel private ditinggalkan saat logout atau akun berganti.
  */
 export function RealtimeBridge() {
@@ -74,9 +98,12 @@ export function RealtimeBridge() {
   const isOfficial = eligible && user?.role !== 'warga'
   const reviewsSubmissions = isOfficial && SUBMISSION_REVIEWER_ROLES.has(user?.role ?? '')
   const holdsAreaRequests = isOfficial && AREA_REQUEST_ROLES.has(user?.role ?? '')
+  const monitorsWebPush = isOfficial && WEB_PUSH_MONITOR_ROLES.has(user?.role ?? '')
   const letterRefresh = useMemo(() => createLetterRefresh(queryClient), [queryClient])
+  const subscriberRefresh = useMemo(() => createSubscriberRefresh(queryClient), [queryClient])
 
   useEffect(() => () => letterRefresh.cancel(), [letterRefresh])
+  useEffect(() => () => subscriberRefresh.cancel(), [subscriberRefresh])
 
   useEffect(
     () =>
@@ -171,6 +198,16 @@ export function RealtimeBridge() {
       },
     )
   }, [userId, holdsAreaRequests])
+
+  useEffect(() => {
+    if (!userId || !monitorsWebPush) return undefined
+
+    return subscribeRealtime(
+      ['web-push-subscribers'],
+      { type: 'private', name: realtimeChannels.webPushSubscribersStaff },
+      { [REALTIME_EVENTS.webPushSubscriberChanged]: subscriberRefresh.run },
+    )
+  }, [userId, monitorsWebPush, subscriberRefresh])
 
   return null
 }

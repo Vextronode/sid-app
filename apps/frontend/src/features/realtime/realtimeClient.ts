@@ -9,7 +9,6 @@
 // - "Hidup" = WebSocket tersambung DAN channel cakupan itu berhasil
 //   di-subscribe. Selain itu query tetap polling (lihat useLiveRefetchInterval).
 // - Event hanya sinyal; data diambil ulang lewat REST oleh React Query.
-// Rencana: docs/task/feature/realtime-reverb.md
 // ==========================================
 
 import type Echo from 'laravel-echo'
@@ -23,7 +22,12 @@ import type { ChannelAuthorization, RealtimeConfig } from './api'
 // tetapi tiap cakupan dipasok satu channel saja untuk satu akun, dan semua
 // langganan dipasang oleh RealtimeBridge.
 export type RealtimeScope =
-  'notifications' | 'letters' | 'disaster-alerts' | 'citizen-data-submissions' | 'account-requests'
+  | 'notifications'
+  | 'letters'
+  | 'disaster-alerts'
+  | 'citizen-data-submissions'
+  | 'account-requests'
+  | 'web-push-subscribers'
 
 export type RealtimeChannel = {
   type: 'private' | 'public'
