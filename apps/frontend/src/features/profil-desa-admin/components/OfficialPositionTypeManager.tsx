@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Pencil, Power, Trash2 } from 'lucide-react'
 
@@ -32,6 +32,10 @@ const EMPTY_FORM: PositionTypeForm = {
   is_single_occupant: true,
 }
 
+// Galat tampil di dekat asal aksinya: tabel (aktif/nonaktif, hapus) atau
+// form tambah/ubah di bawahnya.
+type ActionError = { message: string; at: 'list' | 'form' }
+
 /**
  * Kelola jenis jabatan desa tanpa akun (Kasi/Kaur/Staf). Jabatan yang punya
  * akun dan peran di aplikasi tidak dikelola dari sini. Jabatan baru langsung
@@ -50,7 +54,9 @@ export default function OfficialPositionTypeManager({
 }: OfficialPositionTypeManagerProps) {
   const [form, setForm] = useState(EMPTY_FORM)
   const [processing, setProcessing] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ActionError | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const labelRef = useRef<HTMLInputElement>(null)
 
   // Isian dianggap berubah bila berbeda dari baris yang sedang diubah
   // (atau dari form kosong saat menambah).
@@ -68,9 +74,13 @@ export default function OfficialPositionTypeManager({
     escapeClose: onClose,
   })
 
-  const run = async (request: () => Promise<unknown>, successMessage: string) => {
+  const run = async (
+    request: () => Promise<unknown>,
+    successMessage: string,
+    at: ActionError['at'],
+  ) => {
     setProcessing(true)
-    setError('')
+    setError(null)
 
     try {
       await request()
@@ -78,11 +88,36 @@ export default function OfficialPositionTypeManager({
       setForm(EMPTY_FORM)
       await onChanged()
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Jenis jabatan gagal disimpan.'))
+      setError({ message: getApiErrorMessage(requestError, 'Jenis jabatan gagal disimpan.'), at })
     } finally {
       setProcessing(false)
     }
   }
+
+  // Form ubah ada di bawah tabel: bawa ke layar dan fokuskan isian nama
+  // supaya terlihat bahwa tombol Ubah bekerja.
+  const startEdit = (type: OfficialPositionType) => {
+    setError(null)
+    setForm({
+      id: type.id,
+      label: type.label,
+      sort_order: String(type.sort_order),
+      is_single_occupant: type.is_single_occupant,
+    })
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    formRef.current?.scrollIntoView?.({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'start',
+    })
+    labelRef.current?.focus({ preventScroll: true })
+  }
+
+  const errorAlert = (at: ActionError['at']) =>
+    error?.at === at && (
+      <p className="sid-admin-alert sid-admin-alert-error" role="alert">
+        {error.message}
+      </p>
+    )
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -99,6 +134,7 @@ export default function OfficialPositionTypeManager({
           ? updateOfficialPositionType(form.id, payload)
           : createOfficialPositionType(payload),
       `Jenis jabatan ${payload.label} berhasil ${form.id ? 'diperbarui' : 'ditambahkan'}.`,
+      'form',
     )
   }
 
@@ -123,6 +159,7 @@ export default function OfficialPositionTypeManager({
     return run(
       () => updateOfficialPositionType(type.id, { is_active: !type.is_active }),
       `Jabatan ${type.label} berhasil ${type.is_active ? 'dinonaktifkan' : 'diaktifkan'}.`,
+      'list',
     )
   }
 
@@ -139,13 +176,14 @@ export default function OfficialPositionTypeManager({
     return run(
       () => deleteOfficialPositionType(type.id),
       `Jenis jabatan ${type.label} berhasil dihapus.`,
+      'list',
     )
   }
 
   return (
     <div className="sid-modal-overlay">
       <div
-        className="sid-modal"
+        className="sid-modal sid-position-type-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="position-type-title"
@@ -158,11 +196,7 @@ export default function OfficialPositionTypeManager({
           {STAF_APP_LABEL}) bersifat tetap.
         </p>
 
-        {error && (
-          <p className="sid-admin-alert sid-admin-alert-error" role="alert">
-            {error}
-          </p>
-        )}
+        {errorAlert('list')}
 
         <div className="sid-operator-table-wrapper">
           <table className="sid-operator-table">
@@ -184,7 +218,7 @@ export default function OfficialPositionTypeManager({
                 </tr>
               ) : (
                 types.map((type) => (
-                  <tr key={type.id}>
+                  <tr key={type.id} className={form.id === type.id ? 'is-editing' : undefined}>
                     <td className="primary-text center">{type.label}</td>
                     <td className="center">{type.sort_order}</td>
                     <td className="center">{type.is_single_occupant ? 'Satu orang' : 'Banyak'}</td>
@@ -201,14 +235,7 @@ export default function OfficialPositionTypeManager({
                           title="Ubah"
                           aria-label={`Ubah ${type.label}`}
                           disabled={processing}
-                          onClick={() =>
-                            setForm({
-                              id: type.id,
-                              label: type.label,
-                              sort_order: String(type.sort_order),
-                              is_single_occupant: type.is_single_occupant,
-                            })
-                          }
+                          onClick={() => startEdit(type)}
                         >
                           <Pencil size={16} />
                         </button>
@@ -241,12 +268,17 @@ export default function OfficialPositionTypeManager({
           </table>
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form
+          ref={formRef}
+          className={`sid-position-type-form${form.id ? ' is-editing' : ''}`}
+          onSubmit={handleSubmit}
+        >
           <h3>{form.id ? 'Ubah Jenis Jabatan' : 'Tambah Jenis Jabatan'}</h3>
 
           <label className="sid-form-group">
             <span className="sid-form-label">Nama jabatan *</span>
             <input
+              ref={labelRef}
               required
               type="text"
               maxLength={100}
@@ -269,7 +301,7 @@ export default function OfficialPositionTypeManager({
             />
           </label>
 
-          <label className="flex items-center gap-2">
+          <label className="sid-position-type-check">
             <input
               type="checkbox"
               checked={form.is_single_occupant}
@@ -278,6 +310,8 @@ export default function OfficialPositionTypeManager({
             />
             <span>Hanya boleh dijabat satu orang</span>
           </label>
+
+          {errorAlert('form')}
 
           <div className="sid-modal-actions">
             <button
