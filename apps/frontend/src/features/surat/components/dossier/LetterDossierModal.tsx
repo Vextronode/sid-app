@@ -15,6 +15,7 @@ import type { Letter } from '@/types'
 
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { OverdueBadge } from '@/components/ui/OverdueBadge'
+import { useBodyScrollLock } from '@/shared/hooks/useBodyScrollLock'
 
 // Bagian surat yang dibaca kepala modal; detail lengkap atau baris daftar.
 type DossierLetter = Pick<Letter, 'letter_number' | 'status' | 'is_overdue'> & {
@@ -51,6 +52,9 @@ export function LetterDossierModal({
   const titleId = useId()
   const closeRef = useRef<HTMLButtonElement>(null)
   const onCloseRef = useRef(onClose)
+
+  // Halaman di belakang tidak ikut bergulir; footer aksi tetap di tempatnya.
+  useBodyScrollLock()
 
   useEffect(() => {
     onCloseRef.current = onClose
