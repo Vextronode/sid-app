@@ -32,6 +32,7 @@ import { RefreshButton } from '@/components/ui/RefreshButton'
 import { useQueryRefresh } from '@/shared/hooks/useQueryRefresh'
 import type { LetterListItem } from '@/types'
 import { apiErrorStatus } from '@/shared/lib/apiError'
+import { todayDate } from '@/shared/lib/localDate'
 
 const EMPTY_EXPORT_MESSAGE = 'Tidak ada data surat untuk diunduh. Unduhan laporan gagal.'
 
@@ -95,7 +96,7 @@ export default function OperatorSuratListPage() {
 
     setExporting(true)
     try {
-      const today = new Date().toISOString().slice(0, 10)
+      const today = todayDate()
       await downloadFile('/api/letters/export', `laporan-surat-${today}.xlsx`, {
         status: STATUS_FILTER_PARAM[filterStatus],
         letter_type_id: filterJenis || undefined,

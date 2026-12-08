@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { todayDate } from '@/shared/lib/localDate'
+
 import { visibleFields } from '../utils/fieldCondition'
 import type { SuratField, SuratFormConfig, SuratFormValues } from '../types'
 
@@ -57,13 +59,7 @@ const requiredTime = (label: string) =>
 const requiredDate = (label: string) =>
   z.string().trim().min(1, `${label} wajib diisi`).date(`${label} tidak valid`)
 
-/** Tanggal hari ini (zona waktu perangkat), format YYYY-MM-DD. */
-export function todayDate() {
-  const now = new Date()
-  const pad = (number: number) => String(number).padStart(2, '0')
-
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
+export { todayDate }
 
 // Isian `past`: tanggal tidak sesudah hari ini; `upcoming`: tidak sebelum
 // hari ini.

@@ -20,6 +20,7 @@ import type {
   SubmissionStatusInfo,
 } from '@/features/pengajuan-data/api'
 import { shrinkImage } from '@/features/pengajuan-data/utils/shrinkImage'
+import { parseLocalDate } from '@/shared/lib/localDate'
 
 const STORAGE_KEY = 'sid_citizen_data_submission_token'
 
@@ -105,7 +106,10 @@ export function requiresKtp(member: MemberForm) {
   if (member.marital_status && member.marital_status !== 'belum_kawin') return true
   if (!member.date_of_birth) return false
 
-  const birth = new Date(member.date_of_birth)
+  // Dibaca sebagai tanggal lokal: `new Date('YYYY-MM-DD')` berarti tengah
+  // malam UTC dan bisa bergeser sehari di zona waktu lain.
+  const birth = parseLocalDate(member.date_of_birth)
+  if (!birth) return false
   const now = new Date()
   let age = now.getFullYear() - birth.getFullYear()
   const beforeBirthday =

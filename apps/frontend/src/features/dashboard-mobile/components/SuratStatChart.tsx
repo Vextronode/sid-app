@@ -5,6 +5,7 @@ import { REALTIME_QUERY_META } from '@/features/realtime/constants'
 import { useLiveRefetchInterval } from '@/features/realtime/hooks/useLiveRefetchInterval'
 import { getLetterTypes } from '@/features/surat/api/letterTypeApi'
 import { queryKeys } from '@/shared/lib/queryKeys'
+import { todayDate } from '@/shared/lib/localDate'
 
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 
@@ -27,7 +28,7 @@ export default function SuratStatChart() {
     staleTime: 5 * 60 * 1000,
   })
 
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10))
+  const [selectedDate, setSelectedDate] = useState(todayDate)
 
   const [letterType, setLetterType] = useState('all')
 
