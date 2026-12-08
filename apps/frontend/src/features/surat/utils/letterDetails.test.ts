@@ -23,7 +23,20 @@ describe('letter details helpers', () => {
   })
 
   it('tracks submission, RT, Kades, and completion as four stages', () => {
-    expect(getLetterTrackingState({ status: SURAT_STATUS.PENDING }).currentStep).toBe(1)
+    // Surat yang menunggu RT sudah lewat tahap Diajukan (sama dengan jalur di
+    // daftar Surat Saya); hanya surat yang menunggu saksi masih di Diajukan.
+    expect(getLetterTrackingState({ status: SURAT_STATUS.PENDING }).currentStep).toBe(2)
+    expect(
+      getLetterTrackingState({ status: SURAT_STATUS.PENDING, awaiting_signatures: true })
+        .currentStep,
+    ).toBe(1)
+    expect(
+      getLetterTrackingState({
+        status: SURAT_STATUS.IN_PROGRESS,
+        current_step_order: 1,
+        current_step: { step_order: 2, approver_position: 'kepala_desa', is_final: true },
+      }).currentStep,
+    ).toBe(3)
     expect(
       getLetterTrackingState({ status: SURAT_STATUS.IN_PROGRESS, current_step_order: 1 })
         .currentStep,

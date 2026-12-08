@@ -9,7 +9,6 @@
 //   pejabat.
 // ==========================================
 
-import { SURAT_STATUS } from '@/constants/suratStatus'
 import { getLatestApprovalForLevel } from '@/features/approval/constants/statusFlow'
 import { getLetterTrackingState } from '@/features/surat/utils/letterDetails'
 import type { LetterTrackingState } from '@/features/surat/utils/letterDetails'
@@ -28,7 +27,10 @@ type TimelineLetter = Partial<
     Letter,
     | 'status'
     | 'current_step_order'
+    | 'current_step'
     | 'rejected_at_step'
+    | 'awaiting_signatures'
+    | 'result_stage'
     | 'approvals'
     | 'submitted_at'
     | 'created_at'
@@ -36,27 +38,6 @@ type TimelineLetter = Partial<
     | 'updated_at'
   >
 >
-
-// Langkah UI 1 = Diajukan; backend step 1 = RT, step 2 = persetujuan final.
-function getDetailedState(surat: TimelineLetter | null | undefined): LetterTrackingState {
-  const currentStepOrder = Number(surat?.current_step_order) || 1
-
-  if (surat?.status === SURAT_STATUS.REJECTED) {
-    const rejectedStep = (Number(surat?.rejected_at_step) || currentStepOrder) + 1
-
-    return { currentStep: rejectedStep, rejectedStep, completed: false }
-  }
-
-  if (surat?.status === SURAT_STATUS.APPROVED) {
-    return { currentStep: STEPS.length, rejectedStep: null, completed: true }
-  }
-
-  return {
-    currentStep: Math.min(Math.max(currentStepOrder + 1, 2), STEPS.length - 1),
-    rejectedStep: null,
-    completed: false,
-  }
-}
 
 function stepState(
   stepNumber: number,
@@ -83,7 +64,9 @@ type FlowTimelineProps = {
 
 export function FlowTimeline({ surat, variant = 'detailed' }: FlowTimelineProps) {
   const generic = variant === 'generic'
-  const state = generic ? getLetterTrackingState(surat) : getDetailedState(surat)
+  // Posisi tahap sama untuk pemohon dan pejabat (dan sama dengan jalur di
+  // daftar Surat Saya); yang berbeda hanya rincian siapa yang memutus.
+  const state = getLetterTrackingState(surat)
   const approvals = surat?.approvals ?? []
 
   return (
