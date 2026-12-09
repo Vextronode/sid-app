@@ -13,7 +13,7 @@ Nama aplikasi yang tampil ke pengguna (judul, `<title>`, manifest PWA, label per
 - **Persetujuan:** alur default **RT → Kepala Desa/Sekretaris Desa (final)**. RW dan Kadus menerima pemberitahuan setelah RT menyetujui; Kasi Pemerintahan / Kaur TU & Umum menerima surat yang sudah final sesuai penugasan jenis suratnya (seluruh jenis surat bawaan A01–A11 ditugaskan ke Kaur TU & Umum). Saat final, sistem menerbitkan nomor surat dan membekukan snapshot render PDF.
 - **Deadline & pengingat:** tiap tahap punya batas waktu; surat yang lewat deadline ditandai overdue, dan scheduler mengirim satu pengingat ke approver `reminder_hours` sebelum deadline.
 - **Masa berlaku surat:** dicap saat final approve dari pengaturan jenis surat. Surat yang kedaluwarsa tetap tampil sebagai riwayat, tetapi pemohon tidak dapat lagi mengunduh atau mem-preview PDF-nya.
-- **Data kependudukan:** warga (termasuk 11 SHDK resmi Disdukcapil serta dokumen & keterangan tambahan untuk Biodata Keluarga: gelar, akta lahir/perkawinan/perceraian, kelainan fisik & mental), Kartu Keluarga, data sosio-ekonomi KK, wilayah Dusun/RW/RT, dan katalog pekerjaan, dengan impor Excel. NIK, No KK, nomor akta, dan keterangan penyandang cacat disimpan terenkripsi. NIK dan No KK dicari lewat blind index berkunci (HMAC-SHA256, kunci `BLIND_INDEX_KEY` terpisah dari `APP_KEY`), sehingga dump database saja tidak cukup untuk menebak NIK. Data Penduduk bisa dicari dengan NIK lengkap, 6 digit kode wilayah, atau 12 digit awal NIK.
+- **Data kependudukan:** warga (termasuk 11 SHDK resmi Disdukcapil serta dokumen & keterangan tambahan untuk Biodata Keluarga: gelar, akta lahir/perkawinan/perceraian, disabilitas & penyakit), Kartu Keluarga, data sosio-ekonomi KK, wilayah Dusun/RW/RT, katalog pekerjaan, dan katalog disabilitas & penyakit, dengan impor Excel. NIK, No KK, nomor akta, dan daftar disabilitas/penyakit warga disimpan terenkripsi. NIK dan No KK dicari lewat blind index berkunci (HMAC-SHA256, kunci `BLIND_INDEX_KEY` terpisah dari `APP_KEY`), sehingga dump database saja tidak cukup untuk menebak NIK. Data Penduduk bisa dicari dengan NIK lengkap, 6 digit kode wilayah, atau 12 digit awal NIK, dan disaring per Dusun/RW/RT, kelompok umur, jenis kelamin, status KK, domisili, status penduduk, perkawinan, pendidikan, pekerjaan, kepemilikan KK, serta disabilitas/penyakit.
 - **Log Aktivitas:** setiap perubahan data warga/KK oleh staf tercatat (nilai lama → baru, data sensitif disamarkan), bersama riwayat status semua surat, dalam satu halaman khusus Staf SIDUTama.
 - **Konten publik:** beranda, profil desa, berita berkategori, peraturan desa, struktur pemerintahan, BPD, LPM/Karang Taruna/PKK, dan informasi jenis surat.
 - **Notifikasi:** in-app (lonceng) dan Web Push (PWA).
@@ -26,7 +26,7 @@ Nama aplikasi yang tampil ke pengguna (judul, `<title>`, manifest PWA, label per
 | RT | Approver tahap pertama untuk warga di wilayahnya |
 | RW / Kadus | Menerima pemberitahuan dan melihat surat di wilayahnya setelah disetujui RT |
 | Kepala Desa / Sekretaris Desa | Approver final |
-| Kasi Pemerintahan / Kaur TU & Umum | Menerima, mengunduh, dan menerapkan perubahan data dari surat yang sudah final sesuai penugasan. Kaur TU & Umum memegang surat keterangan desa (A01–A11); Kasi Pemerintahan memegang Layanan Kependudukan (verifikasi hasil dari Disdukcapil, lalu Terapkan) dan ikut mengelola Data Penduduk & KK seperti Staf SIDUTama; Kaur TU & Umum hanya melihat Data Penduduk & KK. Kasi Pelayanan adalah jabatan tanpa akun |
+| Kasi Pemerintahan / Kaur TU & Umum | Menerima, mengunduh, dan menerapkan perubahan data dari surat yang sudah final sesuai penugasan. Kaur TU & Umum memegang surat keterangan desa (A01–A11); Kasi Pemerintahan memegang Layanan Kependudukan (verifikasi hasil dari Disdukcapil, lalu Terapkan) dan ikut mengelola Data Penduduk & KK, wilayah, Katalog Pekerjaan, serta Katalog Disabilitas & Penyakit seperti Staf SIDUTama; Kaur TU & Umum hanya melihat Data Penduduk & KK. Kasi Pelayanan adalah jabatan tanpa akun |
 | Staf SIDUTama (`staf_sid`) | Mengelola akun, jabatan, data kependudukan, wilayah, konten desa, konfigurasi jenis surat & deadline, serta memantau seluruh surat dan Log Aktivitas. Hanya **satu per desa**; pergantian lewat Rotasi |
 
 ## Arsitektur
@@ -192,6 +192,8 @@ php artisan sid:sync-reference-data
 `migrate:fresh --seed` juga memuat data acuan terbaru, tetapi mengulang data demo dari awal.
 
 Database lokal yang sudah berisi data dan tidak di-reset: setelah menarik migration blind index, atau setelah mengganti `BLIND_INDEX_KEY`/`BLIND_INDEX_PREFIX_BITS`, jalankan `php artisan migrate` lalu `php artisan blind-index:rehash --force` (hentikan server dan worker dulu). Tanpa itu, pencarian NIK/No KK tidak menemukan apa pun.
+
+Setelah menarik migration Katalog Disabilitas & Penyakit, `php artisan migrate` saja cukup: katalog bawaan diisi dan isian "Penyandang Cacat" lama dipindahkan ke katalog (lihat [SETUP](docs/SETUP.md#perbarui-data-acuan-setelah-rilis)).
 
 ### A5. Jalankan
 

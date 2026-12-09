@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\UserRole;
+use App\Support\PopulationScope;
 use Illuminate\Foundation\Http\FormRequest;
 
 class IndexOccupationRequest extends FormRequest
@@ -18,7 +18,7 @@ class IndexOccupationRequest extends FormRequest
 
     /**
      * Semua pengguna boleh membaca katalog untuk isian pekerjaan di form
-     * surat; hanya Staf SID yang melihat pekerjaan nonaktif.
+     * surat; hanya pengelola Data Penduduk yang melihat pekerjaan nonaktif.
      */
     public function authorize(): bool
     {
@@ -27,7 +27,7 @@ class IndexOccupationRequest extends FormRequest
 
     public function includeInactive(): bool
     {
-        return $this->user()?->role === UserRole::StafSid->value && $this->boolean('include_inactive');
+        return PopulationScope::canManage($this->user()) && $this->boolean('include_inactive');
     }
 
     public function rules(): array

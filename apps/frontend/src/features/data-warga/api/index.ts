@@ -14,7 +14,10 @@ import type {
 type Payload = Record<string, unknown>
 type ListParams = Record<string, string | number | undefined>
 
-// params: page, per_page, search (nama), rt_id — diproses di server.
+// params: page, per_page, search (nama/NIK), hamlet_id/rw_id/rt_id, serta
+// filter atribut dari useCitizenFilter (age_min, age_max, gender, family_head,
+// domicile_status, is_active, marital_status, last_education, occupation_id,
+// has_family) — semuanya diproses di server.
 export function getCitizens(params: ListParams = {}) {
   return api.get<CitizenListResponse>('/api/citizens', { params })
 }

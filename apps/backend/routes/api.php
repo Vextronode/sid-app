@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\DisasterAlertController;
 use App\Http\Controllers\Api\FamilyController;
 use App\Http\Controllers\Api\FamilySocioeconomicController;
 use App\Http\Controllers\Api\HamletController;
+use App\Http\Controllers\Api\HealthConditionController;
 use App\Http\Controllers\Api\IdentityController;
 use App\Http\Controllers\Api\InfoPageController;
 use App\Http\Controllers\Api\Integration\AlertController;
@@ -376,15 +377,28 @@ Route::middleware(['auth:sanctum', 'account.active', 'password.changed'])->group
         });
 
     // Daftar pekerjaan aktif juga dipakai pemohon surat untuk isian
-    // bertipe pekerjaan; kelola katalog tetap khusus Staf SID.
+    // bertipe pekerjaan; kelola katalog oleh pengelola Data Penduduk
+    // (Staf SIDUTama dan Kasi Pemerintahan).
     Route::get('/occupations', [OccupationController::class, 'index']);
 
-    Route::middleware(UserRole::middleware(UserRole::StafSid))
+    Route::middleware(UserRole::middleware(...PopulationScope::managerRoles()))
         ->prefix('occupations')
         ->group(function () {
             Route::post('/', [OccupationController::class, 'store']);
             Route::patch('/{id}', [OccupationController::class, 'update'])->whereNumber('id');
             Route::delete('/{id}', [OccupationController::class, 'destroy'])->whereNumber('id');
+        });
+
+    // Katalog Disabilitas & Penyakit: item aktif dibaca pengguna desa (form
+    // warga, filter Data Penduduk); dikelola pengelola Data Penduduk.
+    Route::get('/health-conditions', [HealthConditionController::class, 'index']);
+
+    Route::middleware(UserRole::middleware(...PopulationScope::managerRoles()))
+        ->prefix('health-conditions')
+        ->group(function () {
+            Route::post('/', [HealthConditionController::class, 'store']);
+            Route::patch('/{id}', [HealthConditionController::class, 'update'])->whereNumber('id');
+            Route::delete('/{id}', [HealthConditionController::class, 'destroy'])->whereNumber('id');
         });
 
     /*
@@ -418,7 +432,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'password.changed'])->group
     |----------------------------------------------------------------------
     | Regions: Hamlets / RTs / RWs (UC-20)
     |----------------------------------------------------------------------
-    | Kelola wilayah eksklusif Staf SIDUTama. Daftarnya juga dibaca
+    | Kelola wilayah oleh pengelola Data Penduduk (Staf SIDUTama dan Kasi
+    | Pemerintahan, PopulationScope::managerRoles). Daftarnya juga dibaca
     | pengelola/pembaca Data Penduduk untuk pilihan Dusun -> RW -> RT di
     | form dan filter; RT/RW/Kadus hanya mendapat wilayah dalam cakupannya
     | (PopulationScope).
@@ -429,7 +444,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'password.changed'])->group
         Route::get('/rts', [RtController::class, 'index']);
     });
 
-    Route::middleware(UserRole::middleware(UserRole::StafSid))->group(function () {
+    Route::middleware(UserRole::middleware(...PopulationScope::managerRoles()))->group(function () {
         Route::prefix('hamlets')->group(function () {
             Route::post('/', [HamletController::class, 'store']);
             Route::patch('/{hamlet}', [HamletController::class, 'update']);

@@ -91,6 +91,9 @@ const ProfilePage = lazy(() => import('@/pages/ProfilePage'))
 const DaftarSuratSayaPage = lazy(() => import('@/pages/DaftarSuratSayaPage'))
 const KelolaWilayahPage = lazy(() => import('@/pages/admin/KelolaWilayahPage'))
 const KelolaPekerjaanPage = lazy(() => import('@/pages/admin/KelolaPekerjaanPage'))
+const KelolaDisabilitasPenyakitPage = lazy(
+  () => import('@/pages/admin/KelolaDisabilitasPenyakitPage'),
+)
 const KelolaPeraturanPage = lazy(() => import('@/pages/admin/KelolaPeraturanPage'))
 const KelolaPengumumanPage = lazy(() => import('@/pages/admin/KelolaPengumumanPage'))
 const KelolaHalamanInfoPage = lazy(() => import('@/pages/admin/KelolaHalamanInfoPage'))
@@ -589,6 +592,16 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/kelola-pekerjaan')}>
                     <KelolaPekerjaanPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/kelola-disabilitas-penyakit"
+                element={
+                  <ProtectedRoute
+                    allowedRoles={getOperatorAllowedRoles('/admin/kelola-disabilitas-penyakit')}
+                  >
+                    <KelolaDisabilitasPenyakitPage />
                   </ProtectedRoute>
                 }
               />

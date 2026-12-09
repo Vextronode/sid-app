@@ -45,8 +45,12 @@ export type Citizen = {
   marriage_date: string | null
   divorce_certificate_number: string | null
   divorce_date: string | null
+  // Diturunkan dari health_condition_ids (true bila ada minimal satu).
   has_disorder: boolean
+  // Nama kondisi digabung koma; untuk tampilan/surat.
   disability: string | null
+  health_condition_ids: number[]
+  health_conditions: HealthConditionRef[]
   data_source: string | null
   last_verified_at: IsoDateString | null
   sync_status: string | null
@@ -73,6 +77,20 @@ export type Occupation = {
   sort_order: number
   citizens_count?: number
 }
+
+export type HealthConditionCategory = 'disabilitas' | 'penyakit'
+
+// Katalog Disabilitas & Penyakit (HealthConditionResource).
+export type HealthCondition = {
+  id: number
+  category: HealthConditionCategory
+  name: string
+  is_active: boolean
+  sort_order: number
+  citizens_count?: number
+}
+
+export type HealthConditionRef = Pick<HealthCondition, 'id' | 'category' | 'name'>
 
 export type FamilyMember = {
   id: Uuid

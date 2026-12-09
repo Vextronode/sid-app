@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\ApprovalFlow;
 use App\Models\ApprovalSetting;
 use App\Models\Citizen;
+use App\Models\HealthCondition;
 use App\Models\LetterExpiryReminderSetting;
 use App\Models\LetterType;
 use App\Models\NewsCategory;
@@ -70,6 +71,7 @@ class ReferenceDataSeederTest extends TestCase
             OfficialPositionType::query()->count(),
             NewsCategory::query()->count(),
             Occupation::query()->count(),
+            HealthCondition::query()->count(),
             ApprovalFlow::query()->count(),
             ApprovalSetting::query()->count(),
             LetterExpiryReminderSetting::query()->count(),
@@ -91,6 +93,7 @@ class ReferenceDataSeederTest extends TestCase
 
         $this->assertSame(0, LetterType::query()->count());
         $this->assertSame(0, Occupation::query()->count());
+        $this->assertSame(0, HealthCondition::query()->count());
     }
 
     #[Test]
@@ -123,6 +126,7 @@ class ReferenceDataSeederTest extends TestCase
             OfficialPositionType::class,
             NewsCategory::class,
             Occupation::class,
+            HealthCondition::class,
             ApprovalFlow::class,
             ApprovalSetting::class,
             LetterExpiryReminderSetting::class,

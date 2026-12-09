@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\UserRole;
+use App\Support\PopulationScope;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -11,12 +11,12 @@ class UpdateOccupationRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->role === 'staf_sid';
+        return PopulationScope::canManage($this->user());
     }
 
     protected function failedAuthorization(): void
     {
-        throw new HttpException(403, 'Hanya '.UserRole::stafSidLabel().' yang berwenang.');
+        throw new HttpException(403, 'Hanya '.PopulationScope::managerLabel().' yang berwenang.');
     }
 
     protected function prepareForValidation(): void

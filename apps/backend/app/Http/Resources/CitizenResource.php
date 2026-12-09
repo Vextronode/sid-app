@@ -74,7 +74,15 @@ class CitizenResource extends JsonResource
             'marriage_date' => $this->marriage_date?->toDateString(),
             'divorce_certificate_number' => $document($this->divorce_certificate_number),
             'divorce_date' => $this->divorce_date?->toDateString(),
+            // Kondisi kesehatan dari Katalog Disabilitas & Penyakit;
+            // has_disorder dan disability (nama dipisah koma) diturunkan darinya.
             'has_disorder' => (bool) $this->has_disorder,
+            'health_condition_ids' => $this->health_condition_ids ?? [],
+            'health_conditions' => $this->healthConditionList()->map(fn ($condition) => [
+                'id' => $condition->id,
+                'category' => $condition->category,
+                'name' => $condition->name,
+            ])->values(),
             'disability' => $this->disability,
             'data_source' => $this->data_source,
             'last_verified_at' => $this->last_verified_at,

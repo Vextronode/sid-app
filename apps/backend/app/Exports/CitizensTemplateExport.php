@@ -40,7 +40,7 @@ class CitizensTemplateExport implements Export, WithMultipleSheets
 
     /**
      * Kolom template, urut. choices: daftar tetap (dropdown ketat) atau nama
-     * daftar dari data desa (hamlets/rws/rts/occupations, dropdown peringatan).
+     * daftar dari data desa (hamlets/rws/rts/occupations/healthConditions, dropdown peringatan).
      *
      * @var list<array{header: string, required: bool, format: 'text'|'date'|null, choices: list<string>|string|null, accepts: string, example: string}>
      */
@@ -111,8 +111,8 @@ class CitizensTemplateExport implements Export, WithMultipleSheets
             'accepts' => 'Nomor akta cerai.', 'example' => ''],
         ['header' => 'TANGGAL PERCERAIAN', 'required' => false, 'format' => 'date', 'choices' => null,
             'accepts' => 'Tanggal, mis. 10/10/2020.', 'example' => ''],
-        ['header' => 'DISABILITAS', 'required' => false, 'format' => null, 'choices' => null,
-            'accepts' => 'Jenis disabilitas, mis. Tuna Daksa. Kosongkan bila tidak ada.', 'example' => ''],
+        ['header' => 'DISABILITAS/PENYAKIT', 'required' => false, 'format' => null, 'choices' => 'healthConditions',
+            'accepts' => 'Nama dari Katalog Disabilitas & Penyakit (sheet Daftar Pilihan); lebih dari satu dipisah koma. Kosongkan bila tidak ada.', 'example' => ''],
     ];
 
     /** NIK baris contoh; impor selalu melewati baris dengan NIK ini. */

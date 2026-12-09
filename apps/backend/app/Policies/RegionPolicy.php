@@ -6,6 +6,7 @@ use App\Models\Hamlet;
 use App\Models\Rt;
 use App\Models\Rw;
 use App\Models\User;
+use App\Support\PopulationScope;
 use Illuminate\Auth\Access\Response;
 
 class RegionPolicy
@@ -17,7 +18,7 @@ class RegionPolicy
 
     public function create(User $user): bool
     {
-        return $user->role === 'staf_sid' && $user->is_active && $user->village_id !== null;
+        return PopulationScope::canManage($user) && $user->is_active && $user->village_id !== null;
     }
 
     /**

@@ -262,6 +262,10 @@ paths:
     $ref: 'paths/occupations/occupations.yaml'
   /occupations/{id}:
     $ref: 'paths/occupations/occupation-detail.yaml'
+  /health-conditions:
+    $ref: 'paths/health-conditions/health-conditions.yaml'
+  /health-conditions/{id}:
+    $ref: 'paths/health-conditions/health-condition-detail.yaml'
   /users:
     $ref: 'paths/users/users.yaml'
   /users/{user}:

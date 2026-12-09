@@ -9,6 +9,7 @@ use App\Models\Rt;
 use App\Models\Rw;
 use App\Models\User;
 use App\Models\Village;
+use App\Services\HealthConditionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Testing\File as TestingFile;
 use Illuminate\Http\UploadedFile;
@@ -141,6 +142,9 @@ class CitizenVillageFileImportTest extends TestCase
 
     public function test_status_p_is_left_empty_and_disability_code_becomes_a_label(): void
     {
+        // Kode KPU 1-6 menjadi nama item bawaan Katalog Disabilitas & Penyakit.
+        app(HealthConditionService::class)->seedDefaultsForVillage($this->village);
+
         $this->import($this->villageFile([
             ['3218200101100001', '3218204404550001', 'PARTI', 'CIAMIS', '04|04|1955', 'P', 'P', 'DUSUN PATROL', '001', '001', 6],
         ]))->assertJsonPath('data.success_count', 1);

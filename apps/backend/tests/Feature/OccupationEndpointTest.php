@@ -35,6 +35,26 @@ class OccupationEndpointTest extends TestCase
     }
 
     #[Test]
+    public function kasi_pemerintahan_manages_the_catalog_like_staf_sid(): void
+    {
+        $village = Village::factory()->create();
+        Occupation::factory()->create(['village_id' => $village->id, 'name' => 'Nonaktif', 'is_active' => false]);
+        $kasi = User::factory()->create(['village_id' => $village->id, 'role' => 'kasi_pemerintahan']);
+
+        $id = $this->actingAs($kasi)->postJson('/api/occupations', ['name' => 'Nelayan'])
+            ->assertCreated()
+            ->json('data.id');
+        $this->actingAs($kasi)->patchJson("/api/occupations/{$id}", ['name' => 'Nelayan Tangkap'])->assertOk();
+        $this->actingAs($kasi)->getJson('/api/occupations?include_inactive=true')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+        $this->actingAs($kasi)->deleteJson("/api/occupations/{$id}")->assertSuccessful();
+
+        $kaur = User::factory()->create(['village_id' => $village->id, 'role' => 'kaur_tu_umum']);
+        $this->actingAs($kaur)->postJson('/api/occupations', ['name' => 'Petani'])->assertForbidden();
+    }
+
+    #[Test]
     public function other_roles_read_only_the_active_catalog_of_their_village_for_letter_forms(): void
     {
         $village = Village::factory()->create();

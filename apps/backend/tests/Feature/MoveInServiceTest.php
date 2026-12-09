@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Citizen;
 use App\Models\Family;
+use App\Models\HealthCondition;
 use App\Models\Letter;
 use App\Models\LetterType;
 use App\Models\Occupation;
@@ -55,6 +56,7 @@ class MoveInServiceTest extends TestCase
         $this->travelTo(now()->setDate(2026, 10, 12)->setTime(9, 0));
 
         $this->village = Village::factory()->create(['name' => 'Desa Cibenda', 'district' => 'Parigi', 'regency' => 'Pangandaran']);
+        HealthCondition::factory()->create(['village_id' => $this->village->id, 'category' => 'disabilitas', 'name' => 'Tuna daksa']);
         $this->seed([ApprovalFlowSeeder::class, ServiceLetterTypeSeeder::class]);
         $this->farmer = Occupation::factory()->create(['village_id' => $this->village->id, 'name' => 'Petani']);
 

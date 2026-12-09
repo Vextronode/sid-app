@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Casts\EncryptedIntegerList;
 use App\Exceptions\RecordInUseException;
 use App\Imports\CitizensImport;
 use App\Imports\CitizensWorkbookImport;
@@ -10,12 +11,14 @@ use App\Imports\Support\CitizenImportLayout;
 use App\Imports\Support\XlsxStreamReader;
 use App\Models\Citizen;
 use App\Models\Family;
+use App\Models\HealthCondition;
 use App\Models\Occupation;
 use App\Models\Rt;
 use App\Models\User;
 use App\Repositories\CitizenRepository;
 use App\Repositories\ReferenceRepository;
 use App\Support\AuditContext;
+use App\Support\HealthConditionCatalog;
 use App\Support\PopulationScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -68,6 +71,7 @@ class CitizenService
         $this->guardDuplicateNik($data['nik']);
         $this->guardSingleFamilyHead($data['family_id'] ?? null, $data['family_role'] ?? null);
         $this->guardRelatedRecords($data, $user);
+        $data = $this->healthConditions($data, $user->village_id);
 
         try {
             return DB::transaction(function () use ($data, $user, $dataSource) {
@@ -94,6 +98,7 @@ class CitizenService
         $this->guardCitizenVillage($citizen, $user);
 
         $this->guardRelatedRecords($data, $user, $citizen);
+        $data = $this->healthConditions($data, $citizen->village_id, $citizen);
 
         $familyId = array_key_exists('family_id', $data) ? $data['family_id'] : $citizen->family_id;
         $familyRole = array_key_exists('family_role', $data) ? $data['family_role'] : $citizen->family_role?->value;
@@ -385,6 +390,65 @@ class CitizenService
                 abort(422, 'Data orang tua harus berasal dari desa Anda.');
             }
         }
+    }
+
+    /**
+     * Kondisi kesehatan warga dari salah satu bentuk masukan:
+     *  - health_condition_ids (form Data Penduduk): id Katalog Disabilitas &
+     *    Penyakit desa ini; item nonaktif hanya boleh bila sudah dimiliki;
+     *  - disability (teks, dari isian surat F-1.01): nama item katalog,
+     *    dipisah koma; nama yang tidak dikenal/nonaktif ditolak 422;
+     *  - has_disorder=false saja: kosongkan kondisi.
+     * has_disorder tidak disimpan dari masukan: model menurunkannya dari
+     * daftar kondisi.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function healthConditions(array $data, string $villageId, ?Citizen $citizen = null): array
+    {
+        $clears = array_key_exists('has_disorder', $data) && ! filter_var($data['has_disorder'], FILTER_VALIDATE_BOOLEAN);
+
+        if (array_key_exists('health_condition_ids', $data)) {
+            $ids = EncryptedIntegerList::normalize($data['health_condition_ids']);
+            $owned = $citizen?->health_condition_ids ?? [];
+            $conditions = HealthCondition::query()->where('village_id', $villageId)->whereIn('id', $ids)->get()->keyBy('id');
+
+            foreach ($ids as $id) {
+                $condition = $conditions->get($id);
+
+                if ($condition === null) {
+                    throw ValidationException::withMessages([
+                        'health_condition_ids' => ['Disabilitas/penyakit harus berasal dari katalog desa Anda.'],
+                    ]);
+                }
+
+                if (! $condition->is_active && ! in_array($id, $owned, true)) {
+                    throw ValidationException::withMessages([
+                        'health_condition_ids' => ["Disabilitas/penyakit \"{$condition->name}\" nonaktif dan tidak dapat dipilih."],
+                    ]);
+                }
+            }
+
+            $data['health_condition_ids'] = $ids;
+        } elseif (array_key_exists('disability', $data)) {
+            $resolved = HealthConditionCatalog::resolve($villageId, $clears ? null : $data['disability']);
+            $rejected = [...$resolved['unknown'], ...$resolved['inactive']];
+
+            if ($rejected !== []) {
+                throw ValidationException::withMessages([
+                    'disability' => ['Belum ada (atau nonaktif) di Katalog Disabilitas & Penyakit: '.implode(', ', $rejected).'. Tambahkan atau aktifkan dulu di katalog.'],
+                ]);
+            }
+
+            $data['health_condition_ids'] = $resolved['ids'];
+        } elseif ($clears) {
+            $data['health_condition_ids'] = [];
+        }
+
+        unset($data['disability'], $data['has_disorder']);
+
+        return $data;
     }
 
     private function guardDuplicateNik(string $nik): void

@@ -94,7 +94,9 @@ const FIELD_LABELS: Record<string, string> = {
   divorce_certificate_number: 'No. akta cerai',
   divorce_date: 'Tanggal perceraian',
   has_disorder: 'Kelainan fisik & mental',
+  // Log lama (sebelum katalog); data baru tercatat sebagai health_condition_ids.
   disability: 'Penyandang cacat',
+  health_condition_ids: 'Disabilitas & penyakit',
   is_active: 'Status aktif',
   data_source: 'Sumber data',
   sync_status: 'Status sinkronisasi',

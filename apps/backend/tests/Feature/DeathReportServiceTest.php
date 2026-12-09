@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Citizen;
 use App\Models\Family;
+use App\Models\HealthCondition;
 use App\Models\Letter;
 use App\Models\LetterType;
 use App\Models\Village;
@@ -141,7 +142,7 @@ class DeathReportServiceTest extends TestCase
         $this->applicant['citizen']->update([
             'blood_type' => 'AB', 'father_id' => $this->father['citizen']->id, 'mother_id' => $this->mother->id,
             // Dokumen & keterangan tambahan dari data warga.
-            'title_back' => 'S.Kom.', 'birth_certificate_number' => '3207-LT-03031990-0007', 'has_disorder' => true, 'disability' => 'Tuna rungu',
+            'title_back' => 'S.Kom.', 'birth_certificate_number' => '3207-LT-03031990-0007', 'health_condition_ids' => [HealthCondition::factory()->create(['village_id' => $this->village->id, 'name' => 'Tuna rungu'])->id],
         ]);
         $this->applicant['user']->update(['email' => 'asep@example.test']);
         $letterId = $this->approve([...$this->payload(), 'almarhum' => $this->father['citizen']->id, 'kepala_baru' => $this->mother->id]);

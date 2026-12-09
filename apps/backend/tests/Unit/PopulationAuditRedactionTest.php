@@ -6,6 +6,7 @@ use App\Casts\EncryptedCast;
 use App\Models\Citizen;
 use App\Models\Family;
 use App\Models\FamilySocioeconomic;
+use App\Models\HealthCondition;
 use App\Models\User;
 use App\Services\PopulationAuditService;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
@@ -67,8 +68,7 @@ class PopulationAuditRedactionTest extends TestCase
             'marriage_date' => '2010-02-03',
             'divorce_certificate_number' => 'AC-0001',
             'divorce_date' => '2015-04-05',
-            'has_disorder' => true,
-            'disability' => 'tuna_netra',
+            'health_condition_ids' => [HealthCondition::factory()->create(['village_id' => $family->village_id])->id],
         ]);
         $socioeconomic = FamilySocioeconomic::query()->create([
             'family_id' => $family->id,
@@ -102,7 +102,7 @@ class PopulationAuditRedactionTest extends TestCase
         $json = Activity::query()->pluck('properties')->toJson();
         foreach ([
             '3201011234560001', '3201011234560002', 'Jl. Rahasia', 'Kota Rahasia', '1987-06-05', 'Ayah Rahasia',
-            'Ibu Rahasia', 'Domisili Rahasia', 'AL-0001', 'AL-0002', '2010-02-03', '2015-04-05', 'tuna_netra',
+            'Ibu Rahasia', 'Domisili Rahasia', 'AL-0001', 'AL-0002', '2010-02-03', '2015-04-05',
             '3-5jt', 'sawah_rahasia',
         ] as $secret) {
             $this->assertStringNotContainsString($secret, $json);

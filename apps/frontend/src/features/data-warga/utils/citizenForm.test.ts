@@ -19,7 +19,7 @@ describe('citizenToForm', () => {
         last_education: 'slta',
         marriage_date: '2015-06-01',
         has_disorder: true,
-        disability: 'Tunanetra',
+        health_condition_ids: [3, 5],
       }),
     )
 
@@ -34,8 +34,7 @@ describe('citizenToForm', () => {
       marital_status: 'kawin',
       last_education: 'slta',
       marriage_date: '2015-06-01',
-      has_disorder: true,
-      disability: 'Tunanetra',
+      health_condition_ids: [3, 5],
     })
   })
 

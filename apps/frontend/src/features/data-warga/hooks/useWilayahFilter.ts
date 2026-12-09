@@ -72,6 +72,12 @@ export function useWilayahFilter(onChange?: () => void) {
     onChange?.()
   }
 
+  // Kembali ke Semua Dusun / Semua RW / Semua RT.
+  const reset = () => {
+    setFilters(EMPTY_FILTERS)
+    onChange?.()
+  }
+
   const params = useMemo(
     () => ({
       ...(filters.hamletId ? { hamlet_id: filters.hamletId } : {}),
@@ -112,5 +118,8 @@ export function useWilayahFilter(onChange?: () => void) {
     }
   }, [wilayah, filters.hamletId, filters.rwId])
 
-  return { filters, setFilter, params, ...options }
+  // Jumlah tingkat wilayah yang terisi (bukan "Semua").
+  const activeCount = Object.values(filters).filter(Boolean).length
+
+  return { filters, setFilter, reset, activeCount, params, ...options }
 }

@@ -76,7 +76,7 @@ final class CitizenImportColumns
         'last_education' => ['PENDIDIKAN', 'PENDIDIKAN TERAKHIR', 'PENDIDIKAN DALAM KK', 'IJAZAH TERAKHIR'],
         'marital_status' => ['STS KAWIN', 'STATUS KAWIN', 'STATUS PERKAWINAN', 'STATUS NIKAH'],
         'blood_type' => ['GOLONGAN DARAH', 'GOL DARAH', 'GOL DRH'],
-        'disability' => ['DISABILITAS', 'JENIS DISABILITAS', 'PENYANDANG CACAT', 'KELAINAN FISIK DAN MENTAL'],
+        'disability' => ['DISABILITAS', 'JENIS DISABILITAS', 'PENYANDANG CACAT', 'KELAINAN FISIK DAN MENTAL', 'DISABILITAS PENYAKIT', 'DISABILITAS DAN PENYAKIT', 'PENYAKIT'],
 
         // Dokumen
         'birth_certificate_number' => ['NO AKTA LAHIR', 'NOMOR AKTA KELAHIRAN', 'AKTA KELAHIRAN'],
@@ -120,7 +120,8 @@ final class CitizenImportColumns
         'occupation_id' => 'Pekerjaan',
         'last_education' => 'Pendidikan Terakhir',
         'blood_type' => 'Golongan Darah',
-        'disability' => 'Disabilitas',
+        'disability' => 'Disabilitas/Penyakit',
+        'health_condition_ids' => 'Disabilitas/Penyakit',
         'has_disorder' => 'Memiliki Kelainan',
         'birth_certificate_number' => 'No. Akta Lahir',
         'marriage_certificate_number' => 'No. Akta Kawin',

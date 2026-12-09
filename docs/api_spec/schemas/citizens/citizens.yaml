@@ -9,8 +9,10 @@ Citizen:
     Dokumen & keterangan tambahan untuk F-1.01 (opsional): title_front,
     title_back, birth_certificate_number, marriage_certificate_number,
     marriage_date, divorce_certificate_number, divorce_date, has_disorder,
-    disability. Nomor akta dan disability disimpan terenkripsi (tidak dapat
-    dicari/difilter) dan disamarkan di Log Aktivitas.
+    disability. Nomor akta dan health_condition_ids (Katalog Disabilitas &
+    Penyakit) disimpan terenkripsi (tidak dapat dicari di database) dan
+    disamarkan di Log Aktivitas; has_disorder dan disability diturunkan
+    dari health_condition_ids.
     Setiap warga (lokal maupun pendatang) SELALU punya NIK - tidak ada
     kategori "warga Non-NIK" (SID-ARCH-BE-001 S5.2).
   properties:
@@ -211,13 +213,24 @@ Citizen:
       description: "Tanggal perceraian"
     has_disorder:
       type: boolean
-      default: false
-      description: "Kelainan fisik & mental (F-1.01 kolom 28)"
+      readOnly: true
+      description: "Kelainan fisik & mental (F-1.01 kolom 28). Diturunkan: true bila health_condition_ids berisi."
     disability:
       type: string
       nullable: true
-      example: null
-      description: "Penyandang cacat (F-1.01 kolom 29), terenkripsi; wajib bila has_disorder true, dikosongkan bila false"
+      readOnly: true
+      example: "Disabilitas Fisik, Hipertensi"
+      description: "Penyandang cacat (F-1.01 kolom 29): nama kondisi dari katalog, dipisah koma; null bila tidak ada."
+    health_condition_ids:
+      type: array
+      items:
+        type: integer
+      example: [1, 9]
+      description: "ID Katalog Disabilitas & Penyakit milik warga, terenkripsi (tidak dapat dicari di database)."
+    health_conditions:
+      type: array
+      items:
+        $ref: '../health-conditions/health-conditions.yaml#/HealthConditionRef'
     data_source:
       type: string
       enum: [manual_input_desa, import_excel, dukcapil_sync, pengajuan_online]
@@ -395,15 +408,23 @@ CitizenCreateRequest:
       nullable: true
       example: null
       description: "Tanggal perceraian"
-    has_disorder:
-      type: boolean
-      default: false
-      description: "Kelainan fisik & mental (F-1.01 kolom 28)"
+    health_condition_ids:
+      type: array
+      nullable: true
+      maxItems: 30
+      items:
+        type: integer
+      example: [1, 9]
+      description: "ID Katalog Disabilitas & Penyakit desa (unik). Item nonaktif hanya diterima bila sudah dimiliki warga. Kosong/null = tidak ada kelainan."
     disability:
       type: string
       nullable: true
+      maxLength: 255
       example: null
-      description: "Penyandang cacat (F-1.01 kolom 29), terenkripsi; wajib bila has_disorder true, dikosongkan bila false"
+      description: "Alternatif teks untuk health_condition_ids: nama item katalog dipisah koma; nama yang tidak ada atau nonaktif ditolak 422. Diabaikan bila health_condition_ids dikirim."
+    has_disorder:
+      type: boolean
+      description: "Kompatibilitas: false mengosongkan daftar kondisi; true mewajibkan disability."
 
 CitizenImportResponse:
   type: object
