@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\UserRole;
+use App\Support\PopulationScope;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -14,7 +15,7 @@ class DestroyRwRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->role === 'staf_sid';
+        return PopulationScope::canManage($this->user());
     }
 
     /**

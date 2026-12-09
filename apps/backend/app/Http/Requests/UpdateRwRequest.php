@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Support\AreaNumber;
+use App\Support\PopulationScope;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -14,7 +15,7 @@ class UpdateRwRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->role === 'staf_sid';
+        return PopulationScope::canManage($this->user());
     }
 
     /** Nomor dinormalkan dulu ("1" -> "001") supaya cek unik membandingkan format yang sama. */

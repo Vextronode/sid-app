@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Citizen;
 use App\Models\Family;
+use App\Models\HealthCondition;
 use App\Models\Letter;
 use App\Models\LetterSignature;
 use App\Models\LetterType;
@@ -69,6 +70,7 @@ class FamilyRestructureServiceTest extends TestCase
         $this->travelTo(now()->setDate(2026, 10, 12)->setTime(9, 0));
 
         $this->village = Village::factory()->create(['name' => 'Desa Cibenda', 'district' => 'Parigi', 'regency' => 'Pangandaran']);
+        HealthCondition::factory()->create(['village_id' => $this->village->id, 'category' => 'disabilitas', 'name' => 'Tuna rungu']);
         $this->seed([ApprovalFlowSeeder::class, ServiceLetterTypeSeeder::class]);
         $this->rt = $this->makeNamedArea($this->village, 'Budiasih', '19', '2');
         $this->newArea = $this->makeNamedArea($this->village, 'Cikawung', '3', '1');

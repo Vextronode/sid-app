@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\UserRole;
 use App\Exceptions\RecordInUseException;
 use App\Exceptions\RegionHasActiveCitizensException;
 use App\Models\Hamlet;
@@ -110,8 +109,8 @@ class HamletService
 
     private function villageId(User $user): string
     {
-        if ($user->role !== 'staf_sid' || ! $user->is_active || ! $user->village_id) {
-            abort(403, UserRole::stafSidLabel().' aktif dengan desa yang valid diperlukan.');
+        if (! PopulationScope::canManage($user) || ! $user->is_active || ! $user->village_id) {
+            abort(403, PopulationScope::managerLabel().' aktif dengan desa yang valid diperlukan.');
         }
 
         return $user->village_id;

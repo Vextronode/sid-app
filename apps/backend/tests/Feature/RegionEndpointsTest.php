@@ -471,13 +471,32 @@ class RegionEndpointsTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_kasi_pemerintahan_manages_regions_like_staf_sid(): void
+    {
+        $village = Village::create(['name' => 'Desa Cibenda', 'code' => 'CBD']);
+        $kasi = User::factory()->create(['village_id' => $village->id, 'role' => 'kasi_pemerintahan']);
+
+        $hamletId = $this->actingAs($kasi)->postJson('/api/hamlets', ['name' => 'Dusun Kasi', 'code' => 'KSI'])
+            ->assertCreated()
+            ->json('data.id');
+        $rwId = $this->actingAs($kasi)->postJson('/api/rws', ['hamlet_id' => $hamletId, 'number' => '003'])
+            ->assertCreated()
+            ->json('data.id');
+        $rtId = $this->actingAs($kasi)->postJson('/api/rts', ['rw_id' => $rwId, 'number' => '004'])
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->actingAs($kasi)->patchJson("/api/hamlets/{$hamletId}", ['name' => 'Dusun Kasi Baru'])->assertOk();
+        $this->actingAs($kasi)->deleteJson("/api/rts/{$rtId}")->assertSuccessful();
+    }
+
     public function test_data_penduduk_roles_can_list_regions_but_not_manage_them(): void
     {
         $village = Village::create(['name' => 'Desa Cibenda', 'code' => 'CBD']);
         $hamlet = Hamlet::create(['name' => 'Dusun A', 'code' => 'PTR', 'village_id' => $village->id, 'is_active' => true]);
         $rw = Rw::create(['hamlet_id' => $hamlet->id, 'village_id' => $village->id, 'number' => '001', 'is_active' => true]);
 
-        foreach (['kasi_pemerintahan', 'kaur_tu_umum'] as $role) {
+        foreach (['kaur_tu_umum', 'kepala_desa'] as $role) {
             $user = User::factory()->create(['village_id' => $village->id, 'role' => $role]);
 
             $this->actingAs($user)->getJson('/api/hamlets')->assertOk()->assertJsonPath('data.0.id', $hamlet->id);

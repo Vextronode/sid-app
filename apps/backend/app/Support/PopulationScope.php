@@ -48,6 +48,29 @@ final class PopulationScope
     ) {}
 
     /**
+     * Peran pengelola Data Penduduk: tambah/ubah/impor warga, KK, wilayah,
+     * dan katalog pekerjaan.
+     *
+     * @return list<UserRole>
+     */
+    public static function managerRoles(): array
+    {
+        return [UserRole::StafSid, UserRole::KasiPemerintahan];
+    }
+
+    /** Peran pengguna termasuk pengelola Data Penduduk (status aktif/desa dicek terpisah). */
+    public static function canManage(?User $user): bool
+    {
+        return in_array(UserRole::tryFrom((string) $user?->role), self::managerRoles(), true);
+    }
+
+    /** Label peran pengelola untuk pesan 403. */
+    public static function managerLabel(): string
+    {
+        return UserRole::stafSidLabel().' atau Kasi Pemerintahan';
+    }
+
+    /**
      * Semua peran yang boleh membaca Data Penduduk.
      *
      * @return list<UserRole>

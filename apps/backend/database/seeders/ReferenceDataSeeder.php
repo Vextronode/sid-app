@@ -12,7 +12,8 @@ use Illuminate\Database\Seeder;
  * dipasang (sid:install) dan oleh DemoDataSeeder. Tidak bergantung pada data
  * demo. Bila belum ada desa, tidak ada yang diisi.
  *
- * Katalog di bawah ini (jenis jabatan, kategori berita, pekerjaan) hanya diisi
+ * Katalog di bawah ini (jenis jabatan, kategori berita, pekerjaan,
+ * disabilitas & penyakit) hanya diisi
  * saat pemasangan: setelahnya dikelola desa, termasuk dihapus, jadi tidak
  * ikut sid:sync-reference-data supaya bawaan yang sudah dihapus tidak muncul
  * lagi. Sisanya ada di ReferenceDataSyncSeeder.
@@ -27,6 +28,7 @@ class ReferenceDataSeeder extends Seeder
             OfficialPositionTypeSeeder::class,
             NewsCategorySeeder::class,
             OccupationSeeder::class,
+            HealthConditionSeeder::class,
             ReferenceDataSyncSeeder::class,
         ]);
     }

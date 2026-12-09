@@ -9,6 +9,7 @@ use App\Models\Rw;
 use App\Models\User;
 use App\Repositories\FamilyRepository;
 use App\Services\FamilyService;
+use App\Support\HealthConditionCatalog;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -114,6 +115,53 @@ final class CitizenImportResolver
             $warnings[] = "Pekerjaan \"{$name}\" nonaktif di Katalog Pekerjaan; kolom ini dikosongkan.";
         } else {
             $data['occupation_id'] = $occupation->id;
+        }
+
+        return $data;
+    }
+
+    /**
+     * Teks disabilitas/penyakit (label kode KPU atau nama bebas, dipisah
+     * koma) -> id Katalog Disabilitas & Penyakit. Nama yang tidak dikenal
+     * atau nonaktif dilewati dengan peringatan, seperti pekerjaan. Kolom
+     * "memiliki kelainan" bernilai ya tidak disimpan langsung: Citizen
+     * menurunkannya dari daftar kondisi; bernilai tidak tetap mengosongkan.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<string>  $warnings
+     * @return array<string, mixed>
+     */
+    public function healthConditions(array $data, array &$warnings = []): array
+    {
+        $text = $data['disability'] ?? null;
+        unset($data['disability']);
+
+        $flagged = filter_var($data['has_disorder'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        if ($flagged) {
+            unset($data['has_disorder']);
+        }
+
+        if ($text === null || trim((string) $text) === '') {
+            if ($flagged) {
+                $warnings[] = 'Kolom memiliki kelainan bernilai ya tanpa jenis disabilitas/penyakit; diabaikan.';
+            }
+
+            return $data;
+        }
+
+        $resolved = HealthConditionCatalog::resolve($this->user->village_id, (string) $text);
+
+        foreach ($resolved['unknown'] as $name) {
+            $warnings[] = "Disabilitas/penyakit \"{$name}\" tidak ada di Katalog Disabilitas & Penyakit; dilewati.";
+        }
+
+        foreach ($resolved['inactive'] as $name) {
+            $warnings[] = "Disabilitas/penyakit \"{$name}\" nonaktif di Katalog Disabilitas & Penyakit; dilewati.";
+        }
+
+        if ($resolved['ids'] !== []) {
+            $data['health_condition_ids'] = $resolved['ids'];
         }
 
         return $data;

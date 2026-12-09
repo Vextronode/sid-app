@@ -2,12 +2,12 @@
 
 namespace App\Services;
 
-use App\Enums\UserRole;
 use App\Exceptions\OccupationInUseException;
 use App\Models\Occupation;
 use App\Models\User;
 use App\Models\Village;
 use App\Repositories\OccupationRepository;
+use App\Support\PopulationScope;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -28,8 +28,8 @@ class OccupationService
 
     public function list(User $user, bool $includeInactive = false): Collection
     {
-        // Pemohon surat hanya butuh pekerjaan aktif di desanya.
-        if ($user->role !== 'staf_sid') {
+        // Pemohon surat dan pembaca Data Penduduk hanya butuh pekerjaan aktif di desanya.
+        if (! PopulationScope::canManage($user)) {
             if (! $user->village_id) {
                 throw new HttpException(403, 'Akun belum terhubung ke desa.');
             }
@@ -174,8 +174,8 @@ class OccupationService
 
     private function villageId(User $user): string
     {
-        if ($user->role !== 'staf_sid' || ! $user->is_active || ! $user->village_id) {
-            throw new HttpException(403, UserRole::stafSidLabel().' aktif dengan desa yang valid diperlukan.');
+        if (! PopulationScope::canManage($user) || ! $user->is_active || ! $user->village_id) {
+            throw new HttpException(403, PopulationScope::managerLabel().' aktif dengan desa yang valid diperlukan.');
         }
 
         return $user->village_id;

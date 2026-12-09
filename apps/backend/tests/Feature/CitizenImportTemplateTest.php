@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Exports\CitizensTemplateExport;
 use App\Models\Citizen;
 use App\Models\Hamlet;
+use App\Models\HealthCondition;
 use App\Models\Occupation;
 use App\Models\Rt;
 use App\Models\Rw;
@@ -113,6 +114,9 @@ class CitizenImportTemplateTest extends TestCase
 
     public function test_dropdowns_are_strict_for_fixed_lists_and_follow_village_data(): void
     {
+        HealthCondition::factory()->create(['village_id' => $this->village->id, 'name' => 'Asma', 'category' => 'penyakit']);
+        HealthCondition::factory()->create(['village_id' => $this->village->id, 'name' => 'Lama', 'is_active' => false]);
+
         $spreadsheet = $this->downloadTemplate($this->petugas());
         $sheet = $spreadsheet->getSheetByName(CitizensTemplateExport::DATA_SHEET);
         $validation = fn (string $header) => $sheet->getDataValidation(CitizensTemplateExport::columnOf($header).'3');
@@ -127,6 +131,8 @@ class CitizenImportTemplateTest extends TestCase
         $this->assertSame("'Daftar Pilihan'!\$F\$4:\$F\$5", $validation('RW')->getFormula1());
         // Hanya pekerjaan aktif.
         $this->assertSame("'Daftar Pilihan'!\$G\$4:\$G\$4", $validation('PEKERJAAN')->getFormula1());
+        $this->assertSame(DataValidation::STYLE_WARNING, $validation('DISABILITAS/PENYAKIT')->getErrorStyle());
+        $this->assertSame("'Daftar Pilihan'!\$H\$4:\$H\$4", $validation('DISABILITAS/PENYAKIT')->getFormula1());
 
         // RT mengikuti RW lewat named range per RW.
         $rwColumn = CitizensTemplateExport::columnOf('RW');
@@ -135,12 +141,13 @@ class CitizenImportTemplateTest extends TestCase
 
         $list = $spreadsheet->getSheetByName(CitizensTemplateExport::LIST_SHEET);
         $rangeOf = fn (string $name) => $spreadsheet->getNamedRange($name)?->getRange();
-        $this->assertSame("'Daftar Pilihan'!\$I\$4:\$I\$5", $rangeOf('RW_003'));
-        $this->assertSame("'Daftar Pilihan'!\$J\$4:\$J\$4", $rangeOf('RW_010'));
-        $this->assertSame(['001', '002'], [$list->getCell('I4')->getValue(), $list->getCell('I5')->getValue()]);
+        $this->assertSame("'Daftar Pilihan'!\$J\$4:\$J\$5", $rangeOf('RW_003'));
+        $this->assertSame("'Daftar Pilihan'!\$K\$4:\$K\$4", $rangeOf('RW_010'));
+        $this->assertSame(['001', '002'], [$list->getCell('J4')->getValue(), $list->getCell('J5')->getValue()]);
+        $this->assertSame('Asma', $list->getCell('H4')->getValue());
         $this->assertNull($rangeOf('RW_099'));
 
-        $this->assertStringContainsString('Daftar wilayah dan pekerjaan per', (string) $list->getCell('A1')->getValue());
+        $this->assertStringContainsString('Daftar wilayah, pekerjaan, dan disabilitas/penyakit per', (string) $list->getCell('A1')->getValue());
         $this->assertSame(['Patrol', '003', '002'], [$list->getCell('A5')->getValue(), $list->getCell('B5')->getValue(), $list->getCell('C5')->getValue()]);
     }
 

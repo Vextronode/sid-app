@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\PopulationScope;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -12,7 +13,7 @@ class UpdateHamletRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->role === 'staf_sid';
+        return PopulationScope::canManage($this->user());
     }
 
     /**

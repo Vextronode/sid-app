@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\EncryptedBoolean;
 use App\Casts\EncryptedDate;
+use App\Casts\EncryptedIntegerList;
 use App\Enums\BloodType;
 use App\Enums\DataSource;
 use App\Enums\DomicileStatus;
@@ -13,7 +14,10 @@ use App\Enums\Religion;
 use App\Enums\ResidencyType;
 use App\Enums\SyncStatus;
 use App\Support\BlindIndex;
+use App\Support\HealthConditionCatalog;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -62,7 +66,7 @@ class Citizen extends Model
         'divorce_certificate_number',
         'divorce_date',
         'has_disorder',
-        'disability',
+        'health_condition_ids',
         'data_source',
         'last_verified_at',
         'sync_status',
@@ -80,7 +84,8 @@ class Citizen extends Model
         'birth_certificate_number' => 'encrypted',
         'marriage_certificate_number' => 'encrypted',
         'divorce_certificate_number' => 'encrypted',
-        'disability' => 'encrypted',
+        // Id Katalog Disabilitas & Penyakit (data kesehatan, data pribadi spesifik).
+        'health_condition_ids' => EncryptedIntegerList::class,
         'place_of_birth' => 'encrypted',
         'address' => 'encrypted',
         'father_name_text' => 'encrypted',
@@ -118,13 +123,48 @@ class Citizen extends Model
                 $citizen->hamlet_id = Rt::parentIds($citizen->rt_id)['hamlet_id'];
             }
 
-            // Kolom terenkripsi tidak punya default di database.
-            $citizen->has_disorder ??= false;
-
-            // Jenis cacat hanya tercatat bila ada kelainan fisik & mental.
-            if (! $citizen->has_disorder) {
-                $citizen->disability = null;
+            // Daftar kondisi kosong disimpan null. Tanda kelainan fisik &
+            // mental (F-1.01) selalu diturunkan dari daftar kondisi, jadi
+            // keduanya tidak bisa saling bertentangan.
+            if ($citizen->health_condition_ids === []) {
+                $citizen->health_condition_ids = null;
             }
+
+            $citizen->has_disorder = ! empty($citizen->health_condition_ids);
+
+            if ($citizen->isDirty('health_condition_ids')) {
+                $citizen->unsetRelation('healthConditions');
+            }
+        });
+    }
+
+    /**
+     * Item Katalog Disabilitas & Penyakit milik warga. Daftar id-nya
+     * terenkripsi, jadi bukan relasi database; daftar banyak warga diisi
+     * sekaligus lewat HealthConditionCatalog::load().
+     *
+     * @return Collection<int, HealthCondition>
+     */
+    public function healthConditionList(): Collection
+    {
+        if (! $this->relationLoaded('healthConditions')) {
+            HealthConditionCatalog::load([$this]);
+        }
+
+        return $this->getRelation('healthConditions');
+    }
+
+    /**
+     * Nama kondisi warga dipisah koma, atau null. Pengganti kolom teks lama
+     * `disability` untuk isian surat F-1.01 dan penerapan data surat; nilai
+     * barunya diterjemahkan CitizenService ke health_condition_ids.
+     */
+    protected function disability(): Attribute
+    {
+        return Attribute::get(function (): ?string {
+            $names = $this->healthConditionList()->pluck('name')->implode(', ');
+
+            return $names === '' ? null : $names;
         });
     }
 

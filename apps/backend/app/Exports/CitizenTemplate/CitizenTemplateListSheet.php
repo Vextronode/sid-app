@@ -16,8 +16,8 @@ use PhpOffice\PhpSpreadsheet\NamedRange;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 
 /**
- * Sheet "Daftar Pilihan": acuan wilayah (Dusun - RW - RT) dan pekerjaan
- * aktif desa per tanggal unduh, sekaligus sumber dropdown sheet Data Warga.
+ * Sheet "Daftar Pilihan": acuan wilayah (Dusun - RW - RT), pekerjaan, dan
+ * disabilitas/penyakit aktif desa per tanggal unduh, sekaligus sumber dropdown sheet Data Warga.
  * Tiap RW punya named range (RW_003, ...) berisi RT-nya untuk dropdown RT
  * yang mengikuti RW. Tidak dibaca impor (tidak punya judul NIK + nama).
  */
@@ -33,8 +33,10 @@ final class CitizenTemplateListSheet extends DefaultValueBinder implements FromA
 
     public const OCCUPATION_COLUMN = 'G';
 
+    public const HEALTH_CONDITION_COLUMN = 'H';
+
     /** Kolom pertama daftar RT per RW (satu kolom per RW). */
-    private const FIRST_RT_COLUMN = 9; // I
+    private const FIRST_RT_COLUMN = 10; // J
 
     public function __construct(private readonly CitizenTemplateReference $reference) {}
 
@@ -50,6 +52,7 @@ final class CitizenTemplateListSheet extends DefaultValueBinder implements FromA
             'hamlets' => [self::HAMLET_COLUMN, count($reference->hamlets)],
             'rws' => [self::RW_COLUMN, count($reference->rws)],
             'occupations' => [self::OCCUPATION_COLUMN, count($reference->occupations)],
+            'healthConditions' => [self::HEALTH_CONDITION_COLUMN, count($reference->healthConditions)],
         };
 
         if ($count === 0) {
@@ -75,14 +78,14 @@ final class CitizenTemplateListSheet extends DefaultValueBinder implements FromA
             }
         }
 
-        $header = ['Dusun', 'RW', 'RT', '', 'Daftar Dusun', 'Daftar RW', 'Daftar Pekerjaan', ''];
+        $header = ['Dusun', 'RW', 'RT', '', 'Daftar Dusun', 'Daftar RW', 'Daftar Pekerjaan', 'Daftar Disabilitas/Penyakit', ''];
         foreach ($rwColumns as $rwNumber) {
             $header[] = "RT di RW {$rwNumber}";
         }
 
         $rows = [
-            ['Daftar wilayah dan pekerjaan per '.$reference->generatedAt->format('d/m/Y H:i')
-                .'. Bila ada dusun, RW, RT, atau pekerjaan baru di sistem, unduh ulang template.'],
+            ['Daftar wilayah, pekerjaan, dan disabilitas/penyakit per '.$reference->generatedAt->format('d/m/Y H:i')
+                .'. Bila ada dusun, RW, RT, pekerjaan, atau disabilitas/penyakit baru di sistem, unduh ulang template.'],
             [''],
             $header,
         ];
@@ -92,13 +95,15 @@ final class CitizenTemplateListSheet extends DefaultValueBinder implements FromA
             count($reference->hamlets),
             count($reference->rws),
             count($reference->occupations),
+            count($reference->healthConditions),
             ...array_map('count', array_values($reference->rtsByRw) ?: [[]]),
         );
 
         for ($i = 0; $i < $height; $i++) {
             $row = [
                 $regions[$i][0] ?? '', $regions[$i][1] ?? '', $regions[$i][2] ?? '', '',
-                $reference->hamlets[$i] ?? '', $reference->rws[$i]['number'] ?? '', $reference->occupations[$i] ?? '', '',
+                $reference->hamlets[$i] ?? '', $reference->rws[$i]['number'] ?? '', $reference->occupations[$i] ?? '',
+                $reference->healthConditions[$i] ?? '', '',
             ];
 
             foreach ($rwColumns as $rwNumber) {
@@ -134,7 +139,7 @@ final class CitizenTemplateListSheet extends DefaultValueBinder implements FromA
                 $sheet->getStyle($headerRange)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E8EEF7');
                 $sheet->freezePane('A'.(self::HEADER_ROW + 1));
 
-                foreach (['A' => 18, 'B' => 8, 'C' => 8, 'D' => 3, 'E' => 18, 'F' => 10, 'G' => 28, 'H' => 3] as $column => $width) {
+                foreach (['A' => 18, 'B' => 8, 'C' => 8, 'D' => 3, 'E' => 18, 'F' => 10, 'G' => 28, 'H' => 32, 'I' => 3] as $column => $width) {
                     $sheet->getColumnDimension($column)->setWidth($width);
                 }
 
