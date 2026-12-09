@@ -175,6 +175,7 @@ class CitizensImport implements OnEachRow, SkipsEmptyRows
             $data = CitizenImportValues::normalize($data, $warnings);
             $data = $this->resolver->region($data, $warnings);
             $data = $this->resolver->occupation($data, $warnings);
+            $data = $this->resolver->healthConditions($data, $warnings);
             $validated = Validator::make($data, $this->rules())->validate();
             $noKk = $validated['no_kk'] ?? null;
             unset($validated['no_kk']);

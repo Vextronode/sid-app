@@ -123,7 +123,7 @@ php artisan migrate:fresh --seed
 php artisan storage:link
 ```
 
-> `migrate:fresh` menghapus seluruh tabel beserta datanya. Jangan jalankan pada database yang berisi data yang ingin dipertahankan. Setelah migration di-edit, jalankan ulang `migrate:fresh --seed`.
+> `migrate:fresh` menghapus seluruh tabel beserta datanya. Jangan jalankan pada database yang berisi data yang ingin dipertahankan. Perubahan skema selalu datang sebagai migration baru (migration lama tidak diedit), jadi database yang sudah berisi data cukup diperbarui dengan `php artisan migrate`.
 
 ### Blind index NIK dan No KK
 
@@ -141,7 +141,9 @@ Tanpa rehash, pencarian NIK/No KK tidak menemukan apa pun dan impor bisa mencata
 
 Pencarian di Data Penduduk: teks dicari di nama; angka dicari di NIK, yaitu NIK lengkap (16 digit), 6 digit kode wilayah (kecamatan), atau 12 sampai 15 digit awal. Angka 1-5 dan 7-11 digit ditolak dengan pesan. Pencarian KK dan pelanggan notifikasi tetap memakai nomor lengkap 16 digit.
 
-Seeder development membuat Desa Cibenda dengan 5 dusun asli (Patrol, Sinargalih, Cibenda, Budiasih, Sucen), masing-masing 5 RW dan setiap RW 5 RT. Seeder juga mengisi profil desa (visi, misi, sejarah), perangkat desa lengkap dengan foto, Ketua RW/RT dengan nama acak, 100 warga dalam beberapa KK, 10 berita, jenis jabatan, kategori berita, katalog pekerjaan, alur persetujuan (RT → Kepala Desa), pengaturan deadline, dan jenis surat. Foto perangkat dan berita disalin dari `database/seeders/assets/` ke disk `public`, jadi jalankan `php artisan storage:link` agar foto tampil.
+Filter Data Penduduk: Dusun/RW/RT selalu tampil; kelompok umur, jenis kelamin, status dalam KK, status domisili, status penduduk (bawaan Aktif), perkawinan, pendidikan, pekerjaan, kepemilikan KK, dan disabilitas/penyakit ada di bagian Filter lanjutan. Tanggal lahir dan daftar disabilitas/penyakit warga tersimpan terenkripsi, jadi kedua filter itu dihitung di aplikasi setelah filter lain dijalankan di database. Hasil tetap dibatasi wilayah peran (RT, RW, Kadus).
+
+Seeder development membuat Desa Cibenda dengan 5 dusun asli (Patrol, Sinargalih, Cibenda, Budiasih, Sucen), masing-masing 5 RW dan setiap RW 5 RT. Seeder juga mengisi profil desa (visi, misi, sejarah), perangkat desa lengkap dengan foto, Ketua RW/RT dengan nama acak, 100 warga dalam beberapa KK, 10 berita, jenis jabatan, kategori berita, katalog pekerjaan, katalog disabilitas & penyakit, alur persetujuan (RT → Kepala Desa), pengaturan deadline, dan jenis surat. Foto perangkat dan berita disalin dari `database/seeders/assets/` ke disk `public`, jadi jalankan `php artisan storage:link` agar foto tampil.
 
 Akun demo untuk mencoba setiap role:
 
@@ -175,7 +177,7 @@ Akun dan identitas tersebut hanya untuk development/testing. Seeder demo menolak
 
 Seeder terbagi dua:
 
-- `ReferenceDataSeeder`: data acuan tiap desa yang sudah ada, tidak bergantung pada data demo dan dipakai juga oleh `sid:install`. Isinya katalog yang setelah pemasangan dikelola desa (jenis jabatan, kategori berita, pekerjaan) ditambah `ReferenceDataSyncSeeder`.
+- `ReferenceDataSeeder`: data acuan tiap desa yang sudah ada, tidak bergantung pada data demo dan dipakai juga oleh `sid:install`. Isinya katalog yang setelah pemasangan dikelola desa (jenis jabatan, kategori berita, pekerjaan, disabilitas & penyakit) ditambah `ReferenceDataSyncSeeder`.
 - `ReferenceDataSyncSeeder`: data acuan milik developer yang ikut pembaruan aplikasi (alur persetujuan, setting tahap persetujuan, titik pengingat masa berlaku, jenis surat, slot organisasi desa). Aman diulang: baris baru dibuat dan struktur jenis surat diperbarui, tetapi pengaturan desa tidak ditimpa. Dipakai `sid:sync-reference-data`.
 - `DemoDataSeeder`: Desa Cibenda beserta wilayah, data acuannya (lewat `ReferenceDataSeeder`), warga, perangkat desa, akun demo, dan berita.
 
@@ -214,7 +216,9 @@ php artisan sid:sync-reference-data
 Perintah ini (meminta konfirmasi di production; `--force` untuk eksekusi non-interaktif) menjalankan `ReferenceDataSyncSeeder` dalam satu transaksi dan mencetak kode jenis surat yang baru ditambahkan. Yang **tidak** diubah:
 
 - pengaturan desa: kategori/petugas, masa berlaku, dan status aktif jenis surat; tenggat dan pengingat persetujuan; nyala/mati pengingat masa berlaku;
-- katalog milik desa (jenis jabatan, kategori berita, pekerjaan), supaya bawaan yang sudah dihapus atau dinonaktifkan desa tidak muncul lagi.
+- katalog milik desa (jenis jabatan, kategori berita, pekerjaan, disabilitas & penyakit), supaya bawaan yang sudah dihapus atau dinonaktifkan desa tidak muncul lagi.
+
+Katalog Disabilitas & Penyakit muncul belakangan. Desa yang sudah berjalan sebelum katalog itu ada mendapatkannya lewat `php artisan migrate`, bukan `sid:sync-reference-data`. Migration mengisi katalog bawaan (7 jenis disabilitas, 12 penyakit), lalu memindahkan isian teks "Penyandang Cacat" warga ke katalog: nama yang cocok (tanpa membedakan huruf besar/kecil) dipakai, nama lain ditambahkan sebagai item disabilitas baru. Setelah itu katalog dikelola Staf SIDUTama atau Kasi Pemerintahan dari menu Katalog Disabilitas & Penyakit.
 
 Perubahan bawaan pada kolom milik desa (mis. petugas default sebuah jenis surat) hanya berlaku untuk pemasangan baru; desa yang berjalan mengubahnya sendiri dari menu Alur & Jenis Surat. `db:seed` tidak dipakai di production.
 

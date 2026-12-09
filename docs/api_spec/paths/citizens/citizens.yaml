@@ -16,6 +16,14 @@ get:
     Cakupan pembaca diterapkan sebelum pencarian. Filter wilayah bertingkat
     Dusun/RW/RT; RW dan Dusun dibaca lewat RT warga. Filter yang diisi
     bersamaan digabung dengan AND.
+    Filter umur (`age_min`/`age_max`, tahun penuh per hari ini, zona waktu
+    aplikasi) dihitung di aplikasi karena tanggal lahir tersimpan
+    terenkripsi: filter lain dijalankan di database lebih dulu, lalu tanggal
+    lahir hasilnya didekripsi. Warga yang berulang tahun ke-N hari ini sudah
+    berumur N; warga tanpa tanggal lahir tidak ikut saat filter umur aktif.
+    Filter `health_condition` juga dihitung di aplikasi dengan cara yang sama
+    karena daftar kondisi warga tersimpan terenkripsi.
+    Tanpa param `is_active`, warga aktif dan nonaktif sama-sama tampil.
     Respons ResourceCollection berpaginasi: `data`, `total` (jumlah seluruh
     hasil), serta `links`/`meta` paginator Laravel.
   operationId: listCitizens
@@ -61,6 +69,86 @@ get:
       required: false
       schema:
         type: integer
+    - name: age_min
+      in: query
+      required: false
+      description: Umur minimal (inklusif), tahun penuh. `age_min=17` = 17 tahun ke atas.
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 150
+    - name: age_max
+      in: query
+      required: false
+      description: |
+        Umur maksimal (inklusif), tahun penuh. `age_max=16` = di bawah 17
+        tahun. Bila `age_min` juga diisi, harus >= `age_min` (422 pada
+        `errors.age_max`).
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 150
+    - name: gender
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [L, P]
+    - name: family_head
+      in: query
+      required: false
+      description: |
+        `1` = kepala keluarga; `0` = anggota KK selain kepala (warga yang
+        belum masuk KK tidak ikut).
+      schema:
+        type: boolean
+    - name: domicile_status
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [menetap, merantau_dalam_negeri, merantau_luar_negeri, tki]
+    - name: is_active
+      in: query
+      required: false
+      description: '`1` = penduduk aktif; `0` = nonaktif (mis. pindah/meninggal lewat surat).'
+      schema:
+        type: boolean
+    - name: marital_status
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [belum_kawin, kawin, kawin_belum_tercatat, cerai_hidup, cerai_hidup_belum_tercatat, cerai_mati]
+    - name: last_education
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [tidak_sekolah, sd, smp, sma, diploma, s1, s2, s3]
+    - name: occupation_id
+      in: query
+      required: false
+      description: ID pekerjaan (master pekerjaan desa).
+      schema:
+        type: integer
+    - name: has_family
+      in: query
+      required: false
+      description: '`1` = sudah masuk KK; `0` = belum masuk KK mana pun.'
+      schema:
+        type: boolean
+    - name: health_condition
+      in: query
+      required: false
+      description: >-
+        Katalog Disabilitas & Penyakit: `any` = punya minimal satu kondisi;
+        `none` = tidak punya kondisi; angka = ID item katalog (warga yang
+        memiliki item itu, di antara kondisi lainnya).
+      schema:
+        type: string
+        pattern: '^(any|none|[1-9][0-9]{0,9})$'
+        example: any
     - name: page
       in: query
       required: false
@@ -114,7 +202,9 @@ post:
     origin_region. Dokumen & keterangan tambahan F-1.01 (opsional):
     title_front, title_back, birth_certificate_number,
     marriage_certificate_number, marriage_date, divorce_certificate_number,
-    divorce_date, has_disorder, disability (wajib bila has_disorder).
+    divorce_date, health_condition_ids (ID Katalog Disabilitas & Penyakit
+    desa). `disability` berupa teks (dipisah koma) masih diterima dan
+    dicocokkan ke katalog; nama yang tidak ada/nonaktif ditolak 422.
   operationId: createCitizen
   security:
     - sanctumCookie: []

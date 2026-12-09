@@ -4,6 +4,7 @@ namespace Tests\Feature\Console;
 
 use App\Models\Citizen;
 use App\Models\Hamlet;
+use App\Models\HealthCondition;
 use App\Models\LetterType;
 use App\Models\NewsCategory;
 use App\Models\Occupation;
@@ -37,7 +38,7 @@ class SidInstallCommandTest extends TestCase
         $this->assertSame('Sukabumi', $village->regency);
         $this->assertNull($village->province);
 
-        foreach ([OfficialPositionType::class, NewsCategory::class, Occupation::class, LetterType::class, VillageOrgPosition::class] as $model) {
+        foreach ([OfficialPositionType::class, NewsCategory::class, Occupation::class, HealthCondition::class, LetterType::class, VillageOrgPosition::class] as $model) {
             $this->assertTrue($model::query()->where('village_id', $village->id)->exists(), "{$model} belum terisi.");
         }
 

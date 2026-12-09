@@ -9732,6 +9732,97 @@
   grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
 }
 
+/* Filter atribut Data Penduduk (CitizenFilterPanel), di bawah baris pencarian. */
+.citizen-filter-panel {
+  display: grid;
+  gap: 0.75rem;
+
+  margin-top: 1rem;
+}
+
+.sid-operator-filter-grid.citizen-filter-grid {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}
+
+.citizen-filter-age-range > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  color: var(--sid-text-muted);
+}
+
+.citizen-filter-age-range input {
+  width: 100%;
+  min-width: 0;
+  height: 2.625rem;
+  padding: 0.625rem 0.75rem;
+
+  border: 1px solid var(--sid-border);
+  border-radius: var(--sid-radius-control);
+  outline: none;
+
+  background: var(--sid-surface-card);
+  color: var(--sid-text-secondary);
+
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+
+.citizen-filter-age-range input:focus {
+  border-color: var(--sid-primary);
+
+  box-shadow: 0 0 0 2px rgba(24, 95, 165, 0.1);
+}
+
+.citizen-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+
+  font-size: 0.8125rem;
+}
+
+.citizen-filter-link {
+  padding: 0;
+
+  border: 0;
+
+  background: none;
+  color: var(--sid-primary);
+
+  font: inherit;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.citizen-filter-link:hover {
+  text-decoration: underline;
+}
+
+.citizen-filter-count {
+  color: var(--sid-text-muted);
+}
+
+.citizen-filter-reset.sid-button {
+  flex: 0 0 auto;
+
+  margin-left: auto;
+  padding: 0.5rem 0.875rem;
+}
+
+.citizen-filter-reset.sid-button:disabled {
+  opacity: 0.5;
+
+  cursor: not-allowed;
+}
+
+.citizen-filter-reset.sid-button:disabled:hover {
+  background: transparent;
+}
+
 /* ==========================================
    DELETE MODAL
    ========================================== */
@@ -23546,6 +23637,53 @@ button.sid-operator-profile {
 
 .sid-admin-form-details .sid-admin-form-grid {
   margin-top: 1rem;
+}
+
+/* Pilihan Disabilitas & Penyakit di form warga. */
+.health-condition-picker {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--sid-border);
+  border-radius: var(--sid-radius-control);
+  background: var(--sid-surface-card);
+}
+
+.health-condition-picker legend {
+  padding: 0 0.25rem;
+  color: var(--sid-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.health-condition-picker-title {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--sid-text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.health-condition-picker-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.35rem 1rem;
+}
+
+.health-condition-picker-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  color: var(--sid-text-primary);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.health-condition-picker-option input {
+  margin-top: 0.2rem;
+  accent-color: var(--sid-primary);
 }
 
 .sid-admin-alert {

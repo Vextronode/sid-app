@@ -13,6 +13,7 @@ import { usePageSize } from '@/components/ui/usePageSize'
 import { useDebouncedValue } from '@/features/surat/hooks/useSuratListQuery'
 import type { Citizen, Id } from '@/types'
 import { useWilayahFilter } from './useWilayahFilter'
+import { useCitizenFilter } from './useCitizenFilter'
 import { getApiErrorMessage } from '@/shared/lib/apiError'
 
 type CitizenPayload = Record<string, unknown>
@@ -81,8 +82,20 @@ export function useWargaList() {
   const [pageSize, setPageSizeState] = usePageSize('data-penduduk')
   const [totalItems, setTotalItems] = useState(0)
   // Filter bertingkat Dusun -> RW -> RT; mengubahnya kembali ke halaman 1.
-  const { filters, setFilter, params, hamletOptions, rwOptions, rtOptions, wilayahOptions } =
-    useWilayahFilter(() => setCurrentPage(1))
+  const {
+    filters,
+    setFilter,
+    reset: resetWilayah,
+    activeCount: wilayahActiveCount,
+    params,
+    hamletOptions,
+    rwOptions,
+    rtOptions,
+    wilayahOptions,
+  } = useWilayahFilter(() => setCurrentPage(1))
+  // Filter umur, jenis kelamin, status KK/domisili/penduduk, dan lanjutan.
+  const citizenFilter = useCitizenFilter(() => setCurrentPage(1))
+  const citizenParams = citizenFilter.params
 
   const debouncedSearch = useDebouncedValue(search.trim())
 
@@ -97,6 +110,7 @@ export function useWargaList() {
         per_page: pageSize,
         ...(debouncedSearch ? { search: debouncedSearch } : {}),
         ...params,
+        ...citizenParams,
       })
 
       setCitizens(response.data?.data ?? [])
@@ -107,7 +121,7 @@ export function useWargaList() {
     } finally {
       setLoading(false)
     }
-  }, [currentPage, pageSize, debouncedSearch, params])
+  }, [currentPage, pageSize, debouncedSearch, params, citizenParams])
 
   useEffect(() => {
     loadData()
@@ -186,10 +200,13 @@ export function useWargaList() {
 
     filters,
     setFilter,
+    resetWilayah,
+    wilayahActiveCount,
     hamletOptions,
     rwOptions,
     rtOptions,
     wilayahOptions,
+    citizenFilter,
 
     currentPage,
     setCurrentPage,

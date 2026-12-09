@@ -6,6 +6,8 @@ import { CitizenSearchField } from '@/features/data-warga/components/CitizenSear
 import { nikSearchError } from '@/features/data-warga/nikSearch'
 import FamilyManagementPanel from '@/features/data-warga/components/FamilyManagementPanel'
 import { WilayahFilterSelects } from '@/features/data-warga/components/WilayahFilterSelects'
+import { CitizenFilterPanel } from '@/features/data-warga/components/CitizenFilterPanel'
+import { useCitizenFilter } from '@/features/data-warga/hooks/useCitizenFilter'
 import { useFamilyList } from '@/features/data-warga/hooks/useFamilyList'
 import { useWilayahFilter, wilayahFilterLevels } from '@/features/data-warga/hooks/useWilayahFilter'
 import { useDebouncedValue } from '@/features/surat/hooks/useSuratListQuery'
@@ -61,6 +63,9 @@ export default function DataWargaReadOnlyPage() {
   // Filter bertingkat Dusun -> RW -> RT; mengubahnya kembali ke halaman 1.
   const wilayahFilter = useWilayahFilter(() => setPage(1))
   const { params: wilayahParams } = wilayahFilter
+  // Filter umur, jenis kelamin, status KK/domisili/penduduk, dan lanjutan.
+  const citizenFilter = useCitizenFilter(() => setPage(1))
+  const { params: citizenParams } = citizenFilter
   // Dinaikkan tombol Refresh untuk memuat ulang halaman warga yang sama.
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -74,7 +79,13 @@ export default function DataWargaReadOnlyPage() {
 
     let active = true
 
-    getCitizens({ page, per_page: pageSize, ...(search ? { search } : {}), ...wilayahParams })
+    getCitizens({
+      page,
+      per_page: pageSize,
+      ...(search ? { search } : {}),
+      ...wilayahParams,
+      ...citizenParams,
+    })
       .then((response) => {
         if (!active) return
 
@@ -92,7 +103,7 @@ export default function DataWargaReadOnlyPage() {
     return () => {
       active = false
     }
-  }, [page, pageSize, search, wilayahParams, reloadKey])
+  }, [page, pageSize, search, wilayahParams, citizenParams, reloadKey])
 
   const refreshCitizens = () => {
     setLoading(true)
@@ -177,6 +188,12 @@ export default function DataWargaReadOnlyPage() {
 
                 <WilayahFilterSelects {...wilayahFilter} levels={filterLevels} />
               </form>
+
+              <CitizenFilterPanel
+                {...citizenFilter}
+                wilayahActiveCount={wilayahFilter.activeCount}
+                onResetWilayah={wilayahFilter.reset}
+              />
             </div>
 
             <div className="sid-operator-table-card">
@@ -212,7 +229,9 @@ export default function DataWargaReadOnlyPage() {
                     ) : data.length === 0 ? (
                       <tr>
                         <td colSpan={10} className="empty">
-                          Tidak ada data warga.
+                          {citizenFilter.activeCount + wilayahFilter.activeCount > 0
+                            ? 'Tidak ada warga yang cocok dengan filter.'
+                            : 'Tidak ada data warga.'}
                         </td>
                       </tr>
                     ) : (

@@ -49,7 +49,10 @@ describe('OperatorDesaLayout role regression', () => {
       // mendapat menu pengelolaan milik Staf SIDUTama.
       expect(screen.getByRole('link', { name: 'Data Penduduk' })).toBeTruthy()
       expect(screen.queryByRole('link', { name: 'Manajemen Akun' })).toBeNull()
-      expect(screen.queryByRole('link', { name: 'Kelola Wilayah' })).toBeNull()
+      // Master Data Penduduk (wilayah, katalog pekerjaan) juga dikelola Kasi.
+      const masterLink = screen.queryByRole('link', { name: 'Kelola Wilayah' })
+      if (role === 'kasi_pemerintahan') expect(masterLink).toBeTruthy()
+      else expect(masterLink).toBeNull()
       expect(screen.queryByRole('link', { name: 'Alur & Jenis Surat' })).toBeNull()
       expect(screen.queryByRole('link', { name: 'Log Aktivitas' })).toBeNull()
 

@@ -34,7 +34,8 @@ class CitizenEncryptionTest extends TestCase
         'marriage_date' => '2010-02-03',
         'divorce_date' => '2015-04-05',
         'current_domicile' => 'Bandung',
-        'has_disorder' => true,
+        // Id Katalog Disabilitas & Penyakit; has_disorder diturunkan darinya.
+        'health_condition_ids' => [1, 3],
     ];
 
     public function test_citizen_columns_are_stored_as_ciphertext_and_read_back_typed(): void
@@ -43,21 +44,21 @@ class CitizenEncryptionTest extends TestCase
         $raw = (array) DB::table('citizens')->where('id', $citizen->id)->first();
 
         foreach (self::CITIZEN_VALUES as $column => $value) {
-            $plain = is_bool($value) ? ($value ? '1' : '0') : $value;
+            $plain = is_array($value) ? (string) json_encode($value) : $value;
 
             $this->assertNotSame($plain, $raw[$column], "citizens.{$column} masih plaintext");
             $this->assertSame($plain, Crypt::decryptString($raw[$column]), "citizens.{$column}");
-
-            if (! is_bool($value)) {
-                $this->assertStringNotContainsString($plain, $raw[$column]);
-            }
+            $this->assertStringNotContainsString($plain, $raw[$column]);
         }
+
+        $this->assertSame('1', Crypt::decryptString($raw['has_disorder']));
 
         $fresh = $citizen->fresh();
         $this->assertInstanceOf(Carbon::class, $fresh->date_of_birth);
         $this->assertSame('1987-06-05', $fresh->date_of_birth->toDateString());
         $this->assertSame('2010-02-03', $fresh->marriage_date->toDateString());
         $this->assertTrue($fresh->has_disorder);
+        $this->assertSame([1, 3], $fresh->health_condition_ids);
         $this->assertSame('Jl. Merdeka No. 10', $fresh->address);
         $this->assertSame('Siti Rahmah', $fresh->mother_name_text);
     }

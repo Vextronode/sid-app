@@ -15,6 +15,10 @@ vi.mock('@/features/data-warga/components/FamilyManagementPanel', () => ({
 vi.mock('@/features/pekerjaan/api', () => ({
   getOccupations: () => Promise.resolve({ data: { data: [] } }),
 }))
+vi.mock('@/features/disabilitas-penyakit/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/disabilitas-penyakit/api')>()),
+  getHealthConditions: () => Promise.resolve({ data: { data: [] } }),
+}))
 vi.mock('@/features/data-warga/hooks/useFamilyList', () => ({
   useFamilyList: () => ({ options: [], reload: vi.fn() }),
 }))
@@ -28,9 +32,32 @@ vi.mock('@/features/data-warga/hooks/useWargaList', () => ({
     setSearch: list.setSearch,
     filters: { hamletId: '', rwId: '', rtId: '' },
     setFilter: vi.fn(),
+    resetWilayah: vi.fn(),
+    wilayahActiveCount: 0,
     hamletOptions: [],
     rwOptions: [],
     rtOptions: [],
+    citizenFilter: {
+      filters: {
+        agePreset: '',
+        ageMin: '',
+        ageMax: '',
+        gender: '',
+        familyHead: '',
+        domicileStatus: '',
+        isActive: '1',
+        maritalStatus: '',
+        lastEducation: '',
+        occupationId: '',
+        hasFamily: '',
+        healthCondition: '',
+      },
+      setFilter: vi.fn(),
+      reset: vi.fn(),
+      params: { is_active: '1' },
+      activeCount: 0,
+      ageError: null,
+    },
     currentPage: 1,
     setCurrentPage: vi.fn(),
     totalPages: 1,

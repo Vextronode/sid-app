@@ -3,6 +3,7 @@
 namespace App\Exports\CitizenTemplate;
 
 use App\Models\Hamlet;
+use App\Models\HealthCondition;
 use App\Models\Occupation;
 use App\Models\Rt;
 use App\Models\Rw;
@@ -20,6 +21,7 @@ final class CitizenTemplateReference
      * @param  list<array{number: string, hamlet: string|null}>  $rws
      * @param  array<string, list<string>>  $rtsByRw  nomor RW => nomor RT
      * @param  list<string>  $occupations  nama pekerjaan aktif
+     * @param  list<string>  $healthConditions  nama disabilitas/penyakit aktif
      */
     public function __construct(
         public readonly array $hamlets,
@@ -27,6 +29,7 @@ final class CitizenTemplateReference
         public readonly array $rtsByRw,
         public readonly array $occupations,
         public readonly Carbon $generatedAt,
+        public readonly array $healthConditions = [],
     ) {}
 
     public static function forVillage(?string $villageId): self
@@ -57,6 +60,8 @@ final class CitizenTemplateReference
             occupations: Occupation::query()->where('village_id', $villageId)->where('is_active', true)
                 ->orderBy('sort_order')->orderBy('name')->pluck('name')->all(),
             generatedAt: now(),
+            healthConditions: HealthCondition::query()->where('village_id', $villageId)->where('is_active', true)
+                ->orderBy('category')->orderBy('sort_order')->orderBy('name')->pluck('name')->all(),
         );
     }
 

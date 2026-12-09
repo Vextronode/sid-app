@@ -1,0 +1,79 @@
+patch:
+  tags: [Epic 2 - Users, Citizens, Officials]
+  summary: Ubah disabilitas/penyakit
+  description: "Aktor: Staf SIDUTama dan Kasi Pemerintahan. Item yang dinonaktifkan tidak dapat dipilih lagi, tetapi tetap tercatat pada warga yang sudah memakainya."
+  operationId: updateHealthCondition
+  security:
+    - sanctumCookie: []
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../../schemas/health-conditions/health-conditions.yaml#/HealthConditionUpdateRequest'
+  responses:
+    '200':
+      description: Item berhasil diperbarui
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '../../schemas/health-conditions/health-conditions.yaml#/HealthCondition'
+    '401':
+      $ref: '../../responses/common.yaml#/Unauthenticated'
+    '403':
+      $ref: '../../responses/common.yaml#/Forbidden'
+    '404':
+      $ref: '../../responses/common.yaml#/NotFound'
+    '422':
+      description: Input tidak valid atau nama sudah digunakan di desa
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/common/errors.yaml#/ValidationErrorResponse'
+delete:
+  tags: [Epic 2 - Users, Citizens, Officials]
+  summary: Hapus disabilitas/penyakit
+  description: "Aktor: Staf SIDUTama dan Kasi Pemerintahan. Item yang masih tercatat pada warga tidak dapat dihapus; gunakan nonaktifkan."
+  operationId: deleteHealthCondition
+  security:
+    - sanctumCookie: []
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+  responses:
+    '200':
+      description: Item berhasil dihapus
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Disabilitas/penyakit berhasil dihapus."
+    '401':
+      $ref: '../../responses/common.yaml#/Unauthenticated'
+    '403':
+      $ref: '../../responses/common.yaml#/Forbidden'
+    '404':
+      $ref: '../../responses/common.yaml#/NotFound'
+    '409':
+      description: Item masih tercatat pada warga
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/common/errors.yaml#/ConflictResponse'
+          example:
+            message: "Disabilitas/penyakit ini masih tercatat pada 3 warga. Nonaktifkan saja bila tidak ingin ditampilkan lagi."

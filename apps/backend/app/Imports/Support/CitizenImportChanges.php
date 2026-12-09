@@ -2,7 +2,9 @@
 
 namespace App\Imports\Support;
 
+use App\Casts\EncryptedIntegerList;
 use App\Models\Citizen;
+use App\Models\HealthCondition;
 use App\Models\Occupation;
 use App\Models\Rt;
 use App\Support\CitizenLabels;
@@ -89,6 +91,7 @@ final class CitizenImportChanges
 
         return match (true) {
             $value === null => '',
+            is_array($value) => implode(',', EncryptedIntegerList::normalize($value)),
             $value instanceof DateTimeInterface => $value->format('Y-m-d'),
             $field === 'date_of_birth' => Carbon::parse((string) $value)->format('Y-m-d'),
             is_bool($value) => $value ? '1' : '0',
@@ -100,11 +103,13 @@ final class CitizenImportChanges
     {
         $value = $value instanceof BackedEnum ? $value->value : $value;
 
-        if ($value === null || $value === '') {
+        if ($value === null || $value === '' || $value === []) {
             return '-';
         }
 
         return match (true) {
+            $field === 'health_condition_ids' => HealthCondition::query()
+                ->whereIn('id', (array) $value)->orderBy('category')->orderBy('sort_order')->pluck('name')->implode(', ') ?: '-',
             $value instanceof DateTimeInterface => $value->format('d/m/Y'),
             $field === 'date_of_birth' => Carbon::parse((string) $value)->format('d/m/Y'),
             is_bool($value) => $value ? 'Ya' : 'Tidak',

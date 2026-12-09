@@ -1,0 +1,66 @@
+get:
+  tags: [Epic 2 - Users, Citizens, Officials]
+  summary: Katalog Disabilitas & Penyakit desa
+  description: "Aktor: semua role berdesa (pilihan form warga dan filter Data Penduduk). Diurutkan per kategori lalu sort_order. Role selain Staf SIDUTama dan Kasi Pemerintahan selalu mendapat item aktif saja; include_inactive dan citizens_count hanya untuk kedua role itu."
+  operationId: listHealthConditions
+  security:
+    - sanctumCookie: []
+  parameters:
+    - name: include_inactive
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Hanya berlaku untuk Staf SIDUTama dan Kasi Pemerintahan; diabaikan untuk role lain.
+  responses:
+    '200':
+      description: Daftar disabilitas dan penyakit
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '../../schemas/health-conditions/health-conditions.yaml#/HealthCondition'
+    '401':
+      $ref: '../../responses/common.yaml#/Unauthenticated'
+    '403':
+      $ref: '../../responses/common.yaml#/Forbidden'
+    '422':
+      $ref: '../../responses/common.yaml#/ValidationError'
+post:
+  tags: [Epic 2 - Users, Citizens, Officials]
+  summary: Tambah disabilitas/penyakit
+  description: "Aktor: Staf SIDUTama dan Kasi Pemerintahan. Tanpa sort_order, item masuk di urutan paling akhir."
+  operationId: createHealthCondition
+  security:
+    - sanctumCookie: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../../schemas/health-conditions/health-conditions.yaml#/HealthConditionCreateRequest'
+  responses:
+    '201':
+      description: Item berhasil ditambahkan
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '../../schemas/health-conditions/health-conditions.yaml#/HealthCondition'
+    '401':
+      $ref: '../../responses/common.yaml#/Unauthenticated'
+    '403':
+      $ref: '../../responses/common.yaml#/Forbidden'
+    '422':
+      description: Input tidak valid atau nama sudah digunakan di desa
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/common/errors.yaml#/ValidationErrorResponse'
