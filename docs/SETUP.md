@@ -143,7 +143,7 @@ Pencarian di Data Penduduk: teks dicari di nama; angka dicari di NIK, yaitu NIK 
 
 Filter Data Penduduk: Dusun/RW/RT selalu tampil; kelompok umur, jenis kelamin, status dalam KK, status domisili, status penduduk (bawaan Aktif), perkawinan, pendidikan, pekerjaan, kepemilikan KK, dan disabilitas/penyakit ada di bagian Filter lanjutan. Tanggal lahir dan daftar disabilitas/penyakit warga tersimpan terenkripsi, jadi kedua filter itu dihitung di aplikasi setelah filter lain dijalankan di database. Hasil tetap dibatasi wilayah peran (RT, RW, Kadus).
 
-Seeder development membuat Desa Cibenda dengan 5 dusun asli (Patrol, Sinargalih, Cibenda, Budiasih, Sucen), masing-masing 5 RW dan setiap RW 5 RT. Seeder juga mengisi profil desa (visi, misi, sejarah), perangkat desa lengkap dengan foto, Ketua RW/RT dengan nama acak, 100 warga dalam beberapa KK, 10 berita, jenis jabatan, kategori berita, katalog pekerjaan, katalog disabilitas & penyakit, alur persetujuan (RT → Kepala Desa), pengaturan deadline, dan jenis surat. Foto perangkat dan berita disalin dari `database/seeders/assets/` ke disk `public`, jadi jalankan `php artisan storage:link` agar foto tampil.
+Seeder development membuat Desa Cibenda dengan 5 dusun asli (Patrol, Sinargalih, Cibenda, Budiasih, Sucen), masing-masing satu RW (RW 001–005, nomor urut se-desa) dengan satu RT (RT 001). Seeder juga mengisi profil desa (visi, misi, sejarah), perangkat desa lengkap dengan foto, Ketua RW/RT dengan nama acak, 5 warga berakun di setiap RT (25 warga) dalam dua KK per RT (kepala keluarga, istri, dan anak; serta kepala keluarga dan istri), 200 warga lain tanpa akun dalam KK dengan susunan acak, 10 berita, jenis jabatan, kategori berita, katalog pekerjaan, katalog disabilitas & penyakit, alur persetujuan (RT → Kepala Desa), pengaturan deadline, dan jenis surat. Foto perangkat dan berita disalin dari `database/seeders/assets/` ke disk `public`, jadi jalankan `php artisan storage:link` agar foto tampil.
 
 Akun demo untuk mencoba setiap role:
 
@@ -152,7 +152,9 @@ Akun demo untuk mencoba setiap role:
 | Staf SIDUTama (`staf_sid`) | `demo_admin` | Satu-satunya Staf SIDUTama desa demo |
 | Warga | `demo_warga` | Kepala keluarga di RT 001/RW 001 Patrol |
 | Warga | `demo_warga2` | Istri `demo_warga`, satu KK (mis. untuk mencoba persetujuan saksi antar-warga) |
-| Warga | `demo_warga3` | Anak tertua `demo_warga`, satu KK |
+| Warga | `demo_warga3` | Anak `demo_warga`, satu KK |
+| Warga | `demo_warga4` | Kepala keluarga KK kedua di RT 001/RW 001 Patrol |
+| Warga | `demo_warga5` | Istri `demo_warga4`, satu KK |
 | Kepala Dusun | `demo_kadus` | Aditulloh, Kadus Patrol |
 | RW | `demo_rw` | Ketua RW 001 Patrol |
 | RT | `demo_rt` | Ketua RT 001/RW 001 Patrol |
@@ -166,12 +168,13 @@ Pejabat lain yang punya peran di aplikasi juga mendapat akun, supaya surat dari 
 | Kasi Pemerintahan | `sakim.hidayat` |
 | Kaur TU & Umum | `tita.sutiasih` |
 | Kepala Dusun lain | `kadus.<dusun>`, mis. `kadus.sinargalih` |
-| RW lain | `rw.<dusun>.<nn>`, mis. `rw.sucen.21` (nomor RW urut se-desa) |
-| RT lain | `rt.<dusun>.<nn>.<nn>` (RW lalu RT), mis. `rt.cibenda.12.03` |
+| RW lain | `rw.<dusun>.<nn>`, mis. `rw.sucen.05` (nomor RW urut se-desa) |
+| RT lain | `rt.<dusun>.<nn>.<nn>` (RW lalu RT), mis. `rt.cibenda.03.01` |
+| Warga dusun lain | `warga.<dusun>.<n>` (1–5, urutan sama dengan `demo_warga`–`demo_warga5`), mis. `warga.sucen.1` |
 
 **Password semua akun:** `Password123!`
 
-Akun demo sudah aktif. Untuk mencoba **pendaftaran akun baru**: daftar di halaman Daftar dengan NIK warga seeder yang belum punya akun (lihat Data Penduduk saat login `demo_admin`), ambil foto wajah dari kamera (browser perlu izin kamera; `localhost`/`127.0.0.1` diizinkan tanpa HTTPS), lalu login sebagai Ketua RT wilayah warga itu (mis. `demo_rt` untuk RT 001/RW 001 Patrol) dan setujui di **Manajemen Akun → Aktivasi Akun**. Akun baru tidak bisa login sebelum disetujui. Permintaan ganti foto profil warga diputuskan di menu yang sama.
+Akun demo sudah aktif. Untuk mencoba **pendaftaran akun baru**: daftar di halaman Daftar dengan NIK salah satu dari 200 warga seeder yang belum punya akun (lihat Data Penduduk saat login `demo_admin`), ambil foto wajah dari kamera (browser perlu izin kamera; `localhost`/`127.0.0.1` diizinkan tanpa HTTPS), lalu login sebagai Ketua RT wilayah warga itu (mis. `demo_rt` untuk RT 001/RW 001 Patrol) dan setujui di **Manajemen Akun → Aktivasi Akun**. Akun baru tidak bisa login sebelum disetujui. Permintaan ganti foto profil warga diputuskan di menu yang sama.
 
 Akun dan identitas tersebut hanya untuk development/testing. Seeder demo menolak berjalan di environment `production`. Untuk mengganti data demo lama, gunakan `migrate:fresh --seed` hanya pada database yang boleh dihapus; menjalankan `db:seed` sendiri tidak menghapus data lama.
 
