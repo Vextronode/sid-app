@@ -31,8 +31,8 @@ export const EMPTY_CITIZEN_FORM = {
   marriage_date: '',
   divorce_certificate_number: '',
   divorce_date: '',
-  has_disorder: false,
-  disability: '',
+  // Katalog Disabilitas & Penyakit; kosong = tidak ada kelainan.
+  health_condition_ids: [] as number[],
 }
 
 export type CitizenForm = typeof EMPTY_CITIZEN_FORM
@@ -73,7 +73,6 @@ export function citizenToForm(warga: Citizen): CitizenForm {
     marriage_date: dateInput(warga.marriage_date),
     divorce_certificate_number: warga.divorce_certificate_number || '',
     divorce_date: dateInput(warga.divorce_date),
-    has_disorder: Boolean(warga.has_disorder),
-    disability: warga.disability || '',
+    health_condition_ids: [...(warga.health_condition_ids ?? [])],
   }
 }

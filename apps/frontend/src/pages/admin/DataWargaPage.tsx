@@ -21,6 +21,7 @@ import { useWargaList } from '../../features/data-warga/hooks/useWargaList'
 import { useFamilyList } from '../../features/data-warga/hooks/useFamilyList'
 import FamilyManagementPanel from '../../features/data-warga/components/FamilyManagementPanel'
 import { WilayahFilterSelects } from '../../features/data-warga/components/WilayahFilterSelects'
+import { CitizenFilterPanel } from '../../features/data-warga/components/CitizenFilterPanel'
 import { CitizenSearchField } from '@/features/data-warga/components/CitizenSearchField'
 import { nikSearchError } from '@/features/data-warga/nikSearch'
 import { WilayahCascadeFields } from '@/features/kelola-wilayah/components/WilayahCascadeFields'
@@ -28,6 +29,8 @@ import { EMPTY_WILAYAH_CASCADE } from '@/features/kelola-wilayah/hooks/useWilaya
 import type { WilayahCascadeValue } from '@/features/kelola-wilayah/hooks/useWilayahCascade'
 import { SiteFooter } from '@/components/layout/SiteFooter'
 import { getOccupations } from '../../features/pekerjaan/api'
+import { getHealthConditions } from '@/features/disabilitas-penyakit/api'
+import { HealthConditionPicker } from '@/features/data-warga/components/HealthConditionPicker'
 import { PageNumbers } from '@/components/ui/PageNumbers'
 import { PageSizeSelect } from '@/components/ui/PageSizeSelect'
 import { formatPageRange } from '@/components/ui/pageRange'
@@ -63,7 +66,7 @@ import { ImportConflictDialog } from '@/features/data-warga/components/ImportCon
 import { ImportPreviewSummary } from '@/features/data-warga/components/ImportPreviewSummary'
 import { ImportProgressOverlay } from '@/features/data-warga/components/ImportProgressOverlay'
 import { getApiErrorMessage } from '@/shared/lib/apiError'
-import type { Citizen, Occupation } from '@/types'
+import type { Citizen, HealthCondition, Occupation } from '@/types'
 import { FamilyNumberValue } from '@/features/data-warga/components/FamilyNumberValue'
 import type { FamilyManagementPanelHandle } from '@/features/data-warga/components/FamilyManagementPanel'
 
@@ -181,6 +184,9 @@ export default function DataWargaPage() {
     hamletOptions,
     rwOptions,
     rtOptions,
+    citizenFilter,
+    resetWilayah,
+    wilayahActiveCount,
     currentPage,
     setCurrentPage,
     totalPages,
@@ -231,6 +237,26 @@ export default function DataWargaPage() {
       })
       .catch(() => {
         if (active) setOccupations([])
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // Katalog Disabilitas & Penyakit untuk form warga (nonaktif ikut dimuat
+  // bagi pengelola; item nonaktif hanya tampil bila sudah dipilih).
+  const [healthConditions, setHealthConditions] = useState<HealthCondition[]>([])
+
+  useEffect(() => {
+    let active = true
+
+    getHealthConditions({ includeInactive: true })
+      .then((response) => {
+        if (active) setHealthConditions(response.data?.data ?? [])
+      })
+      .catch(() => {
+        if (active) setHealthConditions([])
       })
 
     return () => {
@@ -308,8 +334,7 @@ export default function DataWargaPage() {
         marriage_date: formData.marriage_date || null,
         divorce_certificate_number: formData.divorce_certificate_number || null,
         divorce_date: formData.divorce_date || null,
-        has_disorder: Boolean(formData.has_disorder),
-        disability: formData.has_disorder ? formData.disability || null : null,
+        health_condition_ids: formData.health_condition_ids,
       }
 
       if (editingCitizen) {
@@ -654,6 +679,12 @@ export default function DataWargaPage() {
                   rtOptions={rtOptions}
                 />
               </form>
+
+              <CitizenFilterPanel
+                {...citizenFilter}
+                wilayahActiveCount={wilayahActiveCount}
+                onResetWilayah={resetWilayah}
+              />
             </div>
 
             {/* Tabel Data */}
@@ -692,7 +723,9 @@ export default function DataWargaPage() {
                     ) : data.length === 0 ? (
                       <tr>
                         <td colSpan={columnCount} className="empty">
-                          Belum ada data warga.
+                          {citizenFilter.activeCount + wilayahActiveCount > 0
+                            ? 'Tidak ada warga yang cocok dengan filter.'
+                            : 'Belum ada data warga.'}
                         </td>
                       </tr>
                     ) : (
@@ -1211,37 +1244,12 @@ export default function DataWargaPage() {
                       style={inputStyle}
                     />
                   </div>
-                  <div>
-                    <label style={labelStyle} htmlFor="warga-has_disorder">
-                      Kelainan Fisik &amp; Mental
-                    </label>
-                    <select
-                      id="warga-has_disorder"
-                      value={formData.has_disorder ? 'ada' : 'tidak'}
-                      onChange={(e) =>
-                        setFormData({ ...formData, has_disorder: e.target.value === 'ada' })
-                      }
-                      style={inputStyle}
-                    >
-                      <option value="tidak">Tidak ada</option>
-                      <option value="ada">Ada</option>
-                    </select>
-                  </div>
-                  {formData.has_disorder && (
-                    <div>
-                      <label style={labelStyle} htmlFor="warga-disability">
-                        Penyandang Cacat
-                      </label>
-                      <input
-                        id="warga-disability"
-                        required
-                        value={formData.disability}
-                        onChange={(e) => setFormData({ ...formData, disability: e.target.value })}
-                        placeholder="Contoh: Tuna netra"
-                        style={inputStyle}
-                      />
-                    </div>
-                  )}
+                  <HealthConditionPicker
+                    catalog={healthConditions}
+                    current={editingCitizen?.health_conditions}
+                    value={formData.health_condition_ids}
+                    onChange={(ids) => setFormData({ ...formData, health_condition_ids: ids })}
+                  />
                 </div>
               </details>
 

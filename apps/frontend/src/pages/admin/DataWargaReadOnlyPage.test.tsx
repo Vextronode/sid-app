@@ -22,6 +22,13 @@ vi.mock('@/features/data-warga/api', () => ({
   getFamilySocioeconomic: vi.fn(),
   saveFamilySocioeconomic: vi.fn(),
 }))
+vi.mock('@/features/pekerjaan/api', () => ({
+  getOccupations: () => Promise.resolve({ data: { data: [] } }),
+}))
+vi.mock('@/features/disabilitas-penyakit/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/disabilitas-penyakit/api')>()),
+  getHealthConditions: () => Promise.resolve({ data: { data: [] } }),
+}))
 vi.mock('@/features/kelola-wilayah/api', () => ({
   getHamlets: () => Promise.resolve({ data: { data: [{ id: 1, name: 'Krajan' }] } }),
   getRws: () => Promise.resolve({ data: { data: [{ id: 10, number: '1', hamlet_id: 1 }] } }),
@@ -41,9 +48,10 @@ function renderPage() {
   )
 }
 
+// Filter wilayah saja (filter atribut penduduk tampil untuk semua peran).
 const filterNames = () =>
   screen
-    .queryAllByRole('combobox', { name: /^Filter / })
+    .queryAllByRole('combobox', { name: /^Filter (Dusun|RW|RT)$/ })
     .map((select) => select.getAttribute('aria-label'))
 
 describe('DataWargaReadOnlyPage', () => {
@@ -83,6 +91,60 @@ describe('DataWargaReadOnlyPage', () => {
     await waitFor(() =>
       expect(api.getCitizens).toHaveBeenLastCalledWith(expect.objectContaining({ rt_id: '100' })),
     )
+  })
+
+  it('lists active citizens by default and sends the chosen attribute filters', async () => {
+    auth.role = 'rt'
+    renderPage()
+
+    await screen.findByText('Ani')
+    expect(api.getCitizens).toHaveBeenLastCalledWith(expect.objectContaining({ is_active: '1' }))
+    expect(screen.queryByRole('combobox', { name: 'Filter Kelompok Umur' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter lanjutan' }))
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter Kelompok Umur' }), {
+      target: { value: 'adult_17' },
+    })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter Jenis Kelamin' }), {
+      target: { value: 'L' },
+    })
+
+    await waitFor(() =>
+      expect(api.getCitizens).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, age_min: 17, gender: 'L', is_active: '1' }),
+      ),
+    )
+  })
+
+  it('resets the area and attribute filters back to all', async () => {
+    auth.role = 'kepala_desa'
+    renderPage()
+
+    await screen.findByRole('option', { name: 'Krajan' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter Dusun' }), {
+      target: { value: '1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Filter lanjutan' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter Jenis Kelamin' }), {
+      target: { value: 'P' },
+    })
+    await waitFor(() =>
+      expect(api.getCitizens).toHaveBeenLastCalledWith(
+        expect.objectContaining({ hamlet_id: '1', gender: 'P' }),
+      ),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filter' }))
+
+    expect(screen.getByRole('combobox', { name: 'Filter Dusun' })).toHaveValue('')
+    await waitFor(() => {
+      const lastParams = api.getCitizens.mock.lastCall?.[0]
+      expect(lastParams).not.toHaveProperty('hamlet_id')
+      expect(lastParams).not.toHaveProperty('gender')
+      expect(lastParams).toMatchObject({ is_active: '1' })
+    })
+    expect(screen.getByRole('button', { name: 'Reset filter' })).toBeDisabled()
   })
 
   it('tells area officials the data is limited to their area', async () => {
