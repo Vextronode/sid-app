@@ -50,7 +50,11 @@ post:
        Kolom PEKERJAAN / JENIS PEKERJAAN dicocokkan persis (huruf besar/kecil
        dan tanda baca diabaikan) ke Katalog Pekerjaan aktif desa; tidak ada
        atau nonaktif -> dikosongkan dengan peringatan. Header "KK" tidak
-       dikenali karena ambigu.
+       dikenali karena ambigu. Kolom DISABILITAS/PENYAKIT (alias
+       DISABILITAS, PENYANDANG CACAT, ...) berisi nama item Katalog
+       Disabilitas & Penyakit dipisah koma, dicocokkan tanpa membedakan
+       huruf besar/kecil; nama yang tidak ada atau nonaktif dilewati dengan
+       peringatan.
     4. Template GET /citizens/import-template: baris dengan NIK contoh
        `3201019999990001` selalu dilewati (peringatan "Baris contoh dari
        template dilewati."), jadi baris contoh boleh dibiarkan.

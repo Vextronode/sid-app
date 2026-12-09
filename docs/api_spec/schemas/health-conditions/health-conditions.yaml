@@ -1,0 +1,75 @@
+HealthConditionCategory:
+  type: string
+  enum: [disabilitas, penyakit]
+  example: disabilitas
+
+HealthCondition:
+  type: object
+  properties:
+    id:
+      type: integer
+      example: 4
+    category:
+      $ref: '#/HealthConditionCategory'
+    name:
+      type: string
+      example: "Disabilitas Fisik"
+    is_active:
+      type: boolean
+      example: true
+    sort_order:
+      type: integer
+      example: 1
+    citizens_count:
+      type: integer
+      example: 5
+      description: Jumlah warga yang memakai item ini. Hanya ada bila pengelola meminta include_inactive.
+
+HealthConditionRef:
+  type: object
+  description: Kondisi warga di CitizenResource.
+  properties:
+    id:
+      type: integer
+      example: 4
+    category:
+      $ref: '#/HealthConditionCategory'
+    name:
+      type: string
+      example: "Disabilitas Fisik"
+
+HealthConditionCreateRequest:
+  type: object
+  required: [category, name]
+  properties:
+    category:
+      $ref: '#/HealthConditionCategory'
+    name:
+      type: string
+      maxLength: 100
+      description: Unik per desa (tanpa membedakan huruf besar/kecil).
+      example: "Hipertensi"
+    is_active:
+      type: boolean
+      example: true
+    sort_order:
+      type: integer
+      minimum: 0
+      example: 3
+
+HealthConditionUpdateRequest:
+  type: object
+  properties:
+    category:
+      $ref: '#/HealthConditionCategory'
+    name:
+      type: string
+      maxLength: 100
+      example: "Hipertensi"
+    is_active:
+      type: boolean
+      example: false
+    sort_order:
+      type: integer
+      minimum: 0
+      example: 5

@@ -5,7 +5,7 @@ get:
     Aktor: semua role yang login. Dusun, RW, dan RT aktif desa pengguna,
     bertingkat, untuk isian `village_area` di form surat (pemohon memilih
     wilayah yang tersedia, bukan mengetik). Kelola wilayah tetap lewat
-    `/hamlets`, `/rws`, `/rts` (Staf SIDUTama).
+    `/hamlets`, `/rws`, `/rts` (Staf SIDUTama dan Kasi Pemerintahan).
   operationId: listVillageAreas
   security:
     - sanctumCookie: []
