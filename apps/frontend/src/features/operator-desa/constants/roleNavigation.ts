@@ -64,8 +64,10 @@ export const OPERATOR_ROUTE_CAPABILITIES: Record<string, UserRole[]> = {
     'kaur_tu_umum',
     'staf_sid',
   ],
-  '/admin/kelola-wilayah': ['staf_sid'],
-  '/admin/kelola-pekerjaan': ['staf_sid'],
+  // Master Data Penduduk: dikelola Staf SIDUTama dan Kasi Pemerintahan.
+  '/admin/kelola-wilayah': ['kasi_pemerintahan', 'staf_sid'],
+  '/admin/kelola-pekerjaan': ['kasi_pemerintahan', 'staf_sid'],
+  '/admin/kelola-disabilitas-penyakit': ['kasi_pemerintahan', 'staf_sid'],
   // Aktivasi akun dan request ganti foto profil warga (petugas wilayah).
   '/admin/rt/manajemen-akun': ['rt'],
   '/admin/rw/manajemen-akun': ['rw'],

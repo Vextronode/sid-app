@@ -19,11 +19,16 @@ describe('operator role navigation', () => {
       '/admin/data-cpmi',
     ]
 
-    // Kasi Pemerintahan juga memeriksa pengajuan data penduduk (berhak menambah warga).
+    // Kasi Pemerintahan juga memeriksa pengajuan data penduduk (berhak
+    // menambah warga) dan mengelola wilayah serta katalog pekerjaan dan
+    // disabilitas/penyakit.
     expect(ROLE_NAVIGATION.kasi_pemerintahan).toEqual([
       ...expectedRoutes.slice(0, 4),
       '/admin/pengajuan-data',
       ...expectedRoutes.slice(4),
+      '/admin/kelola-wilayah',
+      '/admin/kelola-pekerjaan',
+      '/admin/kelola-disabilitas-penyakit',
     ])
     expect(ROLE_NAVIGATION.kaur_tu_umum).toEqual(expectedRoutes)
   })
@@ -60,6 +65,17 @@ describe('operator role navigation', () => {
     expect(ROLE_NAVIGATION.sekretaris_desa).toEqual(ROLE_NAVIGATION.kepala_desa)
   })
 
+  it('lets Kasi Pemerintahan manage regions and the catalogs with Staf SIDUTama', () => {
+    for (const route of [
+      '/admin/kelola-wilayah',
+      '/admin/kelola-pekerjaan',
+      '/admin/kelola-disabilitas-penyakit',
+    ]) {
+      expect(getOperatorAllowedRoles(route)).toEqual(['kasi_pemerintahan', 'staf_sid'])
+      expect(ROLE_NAVIGATION.kasi_pemerintahan).toContain(route)
+    }
+  })
+
   it('gives Staf SIDUTama a personal Surat Saya page as well', () => {
     expect(ROLE_NAVIGATION.staf_sid).toContain('/admin/surat-saya')
   })
@@ -68,8 +84,6 @@ describe('operator role navigation', () => {
     const petugasRoutes = ROLE_NAVIGATION.staf_sid
 
     for (const route of [
-      '/admin/kelola-wilayah',
-      '/admin/kelola-pekerjaan',
       '/admin/manajemen-user',
       '/admin/pengajuan-reset',
       '/admin/pejabat-desa',

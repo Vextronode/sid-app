@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
+  Accessibility,
   Bell,
   BellRing,
   BriefcaseBusiness,
@@ -196,6 +197,12 @@ const MENU_ITEMS = [
     route: '/admin/kelola-pekerjaan',
     allowedRoles: getOperatorAllowedRoles('/admin/kelola-pekerjaan'),
     icon: BriefcaseBusiness,
+  },
+  {
+    label: 'Katalog Disabilitas & Penyakit',
+    route: '/admin/kelola-disabilitas-penyakit',
+    allowedRoles: getOperatorAllowedRoles('/admin/kelola-disabilitas-penyakit'),
+    icon: Accessibility,
   },
   {
     // Kelola akun, aktivasi akun, dan request ganti foto profil (?bagian=).
