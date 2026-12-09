@@ -13,27 +13,45 @@ use App\Models\User;
 use App\Models\Village;
 use App\Support\AuditContext;
 use App\Support\BlindIndex;
-use App\Support\LetterFormSchema;
 use Database\Seeders\Support\DemoData;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * 100 warga Desa Cibenda dalam beberapa KK, tersebar acak di semua RT.
- * Kepala keluarga KK pertama (RT 001/RW 001 Dusun Patrol) adalah akun
- * demo_warga; istrinya demo_warga2 dan anak tertuanya demo_warga3 (untuk
- * mencoba saksi/TTD antar-warga dan layanan yang memilih anggota KK).
+ * Lima warga di setiap RT, dalam dua KK: KK pertama kepala keluarga, istri,
+ * dan satu anak; KK kedua kepala keluarga dan istri. Setiap warga punya
+ * akun dengan password demo.
+ *
+ * Username warga RT 001/RW 001 Dusun Patrol: demo_warga (kepala KK
+ * pertama), demo_warga2 (istrinya), demo_warga3 (anaknya), demo_warga4
+ * (kepala KK kedua), demo_warga5 (istrinya). Dusun lain memakai
+ * warga.<dusun>.<n> dengan urutan yang sama, mis. warga.sucen.1.
+ *
+ * Selain itu ada RANDOM_CITIZENS warga tanpa akun dalam KK dengan susunan
+ * acak (lajang, pasangan, keluarga dengan anak, ibu tunggal), tersebar acak
+ * di semua RT, sebagai isi Data Penduduk dan statistik.
  */
 class DemoCitizenSeeder extends Seeder
 {
-    public const TOTAL_CITIZENS = 100;
-
     public const DEMO_USERNAME = 'demo_warga';
 
     public const DEMO_SPOUSE_USERNAME = 'demo_warga2';
 
     public const DEMO_CHILD_USERNAME = 'demo_warga3';
+
+    /** Warga tambahan tanpa akun, di luar lima warga berakun per RT. */
+    public const RANDOM_CITIZENS = 200;
+
+    /**
+     * Anggota tiap KK dalam satu RT, berurutan sesuai nomor akun warga.
+     *
+     * @var list<list<string>>
+     */
+    public const FAMILY_LAYOUTS = [
+        ['kepala_keluarga', 'istri', 'anak'],
+        ['kepala_keluarga', 'istri'],
+    ];
 
     /** Pekerjaan khas desa, di luar tiga pekerjaan bawaan OccupationService. */
     public const OCCUPATIONS = [
@@ -59,14 +77,19 @@ class DemoCitizenSeeder extends Seeder
 
     private const BLOOD_TYPES = ['A', 'B', 'AB', 'O', 'O', 'tidak_tahu'];
 
-    private const FAMILY_SIZES = [1, 2, 3, 3, 4, 4, 4, 5, 5, 6];
+    /** Ukuran KK warga acak (diambil acak, dibatasi sisa kuota). */
+    private const RANDOM_FAMILY_SIZES = [1, 2, 3, 3, 4, 4, 4, 5, 5, 6];
 
     private Village $village;
 
     /** @var array<string, int> nama pekerjaan => id */
     private array $occupations = [];
 
+    private string $passwordHash;
+
     private int $sequence = 0;
+
+    private int $familyNumber = 0;
 
     /**
      * Data demo tidak masuk Log Aktivitas: audit dibisukan lewat
@@ -77,29 +100,47 @@ class DemoCitizenSeeder extends Seeder
         app(AuditContext::class)->muted(fn () => $this->seedDemoData());
     }
 
+    /**
+     * Username akun warga ke-$number (1-based) di dusun $hamletNumber.
+     */
+    public static function username(int $hamletNumber, int $number): string
+    {
+        if ($hamletNumber === 1) {
+            return $number === 1 ? self::DEMO_USERNAME : self::DEMO_USERNAME.$number;
+        }
+
+        return sprintf('warga.%s.%d', strtolower(DemoData::HAMLETS[$hamletNumber]), $number);
+    }
+
     private function seedDemoData(): void
     {
         DemoData::start(1001);
 
         $this->village = Village::query()->where('code', DemoData::VILLAGE_CODE)->firstOrFail();
         $this->seedOccupations();
+        // Satu kali bcrypt untuk semua akun warga; hasil hash dipakai ulang.
+        $this->passwordHash = Hash::make(DemoData::DEMO_PASSWORD);
 
         $rts = Rt::query()->with('rw.hamlet')->where('village_id', $this->village->id)->orderBy('id')->get();
-        // RT pertama adalah RT 001/RW 001 Dusun Patrol (urutan pembuatan DemoVillageSeeder).
-        $demoRt = $rts->first();
 
-        $familyNumber = 0;
-        while ($this->sequence < self::TOTAL_CITIZENS) {
-            $familyNumber++;
-            $size = min(DemoData::pick(self::FAMILY_SIZES), self::TOTAL_CITIZENS - $this->sequence);
-            $rt = $familyNumber === 1 ? $demoRt : $rts[mt_rand(0, $rts->count() - 1)];
+        foreach ($rts as $rt) {
+            $hamletNumber = (int) substr($rt->rw->hamlet->code, -2);
+            $accountNumber = 0;
 
-            $head = $this->seedFamily($familyNumber, max($size, $familyNumber === 1 ? 3 : 1), $rt);
+            foreach (self::FAMILY_LAYOUTS as $roles) {
+                $members = $this->seedFamily($rt, $roles);
 
-            if ($familyNumber === 1) {
-                $this->seedDemoAccount(self::DEMO_USERNAME, $head);
-                $this->seedFamilyAccounts($head);
+                foreach ($members as $citizen) {
+                    $this->seedAccount(self::username($hamletNumber, ++$accountNumber), $citizen);
+                }
             }
+        }
+
+        $remaining = self::RANDOM_CITIZENS;
+        while ($remaining > 0) {
+            $size = min(DemoData::pick(self::RANDOM_FAMILY_SIZES), $remaining);
+            $this->seedRandomFamily($rts[mt_rand(0, $rts->count() - 1)], $size);
+            $remaining -= $size;
         }
     }
 
@@ -121,55 +162,74 @@ class DemoCitizenSeeder extends Seeder
     }
 
     /**
-     * Satu KK: kepala keluarga, pasangan (bila ada), dan anak-anak. Ukuran
-     * dibatasi sisa kuota warga.
+     * Satu KK berisi anggota sesuai $roles. KK dengan anak dikepalai
+     * pasangan yang lebih tua, dengan anak yang sudah cukup umur untuk
+     * punya akun sendiri.
+     *
+     * @param  list<string>  $roles
+     * @return list<Citizen> anggota KK sesuai urutan $roles
      */
-    private function seedFamily(int $familyNumber, int $size, Rt $rt): Citizen
+    private function seedFamily(Rt $rt, array $roles): array
     {
-        $size = min($size, self::TOTAL_CITIZENS - $this->sequence);
-        $address = sprintf(
-            'Dusun %s RT %s/RW %s, Desa Cibenda',
-            $rt->rw->hamlet->name,
-            $rt->number,
-            $rt->rw->number,
-        );
+        $withGrownChild = in_array('anak', $roles, true);
+        $base = $this->createFamily($rt);
 
-        $noKk = sprintf('%s%s%04d', DemoData::DISTRICT_CODE, '150118', $familyNumber);
-        $family = Family::query()->updateOrCreate(
-            ['no_kk_hash' => app(BlindIndex::class)->noKk($noKk)],
-            [
-                'village_id' => $this->village->id,
-                'no_kk' => $noKk,
-                'family_address' => $address,
-                'family_status' => 'aktif',
-                'rt_id' => $rt->id,
-                'rw_id' => $rt->rw_id,
-                'hamlet_id' => $rt->rw->hamlet_id,
-            ],
-        );
+        $head = null;
+        $wife = null;
+        $members = [];
 
-        $base = [
-            'family_id' => $family->id,
-            'rt_id' => $rt->id,
-            'hamlet_id' => $rt->rw->hamlet_id,
-            'address' => $address,
-        ];
+        foreach ($roles as $role) {
+            $members[] = match ($role) {
+                'kepala_keluarga' => $head = $this->seedCitizen($base + [
+                    'gender' => 'L',
+                    'date_of_birth' => $withGrownChild ? DemoData::birthDate(42, 58) : DemoData::birthDate(25, 45),
+                    'family_role' => 'kepala_keluarga',
+                    'marital_status' => 'kawin',
+                ]),
+                'istri' => $wife = $this->seedCitizen($base + [
+                    'gender' => 'P',
+                    'date_of_birth' => $this->shiftYears($head->date_of_birth->toDateString(), mt_rand(0, 4)),
+                    'family_role' => 'istri',
+                    'marital_status' => 'kawin',
+                ]),
+                'anak' => $this->seedCitizen($base + [
+                    'gender' => DemoData::pick(['L', 'P']),
+                    // Cukup umur untuk punya akun sendiri.
+                    'date_of_birth' => DemoData::birthDate(17, max(17, min($wife->date_of_birth->age - 20, 25))),
+                    'family_role' => 'anak',
+                    'marital_status' => 'belum_kawin',
+                    'father_id' => $head->id,
+                    'mother_id' => $wife->id,
+                    'father_name_text' => $head->name,
+                    'mother_name_text' => $wife->name,
+                ]),
+            };
+        }
 
-        // KK satu orang: lajang muda atau lansia yang ditinggal pasangan.
+        return $members;
+    }
+
+    /**
+     * KK warga tanpa akun dengan susunan acak: KK satu orang (lajang muda
+     * atau lansia yang ditinggal pasangan), atau kepala keluarga dengan
+     * pasangan dan anak; sebagian kecil dikepalai ibu tunggal.
+     */
+    private function seedRandomFamily(Rt $rt, int $size): void
+    {
+        $base = $this->createFamily($rt);
+
         if ($size === 1) {
             $young = mt_rand(0, 1) === 1;
-            $gender = DemoData::pick(['L', 'P']);
-            $head = $this->seedCitizen($base + [
-                'gender' => $gender,
+            $this->seedCitizen($base + [
+                'gender' => DemoData::pick(['L', 'P']),
                 'date_of_birth' => $young ? DemoData::birthDate(21, 35) : DemoData::birthDate(60, 78),
                 'family_role' => 'kepala_keluarga',
                 'marital_status' => $young ? 'belum_kawin' : 'cerai_mati',
             ]);
 
-            return $head;
+            return;
         }
 
-        // Sebagian kecil KK dikepalai ibu tunggal; sisanya pasangan suami-istri.
         $singleMother = mt_rand(1, 10) === 1;
         $head = $this->seedCitizen($base + [
             'gender' => $singleMother ? 'P' : 'L',
@@ -179,16 +239,14 @@ class DemoCitizenSeeder extends Seeder
         ]);
 
         $father = $singleMother ? null : $head;
-        $mother = $singleMother ? $head : null;
-
-        if (! $singleMother) {
-            $mother = $this->seedCitizen($base + [
+        $mother = $singleMother
+            ? $head
+            : $this->seedCitizen($base + [
                 'gender' => 'P',
                 'date_of_birth' => $this->shiftYears($head->date_of_birth->toDateString(), mt_rand(0, 7)),
                 'family_role' => 'istri',
                 'marital_status' => 'kawin',
             ]);
-        }
 
         $childCount = $size - ($singleMother ? 1 : 2);
         $motherAge = $mother->date_of_birth->age;
@@ -204,8 +262,43 @@ class DemoCitizenSeeder extends Seeder
                 'mother_name_text' => $mother->name,
             ]);
         }
+    }
 
-        return $head;
+    /**
+     * Membuat KK baru di $rt dan mengembalikan atribut dasar anggotanya.
+     *
+     * @return array{family_id: string, rt_id: mixed, hamlet_id: mixed, address: string}
+     */
+    private function createFamily(Rt $rt): array
+    {
+        $this->familyNumber++;
+        $address = sprintf(
+            'Dusun %s RT %s/RW %s, Desa Cibenda',
+            $rt->rw->hamlet->name,
+            $rt->number,
+            $rt->rw->number,
+        );
+
+        $noKk = sprintf('%s%s%04d', DemoData::DISTRICT_CODE, '150118', $this->familyNumber);
+        $family = Family::query()->updateOrCreate(
+            ['no_kk_hash' => app(BlindIndex::class)->noKk($noKk)],
+            [
+                'village_id' => $this->village->id,
+                'no_kk' => $noKk,
+                'family_address' => $address,
+                'family_status' => 'aktif',
+                'rt_id' => $rt->id,
+                'rw_id' => $rt->rw_id,
+                'hamlet_id' => $rt->rw->hamlet_id,
+            ],
+        );
+
+        return [
+            'family_id' => $family->id,
+            'rt_id' => $rt->id,
+            'hamlet_id' => $rt->rw->hamlet_id,
+            'address' => $address,
+        ];
     }
 
     /**
@@ -271,29 +364,7 @@ class DemoCitizenSeeder extends Seeder
         return Carbon::parse($date)->addYears($years)->min(now()->subYears(20))->toDateString();
     }
 
-    /**
-     * Akun untuk istri dan anak tertua kepala keluarga demo.
-     */
-    private function seedFamilyAccounts(Citizen $head): void
-    {
-        // Tanggal lahir terenkripsi: diurutkan di PHP.
-        $members = LetterFormSchema::oldestFirst(Citizen::query()
-            ->where('family_id', $head->family_id)
-            ->whereKeyNot($head->id)
-            ->get());
-        $spouse = $members->first(fn (Citizen $member): bool => $member->family_role?->value === 'istri') ?? $members->first();
-        $child = $members->first(fn (Citizen $member): bool => $member->family_role?->value === 'anak' && $member->isNot($spouse));
-
-        if ($spouse !== null) {
-            $this->seedDemoAccount(self::DEMO_SPOUSE_USERNAME, $spouse);
-        }
-
-        if ($child !== null) {
-            $this->seedDemoAccount(self::DEMO_CHILD_USERNAME, $child);
-        }
-    }
-
-    private function seedDemoAccount(string $username, Citizen $citizen): void
+    private function seedAccount(string $username, Citizen $citizen): void
     {
         User::query()->updateOrCreate(
             ['username' => $username],
@@ -304,7 +375,7 @@ class DemoCitizenSeeder extends Seeder
                 'role' => UserRole::Warga->value,
                 'email' => null,
                 'email_verified_at' => now(),
-                'password' => Hash::make(DemoData::DEMO_PASSWORD),
+                'password' => $this->passwordHash,
                 'must_change_password' => false,
                 'is_active' => true,
             ],

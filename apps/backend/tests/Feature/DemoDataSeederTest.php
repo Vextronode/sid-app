@@ -20,8 +20,9 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * Seeder demo Desa Cibenda: perangkat desa asli dengan foto, 5 dusun x 5 RW
- * x 5 RT, 100 warga, 10 berita, dan 5 akun demo yang melekat ke jabatan.
+ * Seeder demo Desa Cibenda: perangkat desa asli dengan foto, 5 dusun dengan
+ * satu RW dan satu RT, 5 warga berakun per RT dalam dua KK, 200 warga acak
+ * tanpa akun, dan 10 berita.
  */
 class DemoDataSeederTest extends TestCase
 {
@@ -54,10 +55,11 @@ class DemoDataSeederTest extends TestCase
             ['Patrol', 'Sinargalih', 'Cibenda', 'Budiasih', 'Sucen'],
             Hamlet::query()->orderBy('code')->pluck('name')->all(),
         );
-        $this->assertSame(26, Rw::query()->count());
-        // Nomor RW urut se-desa (tidak mulai lagi di tiap dusun).
-        $this->assertSame(['001', '026'], [Rw::query()->min('number'), Rw::query()->max('number')]);
-        $this->assertSame(62, Rt::query()->count());
+        // Satu RW per dusun, nomornya urut se-desa; satu RT (001) per RW.
+        $this->assertSame(['001', '002', '003', '004', '005'], Rw::query()->orderBy('number')->pluck('number')->all());
+        $this->assertSame(5, Rw::query()->distinct()->count('hamlet_id'));
+        $this->assertSame(['001'], Rt::query()->distinct()->pluck('number')->all());
+        $this->assertSame(5, Rt::query()->count());
     }
 
     #[Test]
@@ -79,7 +81,7 @@ class DemoDataSeederTest extends TestCase
     #[Test]
     public function every_rt_and_rw_has_one_chair_with_an_account_and_no_photo(): void
     {
-        foreach (['rt' => 62, 'rw' => 26] as $position => $expected) {
+        foreach (['rt' => 5, 'rw' => 5] as $position => $expected) {
             $chairs = Official::query()->where('position', $position)->get();
 
             $this->assertCount($expected, $chairs);
@@ -90,12 +92,34 @@ class DemoDataSeederTest extends TestCase
     }
 
     #[Test]
-    public function it_seeds_one_hundred_citizens_in_families(): void
+    public function every_rt_has_five_citizens_with_accounts_in_two_families(): void
+    {
+        $accounts = User::query()->where('role', 'warga')->with('citizen')->get();
+
+        $this->assertCount(25, $accounts);
+        $this->assertSame(5, User::query()->where('username', 'like', 'warga.sucen.%')->count());
+
+        foreach (Rt::query()->pluck('id') as $rtId) {
+            $layouts = $accounts
+                ->filter(fn (User $user) => $user->citizen->rt_id === $rtId)
+                ->groupBy(fn (User $user) => $user->citizen->family_id)
+                ->map(fn ($users) => $users->map(fn (User $user) => $user->citizen->family_role->value)->sort()->values()->all())
+                ->sortBy(fn (array $roles) => -count($roles))
+                ->values()
+                ->all();
+
+            $this->assertSame([['anak', 'istri', 'kepala_keluarga'], ['istri', 'kepala_keluarga']], $layouts);
+        }
+    }
+
+    #[Test]
+    public function it_seeds_two_hundred_more_citizens_without_accounts(): void
     {
         $citizens = Citizen::query()->whereNotNull('family_id')->get();
 
-        $this->assertCount(100, $citizens);
+        $this->assertCount(225, $citizens);
         $this->assertSame(0, Official::query()->whereIn('citizen_id', $citizens->pluck('id'))->count());
+        $this->assertSame(200, $citizens->pluck('id')->diff(User::query()->pluck('citizen_id'))->count());
         $this->assertSame(
             Family::query()->count(),
             $citizens->where('family_role.value', 'kepala_keluarga')->count(),
@@ -123,6 +147,8 @@ class DemoDataSeederTest extends TestCase
             'demo_warga' => 'warga',
             'demo_warga2' => 'warga',
             'demo_warga3' => 'warga',
+            'demo_warga4' => 'warga',
+            'demo_warga5' => 'warga',
             'demo_kadus' => 'kadus',
             'demo_rw' => 'rw',
             'demo_rt' => 'rt',
@@ -142,6 +168,10 @@ class DemoDataSeederTest extends TestCase
         $this->assertSame($family('demo_warga')->family_id, $family('demo_warga3')->family_id);
         $this->assertSame('istri', $family('demo_warga2')->family_role->value);
         $this->assertSame('anak', $family('demo_warga3')->family_role->value);
+        // demo_warga4 dan demo_warga5: KK kedua (suami-istri) di RT yang sama.
+        $this->assertSame($family('demo_warga4')->family_id, $family('demo_warga5')->family_id);
+        $this->assertNotSame($family('demo_warga')->family_id, $family('demo_warga4')->family_id);
+        $this->assertSame($family('demo_warga')->rt_id, $family('demo_warga4')->rt_id);
 
         $kadus = Official::query()->where('user_id', User::query()->where('username', 'demo_kadus')->value('id'))->sole();
         $this->assertSame('Aditulloh', $kadus->citizen()->value('name'));
