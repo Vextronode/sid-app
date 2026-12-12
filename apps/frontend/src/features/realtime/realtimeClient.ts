@@ -28,6 +28,7 @@ export type RealtimeScope =
   | 'citizen-data-submissions'
   | 'account-requests'
   | 'web-push-subscribers'
+  | 'announcements'
 
 export type RealtimeChannel = {
   type: 'private' | 'public'
