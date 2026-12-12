@@ -84,6 +84,18 @@ YAML yang diubah belum diperiksa `redocly lint`.
   `GET /web-push-subscribers`. Kontrak REST tidak berubah. YAML belum
   diperiksa `redocly lint`.
 
+**Perubahan 2026-12-12 (realtime pengumuman dan akses akun):**
+- Channel realtime publik baru `announcements`, event
+  `announcement.changed` dengan `id` = pengumuman: dikirim saat pengumuman
+  dibuat, diganti, dihapus Staf SIDUTama, atau dihapus `announcements:prune`.
+  Penerima mengambil ulang lewat `GET /public/home` atau `GET /announcement`.
+- Event baru `account.changed` di `private-App.Models.User.{id}` dengan
+  `id` = akun itu: dikirim saat `is_active`, `role`, atau
+  `must_change_password` berubah (dinonaktifkan, ditetapkan/diakhiri/dirotasi
+  sebagai pejabat, kata sandi diatur ulang) atau akun dihapus. Penerima
+  memeriksa ulang sesi lewat `GET /user` (akun nonaktif mendapat 403).
+- Kontrak REST tidak berubah. YAML belum diperiksa `redocly lint`.
+
 Fitur yang pernah ada di spec tetapi tidak ada di source dicatat di
 `../audit-docs/AUDIT_DOCS_BELUM_DIIMPLEMENTASI.md`.
 
@@ -142,7 +154,7 @@ api_spec/
 | Akun & jabatan | `/users`, `/users/{user}/reset-password`, `/users/{user}/toggle-status`, `/users/{user}/photo` (POST/DELETE, akun warga), `/officials` (+ promote, candidates/lookup, demote, rotate, photo POST/DELETE), `/official-position-types`, `GET /activity-logs/population\|letters\|accounts\|others` (Log Aktivitas) | Staf SIDUTama (`staf_sid`, satu per desa) |
 | Wilayah | `/hamlets`, `/rws`, `/rts`; `GET /village-areas` (pohon Dusun -> RW -> RT aktif untuk isian `village_area` form surat) | Staf SIDUTama dan Kasi Pemerintahan (kelola); GET juga untuk pembaca Data Penduduk; `/village-areas` semua role |
 | Notifikasi | `/notifications`, `/notifications/unread-count` (`{ data: { count } }`), `/notifications/read-all`, `/notifications/{id}/read`, `POST/DELETE /push-subscriptions`, `GET /push-subscriptions/config` (`{ data: { public_key } }`, kunci publik VAPID saat runtime; `null` = push belum dikonfigurasi); `GET /web-push-subscribers` (menu Pelanggan Notifikasi, ringkasan di `meta.summary`) hanya Staf SIDUTama | Semua user |
-| Realtime | `GET /realtime/config` (publik; `{ data: { enabled, key, host, port, scheme } }`, `enabled=false` = frontend polling), `POST /broadcasting/auth` (otorisasi channel private). Channel: `private-App.Models.User.{id}` (`notification.created`, `letter.changed`), `private-letters.staff` (`letter.changed`, akun non-warga), `private-citizen-data-submissions.staff` (`citizen-data-submission.changed`, Staf/Kasi Pemerintahan), `private-area-requests.staff` (`account-registration.changed`, `profile-photo-request.changed`; RT/RW/Kadus/Staf, juga ke channel akun pemilik permintaan), `private-web-push-subscribers.staff` (`web-push-subscriber.changed`, Staf SIDUTama; `id` = akun pemilik perangkat), `disaster-alerts` publik (`disaster-alerts.changed`); payload hanya `{ type, id }` | Publik (config); semua user login (auth) |
+| Realtime | `GET /realtime/config` (publik; `{ data: { enabled, key, host, port, scheme } }`, `enabled=false` = frontend polling), `POST /broadcasting/auth` (otorisasi channel private). Channel: `private-App.Models.User.{id}` (`notification.created`, `letter.changed`, `account.changed`), `private-letters.staff` (`letter.changed`, akun non-warga), `private-citizen-data-submissions.staff` (`citizen-data-submission.changed`, Staf/Kasi Pemerintahan), `private-area-requests.staff` (`account-registration.changed`, `profile-photo-request.changed`; RT/RW/Kadus/Staf, juga ke channel akun pemilik permintaan), `private-web-push-subscribers.staff` (`web-push-subscriber.changed`, Staf SIDUTama; `id` = akun pemilik perangkat), `disaster-alerts` publik (`disaster-alerts.changed`), `announcements` publik (`announcement.changed`); payload hanya `{ type, id }` | Publik (config); semua user login (auth) |
 | Dashboard | `/dashboard`, `/dashboard/gender-stats`, `/dashboard/letter-stats` (keduanya dibungkus `data`) | Semua role (data di-scope) |
 | CMS | `/villages/profile` (GET semua user; PATCH Petugas), `/villages/profile/logo\|hero-image\|resolve-map-link`, `/news`, `/news-categories`, `/regulations`, `/announcement` (GET/PUT/DELETE, satu per desa), `/info-pages` (+ `/{page}`), `/village-org-positions` (GET slot tetap; + members, members/{id}/end, members/{id}/photo, `GET citizen-lookup?nik=`) | Staf SIDUTama |
 | Publik | `/public/home` (+ `village_head`), `/public/village-profile`, `/public/news`, `/public/letter-types`, `/public/regulations`, `/public/contact-us`, `/public/village-orgs/{orgType}` (opsional `?village_code=`; cache 10 menit per desa); `/public/disaster-alerts` (peringatan SIGAP untuk bar merah, **tanpa cache**, 300 request/menit per IP) | Tanpa login |

@@ -4,7 +4,7 @@
 | Atribut Dokumen | Keterangan |
 |---|---|
 | Kode Dokumen | SID-ARCH-SYS-001 |
-| Status | Berlaku (Aktif) - Versi 1.7 (diselaraskan ke source 2026-12-05) |
+| Status | Berlaku (Aktif) - Versi 1.8 (diselaraskan ke source 2026-12-12) |
 | Nama Aplikasi | SIDUTama (nama desa dan identitasnya diambil dari data `villages`, bukan di-hardcode) |
 | Kode Proyek | SID |
 | Audiens | Seluruh developer, Reviewer, Tech Lead, QA Coordinator, kontributor baru |
@@ -67,7 +67,7 @@ Aplikasi pihak ketiga memanggil `/api/integrations/v1` dari server-nya dengan be
 
 Aplikasi pihak ketiga (Cimart, SIGAP) memanggil `sid-api` lewat `/api/integrations/v1` dengan bearer token client. Antrean (`sid_worker`) mengirim Web Push, notifikasi peringatan SIGAP, dan event broadcast realtime ke Reverb; scheduler (`sid_scheduler`) menjalankan pengingat approval, pengingat masa berlaku surat, dan pembersihan pengumuman/peringatan.
 
-**Realtime.** Reverb (`sid_reverb`) meneruskan sinyal `{ type, id }` lewat WebSocket: notifikasi baru, perubahan surat, dan perubahan peringatan bencana. Browser lalu mengambil ulang data lewat REST seperti biasa. Realtime bersifat opsional: bila Reverb, worker, atau proxy WebSocket bermasalah, frontend kembali ke polling (30–60 detik) tanpa ada fitur yang rusak. Detail: `SID-ARCH-BE-001` 7.1, `SID-ARCH-FE-001` 6.10.
+**Realtime.** Reverb (`sid_reverb`) meneruskan sinyal `{ type, id }` lewat WebSocket: notifikasi baru, perubahan surat, peringatan bencana, pengumuman beranda, antrean pengajuan dan permintaan akun, pelanggan notifikasi, serta perubahan akses akun (dinonaktifkan atau berganti peran, sehingga layar pemiliknya langsung keluar atau memakai menu barunya). Browser lalu mengambil ulang data lewat REST seperti biasa. Realtime bersifat opsional: bila Reverb, worker, atau proxy WebSocket bermasalah, frontend kembali ke polling (30–60 detik) tanpa ada fitur yang rusak. Detail: `SID-ARCH-BE-001` 7.1, `SID-ARCH-FE-001` 6.10.
 
 Autentikasi Frontend–Backend: Laravel Sanctum SPA cookie (HttpOnly) + XSRF token. Detail di `SID-ARCH-FE-001` dan `SID-ARCH-BE-001`.
 
@@ -124,6 +124,7 @@ Lokasi hosting staging/produksi (kampus/desa) **tidak diverifikasi** dari source
 | 1.1 | - | Tier vs role, terminologi pipeline, koreksi Non-NIK, CMS eksklusif Staf SIDUTama |
 | 1.2 | 2026-10-06 | Sosio-ekonomi KK dan pekerjaan baku per desa |
 | 1.3 | 2026-10-16 | Kategori surat dihapus; jenis surat data-driven, TTD pihak terkait, snapshot, aksi data; Web Push; identitas desa dari DB & halaman publik; topologi Docker/VPS; kotak "Endpoint Verifikasi QR" dihapus dari diagram komponen karena tidak ada di source |
+| 1.8 | 2026-12-12 | Realtime pengumuman beranda (channel publik `announcements`) dan perubahan akses akun (`account.changed` ke channel akun) |
 | 1.7 | 2026-12-05 | Akses terbatas pendaftar online dan notifikasi keputusan; Pengajuan Data penduduk publik; Data Usaha Warga dan Data CPMI untuk RT/RW/Kadus (wilayahnya) dan Kades/Sekdes; penyaring kata kasar dan emoji |
 | 1.6 | 2026-11-21 | Realtime Laravel Reverb: komponen `sid_reverb` dan jalur WebSocket `/app/` di diagram, topologi Docker dan development, polling jadi cadangan |
 | 1.5 | 2026-11-19 | F11 Pendataan CPMI (layanan tanpa surat) dan Data CPMI; Data Usaha Warga; pilihan kertas A4/F4; aktivasi akun dan ganti foto berjenjang wilayah; lupa sandi tanpa email; pelanggan notifikasi; 2.5 integrasi pihak ketiga (Cimart, SIGAP); pembagian Persuratan Desa/Layanan Kependudukan per Kasi/Kaur dikoreksi |
