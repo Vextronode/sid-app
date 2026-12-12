@@ -6,7 +6,7 @@ import { letterDetailPath, USAHA_SAYA_ANCHOR } from '@/features/notifikasi/utils
 import { StatusPill } from '@/components/ui/StatusPill'
 import { confirmDialog } from '@/shared/lib/dialog'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import { cancelCimartApplication, getMyBusinesses, requestCimartApplication } from '../api'
 import type { CitizenBusiness } from '../api'
 import { cimartStatusTone, formatDate } from '../constants'
@@ -59,7 +59,7 @@ export function UsahaSayaCard() {
         current.map((item) => (item.id === result.data.id ? result.data : item)),
       )
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Aksi gagal diproses.'))
+      setError(notifyApiError(requestError, 'Aksi gagal diproses.'))
       await load()
     } finally {
       setBusyId(null)

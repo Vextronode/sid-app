@@ -11,7 +11,7 @@ import type { FormEvent } from 'react'
 import api from '@/lib/api'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 import type { User } from '@/types'
 
 type EditProfilWargaModalProps = {
@@ -77,7 +77,7 @@ export default function EditProfilWargaModal({
 
       return true
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Perubahan gagal disimpan.'))
+      setError(notifyApiError(requestError, 'Perubahan gagal disimpan.'))
 
       return false
     } finally {

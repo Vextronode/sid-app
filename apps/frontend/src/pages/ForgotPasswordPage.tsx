@@ -13,7 +13,7 @@ import { AuthBackToLogin } from '@/features/auth/components/AuthBackToLogin'
 import { AuthCopyright } from '@/features/auth/components/AuthCopyright'
 import { useAuthBackground } from '@/features/auth/hooks/useAuthBackground'
 import { HAL_LUPA_PASSWORD_NIK } from '@/lib/constants/routes'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 import type { FormEvent } from 'react'
 import { AuthLogo } from '@/features/auth/components/AuthLogo'
 
@@ -35,9 +35,7 @@ export default function ForgotPasswordPage() {
       await api.post('/forgot-password', { email: email.trim() })
       setSent(true)
     } catch (err) {
-      setError(
-        getApiErrorMessage(err, 'Tautan atur ulang kata sandi gagal dikirim. Coba lagi nanti.'),
-      )
+      setError(notifyApiError(err, 'Tautan atur ulang kata sandi gagal dikirim. Coba lagi nanti.'))
     } finally {
       setIsLoading(false)
     }

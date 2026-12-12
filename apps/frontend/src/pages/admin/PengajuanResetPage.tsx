@@ -16,7 +16,7 @@ import {
 } from '@/features/manajemen-user/api/passwordResetApi'
 import { confirmDialog, promptDialog } from '@/shared/lib/dialog'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import type { StatusTone } from '@/components/ui/StatusPill'
 import type { PasswordResetRequest } from '@/features/manajemen-user/api/passwordResetApi'
 import type { PageMeta } from '@/types'
@@ -98,7 +98,7 @@ export default function PengajuanResetPage() {
       notifySuccess(response.data?.message ?? 'Pengajuan berhasil diproses.')
       await loadPassword()
     } catch (requestError) {
-      setPasswordError(getApiErrorMessage(requestError, fallback))
+      setPasswordError(notifyApiError(requestError, fallback))
       // Pengajuan mungkin sudah diproses petugas lain; segarkan tabel.
       await loadPassword()
     } finally {
