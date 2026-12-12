@@ -8,7 +8,8 @@ import { SemiManualFulfillmentForm } from './SemiManualFulfillmentForm'
 import { MemberChangesForm } from './MemberChangesForm'
 import { UpdateCitizensForm } from './UpdateCitizensForm'
 import { RestructureFamilyForm } from './RestructureFamilyForm'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
+import { notifySuccess } from '@/shared/lib/toast'
 
 const ACTION_TITLES: Record<string, string> = {
   update_citizen: 'Perubahan Data Warga',
@@ -129,11 +130,13 @@ export function FulfillmentPanel({
 
       const response = await applyFulfillment(letterId, filled, nik)
 
-      setMessage(response?.message ?? 'Perubahan data berhasil diterapkan.')
+      const text = response?.message ?? 'Perubahan data berhasil diterapkan.'
+      setMessage(text)
+      notifySuccess(text)
       setProposal((current) => current && { ...current, fulfilled_at: new Date().toISOString() })
       onApplied?.(response?.data)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal menerapkan perubahan data.'))
+      setError(notifyApiError(requestError, 'Gagal menerapkan perubahan data.'))
     } finally {
       setSaving(false)
     }
@@ -183,7 +186,9 @@ export function FulfillmentPanel({
   const isSemiManual = ['deactivate_members', 'manual'].includes(proposal.action)
 
   const handleSemiManualDone = (response: MessageResponse<Letter>) => {
-    setMessage(response?.message ?? 'Perubahan data berhasil disimpan.')
+    const text = response?.message ?? 'Perubahan data berhasil disimpan.'
+    setMessage(text)
+    notifySuccess(text)
     setProposal((current) => current && { ...current, fulfilled_at: new Date().toISOString() })
     onApplied?.(response?.data)
   }
