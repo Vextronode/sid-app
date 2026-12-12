@@ -3,6 +3,8 @@
 namespace Tests\Feature\Realtime;
 
 use App\Enums\LetterStatus;
+use App\Events\AccountChanged;
+use App\Events\AnnouncementChanged;
 use App\Events\DisasterAlertsChanged;
 use App\Events\LetterChanged;
 use App\Events\NotificationCreated;
@@ -70,7 +72,7 @@ class RealtimeSignalFailureTest extends TestCase
 
     public function test_every_realtime_signal_is_rescued(): void
     {
-        foreach ([NotificationCreated::class, LetterChanged::class, DisasterAlertsChanged::class] as $event) {
+        foreach ([NotificationCreated::class, LetterChanged::class, DisasterAlertsChanged::class, AnnouncementChanged::class, AccountChanged::class] as $event) {
             $this->assertContains(ShouldRescue::class, class_implements($event), $event);
         }
     }

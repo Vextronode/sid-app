@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Events\AccountChanged;
 use App\Models\AccountRegistration;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
@@ -82,9 +83,17 @@ class UserRepository
         return $user;
     }
 
+    /**
+     * Lewat query (tanpa event model), sehingga UserRealtimeObserver tidak
+     * terpicu: sinyal perubahan akses dikirim di sini. Model di memori milik
+     * pemanggil sengaja tidak ikut berubah (lihat rotasi Staf SIDUTama di
+     * OfficialAssignmentService::rotate).
+     */
     public function updateRole(string $userId, string $role): void
     {
-        User::query()->whereKey($userId)->update(['role' => $role]);
+        if (User::query()->whereKey($userId)->update(['role' => $role]) > 0) {
+            AccountChanged::dispatch($userId);
+        }
     }
 
     /**
