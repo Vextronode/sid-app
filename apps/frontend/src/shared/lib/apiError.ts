@@ -1,5 +1,7 @@
 import type { ApiErrorBody } from '@/types'
 
+import { notifyError } from './toast'
+
 // Error yang pesannya boleh ditampilkan apa adanya ke pengguna.
 export type UserFacingError = Error & { userFacing: true }
 
@@ -26,6 +28,25 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   if (err?.userFacing && err.message) return err.message
 
   return fallback
+}
+
+// Galat yang sudah diberi umpan balik oleh interceptor api (lib/api.ts):
+// kata tidak pantas (toast peringatan) dan wajib ganti kata sandi (pindah
+// halaman). Tidak ditampilkan dua kali.
+const HANDLED_BY_INTERCEPTOR = new Set(['inappropriate_content', 'password_change_required'])
+
+/**
+ * Seperti getApiErrorMessage, sekaligus menampilkan toast error. Dipakai
+ * untuk aksi yang gagal (simpan, hapus, setujui, unggah): pesan inline di
+ * form atau panel tetap ditampilkan pemanggil, toast memastikan kegagalan
+ * terlihat walau pesan inline sedang di luar layar (mis. modal panjang).
+ */
+export function notifyApiError(error: unknown, fallback: string): string {
+  const message = getApiErrorMessage(error, fallback)
+
+  if (!HANDLED_BY_INTERCEPTOR.has(apiErrorBody(error)?.code ?? '')) notifyError(message)
+
+  return message
 }
 
 // Galat dibaca secara struktural: galat axios maupun objek tiruan di test.
