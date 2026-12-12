@@ -33,7 +33,7 @@ import { RefreshButton } from '@/components/ui/RefreshButton'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { confirmDialog } from '@/shared/lib/dialog'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
-import { notifySuccess } from '@/shared/lib/toast'
+import { notifyError, notifySuccess, notifyWarning } from '@/shared/lib/toast'
 import { getApiErrorMessage } from '@/shared/lib/apiError'
 import type { ChangeEvent, FormEvent } from 'react'
 import type {
@@ -178,6 +178,24 @@ type RotationForm = {
 
 type DemotionForm = { official: Official; notes: string }
 
+/**
+ * Syarat Tetapkan/Rotasi yang belum terpenuhi, atau null bila siap. Tombol
+ * tetap aktif supaya klik yang terlalu cepat dijawab dengan peringatan,
+ * bukan tombol mati tanpa penjelasan.
+ */
+function missingAssignmentStep(
+  candidate: OfficialCandidate | null,
+  photo: File | null,
+): string | null {
+  if (!candidate) return 'Cek NIK calon pejabat dulu: isi NIK lalu klik Cari.'
+  if (!candidate.eligible) {
+    return `${candidate.name} tidak dapat ditetapkan: ${candidate.reason ?? 'tidak memenuhi syarat'}`
+  }
+  if (!photo) return 'Unggah foto pejabat lebih dulu.'
+
+  return null
+}
+
 const EMPTY_PROMOTION: PromotionForm = {
   candidate: null,
   photo: null,
@@ -254,9 +272,11 @@ function PhotoField({ file, onChange, disabled }: PhotoFieldProps) {
       </label>
       <div className="flex items-center gap-3">
         <OfficialPhoto src={preview} name="pejabat baru" />
+        {/* Bukan `required`: validasi bawaan browser akan mendahului
+            peringatan cek NIK. Kelengkapannya dicek missingAssignmentStep. */}
         <input
           id="official-photo"
-          required
+          aria-required="true"
           type="file"
           accept={PHOTO_TYPES}
           disabled={disabled}
@@ -523,7 +543,11 @@ export default function PejabatDesaPage() {
       setDemotion(null)
       await afterSuccess()
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Aksi pejabat gagal diproses.'))
+      const message = getApiErrorMessage(requestError, 'Aksi pejabat gagal diproses.')
+      // Pesan juga tetap di dalam modal; toast memastikan terlihat walau
+      // modal yang panjang sedang tergulir ke tombol di bawah.
+      setError(message)
+      notifyError(message)
     } finally {
       setProcessing(false)
     }
@@ -531,8 +555,13 @@ export default function PejabatDesaPage() {
 
   const handlePromote = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    // Calon dan foto wajib; tombol Tetapkan tidak aktif tanpa keduanya.
-    if (!promotion?.candidate || !promotion.photo) return undefined
+    if (!promotion) return undefined
+    // Calon (lolos cek NIK) dan foto wajib.
+    const missing = missingAssignmentStep(promotion.candidate, promotion.photo)
+    if (missing || !promotion.candidate || !promotion.photo) {
+      notifyWarning(missing ?? 'Lengkapi data pejabat lebih dulu.')
+      return undefined
+    }
     const { candidate, photo } = promotion
 
     const scope = findAccountPosition(accountPositions, promotion.position)?.scope
@@ -555,7 +584,12 @@ export default function PejabatDesaPage() {
 
   const handleRotate = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!rotation?.candidate || !rotation.photo) return undefined
+    if (!rotation) return undefined
+    const missing = missingAssignmentStep(rotation.candidate, rotation.photo)
+    if (missing || !rotation.candidate || !rotation.photo) {
+      notifyWarning(missing ?? 'Lengkapi data pejabat lebih dulu.')
+      return undefined
+    }
     const { candidate, photo } = rotation
 
     // Staf SIDUTama yang menyerahkan jabatannya sendiri langsung menjadi
@@ -1083,11 +1117,7 @@ export default function PejabatDesaPage() {
               >
                 Batal
               </button>
-              <button
-                type="submit"
-                className="sid-button sid-button-primary"
-                disabled={processing || !promotion.candidate?.eligible || !promotion.photo}
-              >
+              <button type="submit" className="sid-button sid-button-primary" disabled={processing}>
                 {processing ? 'Memproses...' : 'Tetapkan'}
               </button>
             </div>
@@ -1164,11 +1194,7 @@ export default function PejabatDesaPage() {
               >
                 Batal
               </button>
-              <button
-                type="submit"
-                className="sid-button sid-button-primary"
-                disabled={processing || !rotation.candidate?.eligible || !rotation.photo}
-              >
+              <button type="submit" className="sid-button sid-button-primary" disabled={processing}>
                 {processing ? 'Memproses...' : 'Rotasi'}
               </button>
             </div>

@@ -21,7 +21,8 @@ import { confirmDialog } from '@/shared/lib/dialog'
 import { RefreshButton } from '@/components/ui/RefreshButton'
 import { useQueryRefresh } from '@/shared/hooks/useQueryRefresh'
 import type { LetterListItem } from '@/types'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
+import { notifySuccess } from '@/shared/lib/toast'
 
 // Nilai ?status= di URL -> status surat di backend.
 const STATUS_PARAM: Record<string, string> = {
@@ -78,13 +79,14 @@ export default function DaftarSuratSayaPage() {
 
     try {
       await deleteLetter(item.id)
+      notifySuccess('Permohonan surat berhasil dihapus.')
 
       // Baris terakhir di halaman ini terhapus: mundur satu halaman.
       if (letters.length === 1 && page > 1) setPage(page - 1)
 
       await refresh()
     } catch (requestError) {
-      setDeleteError(getApiErrorMessage(requestError, 'Gagal menghapus surat.'))
+      setDeleteError(notifyApiError(requestError, 'Gagal menghapus surat.'))
     } finally {
       setDeletingId(null)
     }

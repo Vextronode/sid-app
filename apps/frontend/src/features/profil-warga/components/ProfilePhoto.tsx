@@ -11,7 +11,7 @@ import type { OwnPhotoRequest } from '../api'
 import { STAF_APP_LABEL } from '@/lib/constants/app'
 import { confirmDialog } from '@/shared/lib/dialog'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 
 /**
  * Pratinjau foto ukuran besar. Ditutup lewat tombol X di pojok kanan atas
@@ -154,7 +154,7 @@ export function ProfilePhoto({ avatarClassName }: { avatarClassName?: string }) 
       notifySuccess(response.data?.message ?? 'Permintaan ganti foto terkirim.')
       setCameraOpen(false)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal mengirim permintaan ganti foto.'))
+      setError(notifyApiError(requestError, 'Gagal mengirim permintaan ganti foto.'))
       setCameraOpen(false)
     } finally {
       setBusy(false)
@@ -179,7 +179,7 @@ export function ProfilePhoto({ avatarClassName }: { avatarClassName?: string }) 
       patchUser({ photo_url: response?.data?.data?.photo_url ?? null })
       notifySuccess('Foto profil berhasil dihapus.')
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal menghapus foto.'))
+      setError(notifyApiError(requestError, 'Gagal menghapus foto.'))
     } finally {
       setBusy(false)
     }

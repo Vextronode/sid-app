@@ -8,7 +8,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-import { apiErrorBody, getApiErrorMessage } from '@/shared/lib/apiError'
+import { apiErrorBody, getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
+import { notifySuccess } from '@/shared/lib/toast'
 import {
   getSubmissionOptions,
   getSubmissionStatus,
@@ -376,6 +377,7 @@ export function useCitizenDataSubmission() {
       writeToken(response.data.token)
       setToken(response.data.token)
       setStatus(response.data.data)
+      notifySuccess('Pengajuan data berhasil dikirim.')
 
       return true
     } catch (error) {
@@ -390,7 +392,7 @@ export function useCitizenDataSubmission() {
       }
       setErrors((previous) => ({
         ...previous,
-        general: getApiErrorMessage(error, 'Pengajuan gagal dikirim. Silakan coba lagi.'),
+        general: notifyApiError(error, 'Pengajuan gagal dikirim. Silakan coba lagi.'),
       }))
 
       return false

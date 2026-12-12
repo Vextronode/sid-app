@@ -19,7 +19,7 @@ vi.mock('@/features/disabilitas-penyakit/api', async (importOriginal) => ({
 }))
 vi.mock('@/components/layout/SiteFooter', () => ({ SiteFooter: (): null => null }))
 vi.mock('@/shared/lib/dialog', () => ({ confirmDialog, currentDialog: (): null => null }))
-vi.mock('@/shared/lib/toast', () => ({ notifySuccess }))
+vi.mock('@/shared/lib/toast', () => ({ notifySuccess, notifyError: vi.fn() }))
 
 import KelolaDisabilitasPenyakitPage from './KelolaDisabilitasPenyakitPage'
 import { present } from '@/test/fixtures'

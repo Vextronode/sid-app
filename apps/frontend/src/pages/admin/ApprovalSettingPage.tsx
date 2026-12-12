@@ -13,7 +13,7 @@ import { SiteFooter } from '@/components/layout/SiteFooter'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { notifySuccess } from '@/shared/lib/toast'
 import type { ApprovalSetting } from '@/features/approval/api'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 
 // Jam batas & pengingat diketik sebagai teks sebelum disimpan.
 type SettingRow = Omit<ApprovalSetting, 'deadline_hours' | 'reminder_hours'> & {
@@ -122,7 +122,7 @@ export default function ApprovalSettingPage() {
     } catch (err) {
       console.error('UPDATE APPROVAL SETTING ERROR:', err)
 
-      rowError(getApiErrorMessage(err, 'Gagal menyimpan konfigurasi deadline approval.'))
+      rowError(notifyApiError(err, 'Gagal menyimpan konfigurasi deadline approval.'))
     } finally {
       setSavingId(null)
     }

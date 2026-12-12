@@ -65,7 +65,7 @@ import type {
 import { ImportConflictDialog } from '@/features/data-warga/components/ImportConflictDialog'
 import { ImportPreviewSummary } from '@/features/data-warga/components/ImportPreviewSummary'
 import { ImportProgressOverlay } from '@/features/data-warga/components/ImportProgressOverlay'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import type { Citizen, HealthCondition, Occupation } from '@/types'
 import { FamilyNumberValue } from '@/features/data-warga/components/FamilyNumberValue'
 import type { FamilyManagementPanelHandle } from '@/features/data-warga/components/FamilyManagementPanel'
@@ -352,7 +352,7 @@ export default function DataWargaPage() {
       )
       setIsFormModalOpen(false)
     } catch (err) {
-      setFormError(getApiErrorMessage(err, 'Gagal menyimpan data warga.'))
+      setFormError(notifyApiError(err, 'Gagal menyimpan data warga.'))
     } finally {
       setFormSubmitting(false)
     }
@@ -486,7 +486,7 @@ export default function DataWargaPage() {
     } catch (err) {
       setImportStatus({
         ...emptyImportStatus,
-        error: getApiErrorMessage(err, 'Gagal mengimpor data. Periksa kembali format file Anda.'),
+        error: notifyApiError(err, 'Gagal mengimpor data. Periksa kembali format file Anda.'),
       })
     } finally {
       setImportPhase(null)
@@ -508,7 +508,7 @@ export default function DataWargaPage() {
     } catch (err) {
       setImportStatus({
         ...emptyImportStatus,
-        error: getApiErrorMessage(err, 'Gagal memeriksa file. Periksa kembali format file Anda.'),
+        error: notifyApiError(err, 'Gagal memeriksa file. Periksa kembali format file Anda.'),
       })
     } finally {
       setImportPhase(null)

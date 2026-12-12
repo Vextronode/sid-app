@@ -4,7 +4,7 @@ import type { FulfillmentFormProps } from '../types'
 
 import { applyFulfillment } from '../api/letterExtrasApi'
 import { confirmFulfillment } from '../utils/confirmFulfillment'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 
 /**
  * Terapkan perubahan data beberapa warga yang NIK-nya diisi di form (aksi
@@ -27,7 +27,7 @@ export function UpdateCitizensForm({ letterId, proposal, onDone }: FulfillmentFo
         onDone(await applyFulfillment(letterId, {}, null))
       }
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal menerapkan perubahan data.'))
+      setError(notifyApiError(requestError, 'Gagal menerapkan perubahan data.'))
     } finally {
       setSaving(false)
     }

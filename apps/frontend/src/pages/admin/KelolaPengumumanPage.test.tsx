@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,7 +16,7 @@ const beritaApi = vi.hoisted(() => ({ getBeritaList: vi.fn() }))
 vi.mock('@/features/pengumuman/api', () => api)
 vi.mock('@/features/kelola-berita/api', () => beritaApi)
 vi.mock('@/features/info-desa/usePublicVillageInfo', () => ({
-  refreshPublicVillageInfo: vi.fn(),
+  invalidatePublicVillageInfo: vi.fn(),
 }))
 vi.mock('@/components/layout/SiteFooter', () => ({ SiteFooter: (): null => null }))
 
@@ -34,6 +34,7 @@ const alertApi = vi.hoisted(() => ({
 }))
 vi.mock('@/features/peringatan-bencana/api', () => alertApi)
 
+import { emitRealtimeSignal, SIGNAL_DEBOUNCE_MS } from '@/features/realtime/realtimeSignals'
 import KelolaPengumumanPage from './KelolaPengumumanPage'
 
 const ACTIVE = {
@@ -108,6 +109,27 @@ describe('KelolaPengumumanPage', () => {
       screen.getByRole('heading', { name: 'Peringatan yang sedang tampil' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Buat pengumuman/ })).toBeNull()
+  })
+
+  it('reloads the announcement when another Staf changes it', async () => {
+    api.getAnnouncement.mockResolvedValueOnce({ data: { data: null } })
+    api.getAnnouncement.mockResolvedValueOnce({ data: { data: ACTIVE } })
+    renderPage()
+
+    expect(await screen.findByText(/Belum ada pengumuman/)).toBeInTheDocument()
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      act(() => emitRealtimeSignal('announcements'))
+      await act(async () => {
+        vi.advanceTimersByTime(SIGNAL_DEBOUNCE_MS)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(await screen.findByText('Kantor desa tutup Jumat siang')).toBeInTheDocument()
+    expect(api.getAnnouncement).toHaveBeenCalledTimes(2)
   })
 
   it('creates an announcement with a preset duration', async () => {

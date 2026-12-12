@@ -2,11 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { invalidatePublicVillageInfo } from '@/features/info-desa/usePublicVillageInfo'
 import { queryKeys } from '@/shared/lib/queryKeys'
 import type { User } from '@/types'
 import {
   LETTER_SIGNAL_DEBOUNCE_MS,
   PUBLIC_ALERT_REFRESH_JITTER_MS,
+  PUBLIC_ANNOUNCEMENT_REFRESH_JITTER_MS,
   WEB_PUSH_SIGNAL_DEBOUNCE_MS,
 } from '../constants'
 import { onRealtimeSignal } from '../realtimeSignals'
@@ -32,6 +34,10 @@ const realtime = vi.hoisted(() => ({
 
 vi.mock('@/features/auth/contexts/AuthContext', () => ({
   useAuth: () => ({ user: auth.user, revalidateUser: auth.revalidateUser }),
+}))
+
+vi.mock('@/features/info-desa/usePublicVillageInfo', () => ({
+  invalidatePublicVillageInfo: vi.fn(),
 }))
 
 vi.mock('../realtimeClient', () => ({
@@ -94,6 +100,7 @@ describe('RealtimeBridge', () => {
     auth.revalidateUser = vi.fn()
     realtime.subscriptions = []
     realtime.reconnectListeners = []
+    vi.mocked(invalidatePublicVillageInfo).mockClear()
   })
 
   afterEach(() => {
@@ -101,14 +108,56 @@ describe('RealtimeBridge', () => {
     vi.restoreAllMocks()
   })
 
-  it('always listens to public disaster alerts, also without login', () => {
+  it('always listens to public disaster alerts and announcements, also without login', () => {
     renderBridge()
 
     expect(subscription('disaster-alerts')).toMatchObject({
       scopes: ['disaster-alerts'],
       channel: { type: 'public', name: 'disaster-alerts' },
     })
-    expect(realtime.subscriptions).toHaveLength(1)
+    expect(subscription('announcements')).toMatchObject({
+      scopes: ['announcements'],
+      channel: { type: 'public', name: 'announcements' },
+    })
+    expect(realtime.subscriptions).toHaveLength(2)
+  })
+
+  it('signals the Pengumuman menu at once and refreshes the public bar after a random delay', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    renderBridge()
+    const announcements = vi.fn()
+    const stop = onRealtimeSignal('announcements', announcements)
+
+    subscription('announcements').handlers['.announcement.changed']({ id: '1' })
+
+    expect(announcements).toHaveBeenCalledTimes(1)
+    expect(invalidatePublicVillageInfo).not.toHaveBeenCalled()
+
+    act(() => {
+      vi.advanceTimersByTime(PUBLIC_ANNOUNCEMENT_REFRESH_JITTER_MS * 0.5)
+    })
+    expect(invalidatePublicVillageInfo).toHaveBeenCalledTimes(1)
+    stop()
+  })
+
+  it('cancels a pending announcement refresh when unmounted', () => {
+    const { unmount } = renderBridge()
+
+    subscription('announcements').handlers['.announcement.changed']({ id: '1' })
+    unmount()
+
+    act(() => {
+      vi.advanceTimersByTime(PUBLIC_ANNOUNCEMENT_REFRESH_JITTER_MS)
+    })
+    expect(invalidatePublicVillageInfo).not.toHaveBeenCalled()
+  })
+
+  it('refreshes the public announcement after reconnecting', () => {
+    renderBridge()
+
+    realtime.reconnectListeners.forEach((listener) => listener())
+
+    expect(invalidatePublicVillageInfo).toHaveBeenCalledTimes(1)
   })
 
   it('refreshes the staff lists at once and the public bar after a random delay', () => {
@@ -187,7 +236,10 @@ describe('RealtimeBridge', () => {
 
     renderBridge()
 
-    expect(realtime.subscriptions.map((item) => item.channel.name)).toEqual(['disaster-alerts'])
+    expect(realtime.subscriptions.map((item) => item.channel.name)).toEqual([
+      'disaster-alerts',
+      'announcements',
+    ])
   })
 
   it('leaves private channels on logout but keeps public alerts', () => {
@@ -200,6 +252,7 @@ describe('RealtimeBridge', () => {
     expect(isSubscribed('App.Models.User.user-9')).toBe(false)
     expect(isSubscribed('letters.staff')).toBe(false)
     expect(isSubscribed('disaster-alerts')).toBe(true)
+    expect(isSubscribed('announcements')).toBe(true)
   })
 
   it('switches channels when another account signs in', () => {
@@ -348,6 +401,18 @@ describe('RealtimeBridge', () => {
     expect(auth.revalidateUser).toHaveBeenCalledTimes(2)
     expect(photos.listener).toHaveBeenCalledTimes(1)
     photos.stop()
+  })
+
+  it.each([
+    ['citizen', citizen, USER_CHANNEL],
+    ['official', official, 'App.Models.User.user-9'],
+  ])('rechecks the session of a(n) %s whose account access changed', (_label, user, channel) => {
+    auth.user = user
+    renderBridge()
+
+    subscription(channel).handlers['.account.changed']({ id: user.id })
+
+    expect(auth.revalidateUser).toHaveBeenCalledTimes(1)
   })
 
   it('resends every request signal after reconnecting', () => {

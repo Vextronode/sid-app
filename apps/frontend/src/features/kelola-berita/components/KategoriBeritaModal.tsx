@@ -9,7 +9,7 @@ import type { FormEvent } from 'react'
 import type { NewsCategory } from '@/types'
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 import { confirmDialog } from '@/shared/lib/dialog'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { notifySuccess } from '@/shared/lib/toast'
@@ -63,7 +63,7 @@ export default function KategoriBeritaModal({
       await request()
       return true
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, fallback))
+      setError(notifyApiError(requestError, fallback))
       return false
     }
   }

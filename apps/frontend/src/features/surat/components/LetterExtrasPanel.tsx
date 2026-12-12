@@ -9,7 +9,7 @@ import { DossierFacts } from './dossier/DossierParts'
 import { FulfillmentPanel } from './FulfillmentPanel'
 import { LetterResultPanel } from './LetterResultPanel'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import { revealLetterPayloadIdentity } from '@/shared/lib/identityApi'
 import { RevealableValue } from '@/components/ui/RevealableValue'
 import { PaperSizeToggle } from '@/features/cetak-surat/components/PaperSizeToggle'
@@ -58,7 +58,7 @@ function WitnessRefill({ letterId, slot, onDone }: RefillProps) {
       notifySuccess('Saksi diperbarui.')
       onDone()
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal memperbarui saksi.'))
+      setError(notifyApiError(requestError, 'Gagal memperbarui saksi.'))
     } finally {
       setSaving(false)
     }

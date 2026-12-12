@@ -16,7 +16,7 @@ import { notifySuccess } from '@/shared/lib/toast'
 import { RefreshButton } from '@/components/ui/RefreshButton'
 import { useQueryRefresh } from '@/shared/hooks/useQueryRefresh'
 import type { LetterListItem } from '@/types'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 
 // Nomor langkah ditambahkan CSS (.sid-apply), jadi judul cukup isinya.
 const APPLY_HEADINGS = { fields: 'Isi data surat' }
@@ -91,7 +91,7 @@ export default function SuratSayaPejabatPage() {
 
       await loadLetters()
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal menghapus surat.'))
+      setError(notifyApiError(requestError, 'Gagal menghapus surat.'))
     } finally {
       setDeletingId(null)
     }

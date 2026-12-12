@@ -7,7 +7,7 @@ import { StatusPill } from '@/components/ui/StatusPill'
 import { formatDateTime } from '@/features/activity-log/labels'
 import { REALTIME_QUERY_META } from '@/features/realtime/constants'
 import { useLiveRefetchInterval } from '@/features/realtime/hooks/useLiveRefetchInterval'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import { confirmDialog, promptDialog } from '@/shared/lib/dialog'
 import { queryKeys } from '@/shared/lib/queryKeys'
 import { notifySuccess } from '@/shared/lib/toast'
@@ -104,7 +104,7 @@ export function PeringatanSigapPanel({ onDisplayedCountChange }: PeringatanSigap
         ...current.filter((item) => item.id !== alert.id),
       ])
     } catch (requestError) {
-      setActionError(getApiErrorMessage(requestError, 'Gagal menurunkan peringatan.'))
+      setActionError(notifyApiError(requestError, 'Gagal menurunkan peringatan.'))
       await load()
     } finally {
       setBusyId(null)
@@ -130,7 +130,7 @@ export function PeringatanSigapPanel({ onDisplayedCountChange }: PeringatanSigap
       // Urutan tampil (level, lalu terbaru) ditentukan backend.
       await load()
     } catch (requestError) {
-      setActionError(getApiErrorMessage(requestError, 'Gagal menampilkan lagi peringatan.'))
+      setActionError(notifyApiError(requestError, 'Gagal menampilkan lagi peringatan.'))
       await load()
     } finally {
       setBusyId(null)

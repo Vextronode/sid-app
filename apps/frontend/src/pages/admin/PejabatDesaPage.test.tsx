@@ -27,6 +27,22 @@ vi.mock('@/features/auth/contexts/AuthContext', () => ({
 }))
 vi.mock('@/components/layout/SiteFooter', () => ({ SiteFooter: (): null => null }))
 
+const toast = vi.hoisted(() => ({
+  notifySuccess: vi.fn(),
+  notifyError: vi.fn(),
+  notifyWarning: vi.fn(),
+}))
+vi.mock('@/shared/lib/toast', () => toast)
+
+// Pemotong foto diganti tombol yang langsung memakai berkas pilihan.
+vi.mock('@/components/ui/PhotoCropDialog', () => ({
+  PhotoCropDialog: ({ source, onConfirm }: { source: File; onConfirm: (file: File) => void }) => (
+    <button type="button" onClick={() => onConfirm(source)}>
+      Pakai foto
+    </button>
+  ),
+}))
+
 import PejabatDesaPage from './PejabatDesaPage'
 import { present } from '@/test/fixtures'
 
@@ -119,5 +135,130 @@ describe('PejabatDesaPage - Tetapkan Pejabat', () => {
 
     expect(await within(scope).findByRole('option', { name: 'RT 001 (sudah ada)' })).toBeDisabled()
     expect(option(scope, 'RT 002')).toBeEnabled()
+  })
+})
+
+describe('PejabatDesaPage - umpan balik Tetapkan', () => {
+  const NIK = '3207010101010001'
+  const ELIGIBLE = {
+    citizen_id: 'c-1',
+    user_id: 'u-1',
+    name: 'Siti Aminah',
+    username: 'siti',
+    eligible: true,
+    reason: null,
+  }
+
+  beforeEach(() => {
+    Object.values(toast).forEach((fn) => fn.mockReset())
+    api.promotePerangkatDesa.mockReset()
+    api.findOfficialCandidate.mockReset()
+    api.findOfficialCandidate.mockResolvedValue({ data: { data: ELIGIBLE } })
+    api.getPerangkatDesa.mockResolvedValue({ data: { data: OFFICIALS } })
+    api.getOfficialPositionTypes.mockResolvedValue({
+      data: { data: POSITION_TYPES, account_positions: ACCOUNT_POSITIONS },
+    })
+    wilayahApi.getRts.mockResolvedValue({ data: { data: [] } })
+    wilayahApi.getRws.mockResolvedValue({ data: { data: [] } })
+    wilayahApi.getHamlets.mockResolvedValue({ data: { data: [] } })
+  })
+
+  const choosePosition = async () => {
+    const opened = await openPromotion()
+    const scope = present(opened.dialog)
+    await opened.user.selectOptions(
+      within(scope).getByRole('combobox', { name: /Jabatan/ }),
+      'sekretaris_desa',
+    )
+    return { ...opened, scope }
+  }
+
+  const checkNik = async (user: ReturnType<typeof userEvent.setup>, scope: HTMLElement) => {
+    await user.type(within(scope).getByLabelText(/NIK warga/), NIK)
+    await user.click(within(scope).getByRole('button', { name: 'Cari' }))
+  }
+
+  const attachPhoto = async (user: ReturnType<typeof userEvent.setup>, scope: HTMLElement) => {
+    await user.upload(
+      within(scope).getByLabelText(/Foto pejabat/),
+      new File(['foto'], 'foto.png', { type: 'image/png' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Pakai foto' }))
+  }
+
+  const submit = (user: ReturnType<typeof userEvent.setup>, scope: HTMLElement) =>
+    user.click(within(scope).getByRole('button', { name: 'Tetapkan' }))
+
+  it('warns to check the NIK first when Tetapkan is clicked too early', async () => {
+    const { user, scope } = await choosePosition()
+
+    expect(within(scope).getByRole('button', { name: 'Tetapkan' })).toBeEnabled()
+    await submit(user, scope)
+
+    expect(toast.notifyWarning).toHaveBeenCalledWith(
+      'Cek NIK calon pejabat dulu: isi NIK lalu klik Cari.',
+    )
+    expect(api.promotePerangkatDesa).not.toHaveBeenCalled()
+  })
+
+  it('warns with the reason when the candidate cannot be assigned', async () => {
+    api.findOfficialCandidate.mockResolvedValue({
+      data: {
+        data: { ...ELIGIBLE, eligible: false, reason: 'Warga ini sedang menjabat.' },
+      },
+    })
+    const { user, scope } = await choosePosition()
+    await checkNik(user, scope)
+    await within(scope).findByText(/Warga ini sedang menjabat/)
+
+    await submit(user, scope)
+
+    expect(toast.notifyWarning).toHaveBeenCalledWith(
+      'Siti Aminah tidak dapat ditetapkan: Warga ini sedang menjabat.',
+    )
+    expect(api.promotePerangkatDesa).not.toHaveBeenCalled()
+  })
+
+  it('warns to upload a photo once the NIK is checked', async () => {
+    const { user, scope } = await choosePosition()
+    await checkNik(user, scope)
+    await within(scope).findByText(/dapat ditetapkan/)
+
+    await submit(user, scope)
+
+    expect(toast.notifyWarning).toHaveBeenCalledWith('Unggah foto pejabat lebih dulu.')
+    expect(api.promotePerangkatDesa).not.toHaveBeenCalled()
+  })
+
+  it('shows a success toast after the official is assigned', async () => {
+    api.promotePerangkatDesa.mockResolvedValue({
+      data: { message: 'Pejabat berhasil ditetapkan.', warnings: [] },
+    })
+    const { user, scope } = await choosePosition()
+    await checkNik(user, scope)
+    await within(scope).findByText(/dapat ditetapkan/)
+    await attachPhoto(user, scope)
+
+    await submit(user, scope)
+
+    expect(api.promotePerangkatDesa).toHaveBeenCalledTimes(1)
+    expect(toast.notifySuccess).toHaveBeenCalledWith('Pejabat berhasil ditetapkan.')
+    expect(toast.notifyWarning).not.toHaveBeenCalled()
+  })
+
+  it('shows an error toast and keeps the message in the form when assigning fails', async () => {
+    api.promotePerangkatDesa.mockRejectedValue({
+      response: { status: 422, data: { message: 'Jabatan ini sudah dijabat.' } },
+    })
+    const { user, scope } = await choosePosition()
+    await checkNik(user, scope)
+    await within(scope).findByText(/dapat ditetapkan/)
+    await attachPhoto(user, scope)
+
+    await submit(user, scope)
+
+    expect(toast.notifyError).toHaveBeenCalledWith('Jabatan ini sudah dijabat.')
+    expect(await within(scope).findByRole('alert')).toHaveTextContent('Jabatan ini sudah dijabat.')
+    expect(toast.notifySuccess).not.toHaveBeenCalled()
   })
 })

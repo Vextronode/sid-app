@@ -21,7 +21,7 @@ import type {
   SubmissionPage,
   SubmissionStatus,
 } from '@/features/pengajuan-data/api'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import { confirmDialog, promptDialog } from '@/shared/lib/dialog'
 import { notifySuccess } from '@/shared/lib/toast'
 
@@ -164,7 +164,7 @@ export default function PengajuanDataPendudukPage() {
       select(null)
       await load()
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, fallback))
+      setError(notifyApiError(requestError, fallback))
       // Mungkin sudah diproses petugas lain; segarkan daftar dan rinciannya.
       await load()
       if (openId) await loadDetail(openId)

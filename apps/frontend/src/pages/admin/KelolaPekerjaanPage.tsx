@@ -15,7 +15,7 @@ import { confirmDialog } from '@/shared/lib/dialog'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { isFormDirty } from '@/shared/lib/isFormDirty'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import type { FormEvent } from 'react'
 import type { Occupation } from '@/types'
 
@@ -203,7 +203,7 @@ export default function KelolaPekerjaanPage() {
 
       return true
     } catch (requestError) {
-      setFormError(getApiErrorMessage(requestError, 'Gagal menyimpan pekerjaan.'))
+      setFormError(notifyApiError(requestError, 'Gagal menyimpan pekerjaan.'))
 
       return false
     } finally {
@@ -240,7 +240,7 @@ export default function KelolaPekerjaanPage() {
         `Pekerjaan "${item.name}" berhasil ${item.is_active ? 'dinonaktifkan' : 'diaktifkan'}.`,
       )
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal mengubah status pekerjaan.'))
+      setError(notifyApiError(requestError, 'Gagal mengubah status pekerjaan.'))
     } finally {
       setProcessing(false)
     }
@@ -264,7 +264,7 @@ export default function KelolaPekerjaanPage() {
       notifySuccess(`Pekerjaan "${item.name}" berhasil dihapus.`)
     } catch (requestError) {
       // 409: pekerjaan masih dipakai warga; pesan backend menyarankan nonaktifkan.
-      setError(getApiErrorMessage(requestError, 'Gagal menghapus pekerjaan.'))
+      setError(notifyApiError(requestError, 'Gagal menghapus pekerjaan.'))
     } finally {
       setProcessing(false)
     }

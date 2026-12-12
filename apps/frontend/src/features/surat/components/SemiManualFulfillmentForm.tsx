@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { applyFulfillment } from '../api/letterExtrasApi'
 import { confirmFulfillment } from '../utils/confirmFulfillment'
 import { confirmDialog } from '@/shared/lib/dialog'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 
 // Data Penduduk dan pengelolaan KK ada di halaman yang sama.
 const POPULATION_PAGE = '/admin/data-warga'
@@ -50,7 +50,7 @@ export function SemiManualFulfillmentForm({ letterId, proposal, onDone }: Fulfil
         onDone(await applyFulfillment(letterId, {}, null, notes.trim()))
       }
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal menyimpan perubahan data.'))
+      setError(notifyApiError(requestError, 'Gagal menyimpan perubahan data.'))
     } finally {
       setSaving(false)
     }

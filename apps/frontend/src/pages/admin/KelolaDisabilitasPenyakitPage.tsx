@@ -17,7 +17,7 @@ import { confirmDialog } from '@/shared/lib/dialog'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { isFormDirty } from '@/shared/lib/isFormDirty'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import type { FormEvent } from 'react'
 import type { HealthCondition, HealthConditionCategory } from '@/types'
 
@@ -232,7 +232,7 @@ export default function KelolaDisabilitasPenyakitPage() {
 
       return true
     } catch (requestError) {
-      setFormError(getApiErrorMessage(requestError, 'Gagal menyimpan data.'))
+      setFormError(notifyApiError(requestError, 'Gagal menyimpan data.'))
 
       return false
     } finally {
@@ -267,7 +267,7 @@ export default function KelolaDisabilitasPenyakitPage() {
       await load()
       notifySuccess(`"${item.name}" berhasil ${item.is_active ? 'dinonaktifkan' : 'diaktifkan'}.`)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal mengubah status.'))
+      setError(notifyApiError(requestError, 'Gagal mengubah status.'))
     } finally {
       setProcessing(false)
     }
@@ -291,7 +291,7 @@ export default function KelolaDisabilitasPenyakitPage() {
       notifySuccess(`"${item.name}" berhasil dihapus.`)
     } catch (requestError) {
       // 409: masih dipakai warga; pesan backend menyarankan nonaktifkan.
-      setError(getApiErrorMessage(requestError, 'Gagal menghapus data.'))
+      setError(notifyApiError(requestError, 'Gagal menghapus data.'))
     } finally {
       setProcessing(false)
     }

@@ -14,7 +14,7 @@ import { confirmDialog } from '@/shared/lib/dialog'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { isFormDirty } from '@/shared/lib/isFormDirty'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import type { FormEvent } from 'react'
 import type { Regulation } from '@/features/peraturan/api'
 
@@ -246,7 +246,7 @@ export default function KelolaPeraturanPage() {
 
       return true
     } catch (requestError) {
-      setFormError(getApiErrorMessage(requestError, 'Gagal menyimpan peraturan desa.'))
+      setFormError(notifyApiError(requestError, 'Gagal menyimpan peraturan desa.'))
 
       return false
     } finally {
@@ -271,7 +271,7 @@ export default function KelolaPeraturanPage() {
       await load()
       notifySuccess(`Peraturan "${item.title}" berhasil dihapus.`)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal menghapus peraturan desa.'))
+      setError(notifyApiError(requestError, 'Gagal menghapus peraturan desa.'))
     } finally {
       setProcessing(false)
     }

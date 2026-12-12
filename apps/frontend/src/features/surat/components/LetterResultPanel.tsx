@@ -5,7 +5,7 @@ import type { Id, Letter, LetterResult, LetterResultStage } from '@/types'
 import { reviewLetterResult, submitLetterResult } from '../api/letterExtrasApi'
 import { confirmDialog } from '@/shared/lib/dialog'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 
 const MAX_FILES = 5
 
@@ -74,7 +74,7 @@ function UploadForm({ letterId, resubmit, onDone }: UploadFormProps) {
       setFiles([])
       onDone()
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal mengunggah hasil.'))
+      setError(notifyApiError(requestError, 'Gagal mengunggah hasil.'))
     } finally {
       setSaving(false)
     }
@@ -163,7 +163,7 @@ function ReviewForm({ letterId, resultId, onDone }: ReviewFormProps) {
       notifySuccess(accepted ? 'Hasil diterima.' : 'Hasil ditolak.')
       onDone(decision)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal menyimpan verifikasi.'))
+      setError(notifyApiError(requestError, 'Gagal menyimpan verifikasi.'))
     } finally {
       setSaving(false)
     }

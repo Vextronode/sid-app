@@ -3,7 +3,7 @@ import type { ChangeEvent, MouseEvent } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAuth } from '@/features/auth/contexts/AuthContext'
-import { getApiErrorMessage, apiErrorBody } from '@/shared/lib/apiError'
+import { apiErrorBody, notifyApiError } from '@/shared/lib/apiError'
 import type { LetterType, Occupation } from '@/types'
 import type {
   ApplicantFamilyMember,
@@ -304,7 +304,7 @@ export function DynamicSuratForm({
     } catch (error) {
       console.error(error)
 
-      setSubmitError(getApiErrorMessage(error, 'Gagal mengirim surat.'))
+      setSubmitError(notifyApiError(error, 'Gagal mengirim surat.'))
       // Galat isian dari server (mis. urutan tanggal) juga tampil di isiannya.
       Object.entries(apiErrorBody(error)?.errors ?? {}).forEach(([key, messages]) => {
         const name = key.startsWith('payload.') ? key.slice('payload.'.length) : null

@@ -28,7 +28,7 @@ import { confirmDialog } from '@/shared/lib/dialog'
 import { notifySuccess } from '@/shared/lib/toast'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import type { ChangeEvent, FormEvent } from 'react'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 import type { User } from '@/types'
 
 export function UserAccountsSection() {
@@ -103,7 +103,7 @@ export function UserAccountsSection() {
     } catch (requestError) {
       setNotice({
         type: 'error',
-        text: getApiErrorMessage(requestError, 'Gagal mengatur ulang kata sandi.'),
+        text: notifyApiError(requestError, 'Gagal mengatur ulang kata sandi.'),
       })
     }
   }
@@ -140,7 +140,7 @@ export function UserAccountsSection() {
       setNotice(null)
       notifySuccess(successText)
     } catch (requestError) {
-      const text = getApiErrorMessage(requestError, fallback)
+      const text = notifyApiError(requestError, fallback)
 
       setNotice({ type: 'error', text })
     }
@@ -219,7 +219,7 @@ export function UserAccountsSection() {
       notifySuccess('Nama pengguna berhasil diperbarui.')
       setEditingUser(null)
     } catch (err) {
-      setEditError(getApiErrorMessage(err, 'Gagal memperbarui nama pengguna.'))
+      setEditError(notifyApiError(err, 'Gagal memperbarui nama pengguna.'))
     }
   }
 

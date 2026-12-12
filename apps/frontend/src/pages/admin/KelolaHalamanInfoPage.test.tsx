@@ -7,7 +7,7 @@ const { confirmDialog, notifySuccess } = vi.hoisted(() => ({
   notifySuccess: vi.fn(),
 }))
 vi.mock('@/shared/lib/dialog', () => ({ confirmDialog, alertDialog: vi.fn() }))
-vi.mock('@/shared/lib/toast', () => ({ notifySuccess }))
+vi.mock('@/shared/lib/toast', () => ({ notifySuccess, notifyError: vi.fn() }))
 
 const api = vi.hoisted(() => ({ getInfoPages: vi.fn(), saveInfoPage: vi.fn() }))
 

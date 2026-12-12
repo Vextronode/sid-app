@@ -12,6 +12,8 @@ export const REALTIME_EVENTS = {
   accountRegistrationChanged: '.account-registration.changed',
   profilePhotoRequestChanged: '.profile-photo-request.changed',
   webPushSubscriberChanged: '.web-push-subscriber.changed',
+  announcementChanged: '.announcement.changed',
+  accountChanged: '.account.changed',
 } as const
 
 export const realtimeChannels = {
@@ -27,6 +29,8 @@ export const realtimeChannels = {
   webPushSubscribersStaff: 'web-push-subscribers.staff',
   // publik: peringatan bencana, juga untuk pengunjung tanpa login.
   disasterAlerts: 'disaster-alerts',
+  // publik: pengumuman beranda, juga untuk pengunjung tanpa login.
+  announcements: 'announcements',
 }
 
 // Satu aksi bisa menyimpan surat beberapa kali (mis. status lalu nomor
@@ -42,6 +46,10 @@ export const WEB_PUSH_SIGNAL_DEBOUNCE_MS = 1000
 // bencana; pengambilan ulangnya disebar acak dalam rentang ini supaya
 // server tidak menerima semuanya di detik yang sama.
 export const PUBLIC_ALERT_REFRESH_JITTER_MS = 3000
+
+// Sama untuk bar pengumuman: pengunjung yang sedang membuka halaman publik
+// mengambil ulang pengumuman tersebar acak dalam rentang ini.
+export const PUBLIC_ANNOUNCEMENT_REFRESH_JITTER_MS = 3000
 
 // Pasang di `meta` query yang diperbarui lewat realtime: query ini diambil
 // ulang saat WebSocket tersambung kembali (event selama terputus hilang).
