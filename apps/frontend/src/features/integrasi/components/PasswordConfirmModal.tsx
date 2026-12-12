@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 
 type PasswordConfirmModalProps = {
   title: string
@@ -56,7 +56,7 @@ export function PasswordConfirmModal({
     try {
       await onConfirm(password)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Aksi gagal diproses.'))
+      setError(notifyApiError(requestError, 'Aksi gagal diproses.'))
       setSubmitting(false)
     }
   }

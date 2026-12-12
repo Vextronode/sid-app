@@ -6,7 +6,7 @@ import { PageLoader } from '@/components/ui/PageLoader'
 import { getInfoPages, saveInfoPage } from '@/features/info-admin/api'
 import { ListField } from '@/features/info-admin/components/ListField'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import type { FormEvent, KeyboardEvent } from 'react'
 import type { InfoPageSection, SavedInfoPage } from '@/features/info-admin/api'
 
@@ -63,7 +63,7 @@ function InfoPageForm({ section, onSaved }: InfoPageFormProps) {
     } catch (requestError) {
       setMessage({
         type: 'error',
-        text: getApiErrorMessage(requestError, `Gagal menyimpan ${section.title}.`),
+        text: notifyApiError(requestError, `Gagal menyimpan ${section.title}.`),
       })
     } finally {
       setProcessing(false)

@@ -13,7 +13,7 @@ import { confirmDialog } from '@/shared/lib/dialog'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { isFormDirty } from '@/shared/lib/isFormDirty'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 
 import type { OfficialPositionType } from '../types'
 
@@ -88,7 +88,7 @@ export default function OfficialPositionTypeManager({
       setForm(EMPTY_FORM)
       await onChanged()
     } catch (requestError) {
-      setError({ message: getApiErrorMessage(requestError, 'Jenis jabatan gagal disimpan.'), at })
+      setError({ message: notifyApiError(requestError, 'Jenis jabatan gagal disimpan.'), at })
     } finally {
       setProcessing(false)
     }

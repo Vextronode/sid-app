@@ -13,7 +13,7 @@ import {
 import type { IntegrationClient, IntegrationToken } from '@/features/integrasi/api'
 import { PasswordConfirmModal } from '@/features/integrasi/components/PasswordConfirmModal'
 import { TokenRevealModal } from '@/features/integrasi/components/TokenRevealModal'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import { confirmDialog } from '@/shared/lib/dialog'
 import { notifySuccess } from '@/shared/lib/toast'
 
@@ -80,7 +80,7 @@ export default function IntegrasiPage() {
       replaceClient(result.data)
       notifySuccess(result.message)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal menonaktifkan integrasi.'))
+      setError(notifyApiError(requestError, 'Gagal menonaktifkan integrasi.'))
     } finally {
       setBusyId(null)
     }
