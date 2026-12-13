@@ -56,6 +56,11 @@ import {
 import { getOperatorAllowedRoles } from '@/features/operator-desa/constants/roleNavigation'
 import { RealtimeBridge } from '@/features/realtime/components/RealtimeBridge'
 import { letterTargetForRole, roleHomePath } from '@/features/auth/utils/letterLinks'
+// Halaman galat dimuat statis: justru dibutuhkan saat potongan halaman lain
+// gagal dimuat (offline, aplikasi baru dirilis ulang, server mati).
+import { ErrorBoundary } from '@/features/halaman-galat/components/ErrorBoundary'
+import { NotFoundPage } from '@/features/halaman-galat/components/NotFoundPage'
+import { SessionErrorPage } from '@/features/halaman-galat/components/SessionErrorPage'
 
 // Halaman yang diekspor dengan nama (bukan default) dimuat lazy.
 const lazyNamed = <K extends string, P extends object>(
@@ -192,7 +197,7 @@ export const ProtectedRoute = ({
   children: ReactNode
   allowedRoles?: UserRole[]
 }) => {
-  const { user, isLoading } = useAuth()
+  const { user, isLoading, sessionError, refreshUser } = useAuth()
   const location = useLocation()
 
   if (isLoading) {
@@ -200,6 +205,12 @@ export const ProtectedRoute = ({
   }
 
   if (!user) {
+    // Sesi tidak bisa diperiksa karena server mati atau koneksi putus: bukan
+    // berarti belum login, jadi tidak dilempar ke halaman masuk.
+    if (sessionError) {
+      return <SessionErrorPage error={sessionError} onRetry={() => refreshUser({ silent: true })} />
+    }
+
     return <Navigate to={buildLoginPath(location.pathname + location.search)} replace />
   }
 
@@ -233,26 +244,54 @@ const PageLoading = () => <PageLoader />
 
 // Layout route: layout tetap terpasang saat pindah halaman, hanya isi
 // (Outlet) yang berganti. Suspense di dalam layout membuat header/sidebar
-// tetap tampil selama chunk halaman dimuat.
+// tetap tampil selama chunk halaman dimuat. ErrorBoundary di dalam layout:
+// halaman yang crash atau gagal dimuat diganti halaman galat tanpa
+// menghilangkan header/sidebar, dan dilupakan begitu pindah halaman.
 function PublicShell() {
+  const { pathname } = useLocation()
+
   return (
     <MainLayout>
-      <Suspense fallback={<PageLoading />}>
-        <Outlet />
-      </Suspense>
+      <ErrorBoundary resetKey={pathname}>
+        <Suspense fallback={<PageLoading />}>
+          <Outlet />
+        </Suspense>
+      </ErrorBoundary>
     </MainLayout>
   )
 }
 
 function OfficialShell() {
+  const { pathname } = useLocation()
+  const { user } = useAuth()
+
   return (
     <ProtectedRoute allowedRoles={OFFICIAL_ROLES}>
       <OfficialLayout>
-        <Suspense fallback={<PageLoading />}>
-          <Outlet />
-        </Suspense>
+        <ErrorBoundary
+          resetKey={pathname}
+          variant="panel"
+          homeHref={roleHomePath(user?.role)}
+          homeLabel="Ke Ringkasan"
+        >
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
       </OfficialLayout>
     </ProtectedRoute>
+  )
+}
+
+// Halaman tanpa layout route (beranda, warga, login): galatnya tampil sebagai
+// halaman mandiri, juga dilupakan saat pindah halaman.
+function RoutesErrorBoundary({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+
+  return (
+    <ErrorBoundary resetKey={pathname} standalone>
+      {children}
+    </ErrorBoundary>
   )
 }
 
@@ -263,534 +302,550 @@ export default function App() {
       <RealtimeBridge />
       <BrowserRouter>
         <ScrollToTop />
-        <Suspense fallback={<PageLoader fullscreen />}>
-          <Routes>
-            {/* ===== HALAMAN PUBLIK ===== */}
-            <Route
-              path="/"
-              element={
-                <BerandaLayout>
-                  <BerandaPage />
-                </BerandaLayout>
-              }
-            />
-            <Route element={<PublicShell />}>
-              <Route path="/berita" element={<BeritaPage />} />
-              <Route path="/berita/:id" element={<DetailBeritaPage />} />
-              <Route path="/profil-desa" element={<ProfilDesaPage />} />
-              <Route path={HAL_BPD} element={<OrganisasiDesaPage variant="bpd" />} />
-              <Route path={HAL_LEMBAGA} element={<OrganisasiDesaPage variant="lembaga" />} />
+        <RoutesErrorBoundary>
+          <Suspense fallback={<PageLoader fullscreen />}>
+            <Routes>
+              {/* ===== HALAMAN PUBLIK ===== */}
               <Route
-                path="/peraturan-desa"
-                element={<Navigate to="/profil-desa#peraturan-desa" replace />}
+                path="/"
+                element={
+                  <BerandaLayout>
+                    <BerandaPage />
+                  </BerandaLayout>
+                }
+              />
+              <Route element={<PublicShell />}>
+                <Route path="/berita" element={<BeritaPage />} />
+                <Route path="/berita/:id" element={<DetailBeritaPage />} />
+                <Route path="/profil-desa" element={<ProfilDesaPage />} />
+                <Route path={HAL_BPD} element={<OrganisasiDesaPage variant="bpd" />} />
+                <Route path={HAL_LEMBAGA} element={<OrganisasiDesaPage variant="lembaga" />} />
+                <Route
+                  path="/peraturan-desa"
+                  element={<Navigate to="/profil-desa#peraturan-desa" replace />}
+                />
+
+                {/* Halaman informasi (D6); isian khas desa dari menu Halaman Informasi. */}
+                {[
+                  [HAL_KEBIJAKAN_PRIVASI, 'kebijakan-privasi'],
+                  [HAL_AKSESIBILITAS, 'aksesibilitas'],
+                  [HAL_PPID, 'ppid'],
+                ].map(([path, page]) => (
+                  <Route key={path} path={path} element={<InfoPage page={page} />} />
+                ))}
+
+                {/* Alamat yang tidak dikenal: 404 dengan header dan footer desa. */}
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+
+              {/* ===== WARGA ===== */}
+              <Route
+                path={HAL_SURAT_SAYA}
+                element={
+                  <ProtectedRoute allowedRoles={['warga']}>
+                    <JenisSuratPage />
+                  </ProtectedRoute>
+                }
               />
 
-              {/* Halaman informasi (D6); isian khas desa dari menu Halaman Informasi. */}
-              {[
-                [HAL_KEBIJAKAN_PRIVASI, 'kebijakan-privasi'],
-                [HAL_AKSESIBILITAS, 'aksesibilitas'],
-                [HAL_PPID, 'ppid'],
-              ].map(([path, page]) => (
-                <Route key={path} path={path} element={<InfoPage page={page} />} />
-              ))}
-            </Route>
+              <Route
+                path={HAL_AJUKAN_SURAT}
+                element={
+                  <ProtectedRoute allowedRoles={['warga']}>
+                    <DaftarSurat />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* ===== WARGA ===== */}
-            <Route
-              path={HAL_SURAT_SAYA}
-              element={
-                <ProtectedRoute allowedRoles={['warga']}>
-                  <JenisSuratPage />
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={HAL_PENGAJUAN_SURAT}
+                element={
+                  <ProtectedRoute allowedRoles={['warga']}>
+                    <PengajuanSuratPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={`${HAL_PENGAJUAN_SURAT}/:kode`}
+                element={
+                  <ProtectedRoute allowedRoles={['warga']}>
+                    <PengajuanSuratPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={HAL_AJUKAN_SURAT}
-              element={
-                <ProtectedRoute allowedRoles={['warga']}>
-                  <DaftarSurat />
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path={HAL_STATUS_SURAT}
+                element={
+                  <ProtectedRoute allowedRoles={['warga']}>
+                    <DaftarSuratSayaPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path={HAL_PENGAJUAN_SURAT}
-              element={
-                <ProtectedRoute allowedRoles={['warga']}>
-                  <PengajuanSuratPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path={`${HAL_PENGAJUAN_SURAT}/:kode`}
-              element={
-                <ProtectedRoute allowedRoles={['warga']}>
-                  <PengajuanSuratPage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path={HAL_STATUS_SURAT}
-              element={
-                <ProtectedRoute allowedRoles={['warga']}>
-                  <DaftarSuratSayaPage />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* ===== PEJABAT DESA =====
+              {/* ===== PEJABAT DESA =====
               Satu layout route untuk semua halaman pejabat: navbar/sidebar,
               notifikasi, dan data wilayah tetap terpasang saat pindah halaman.
               OfficialLayout memilih sidebar operator untuk Kasi/Kaur/Petugas
               Desa dan bilah atas untuk RT/RW/Kadus/Kades/Sekdes. */}
-            <Route element={<OfficialShell />}>
-              {/* RT — approve tahap 1 */}
-              <Route
-                path="/admin/rt"
-                element={
-                  <ProtectedRoute allowedRoles={['rt']}>
-                    <RTDashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/rt/manajemen-akun"
-                element={
-                  <ProtectedRoute allowedRoles={['rt']}>
-                    <ManajemenAkunPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/rt/data-penduduk"
-                element={
-                  <ProtectedRoute allowedRoles={['rt']}>
-                    <DataWargaReadOnlyPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/rt/surat"
-                element={
-                  <ProtectedRoute allowedRoles={['rt']}>
-                    <RTListPage />
-                  </ProtectedRoute>
-                }
-              />
+              <Route element={<OfficialShell />}>
+                {/* RT — approve tahap 1 */}
+                <Route
+                  path="/admin/rt"
+                  element={
+                    <ProtectedRoute allowedRoles={['rt']}>
+                      <RTDashboardPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/rt/manajemen-akun"
+                  element={
+                    <ProtectedRoute allowedRoles={['rt']}>
+                      <ManajemenAkunPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/rt/data-penduduk"
+                  element={
+                    <ProtectedRoute allowedRoles={['rt']}>
+                      <DataWargaReadOnlyPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/rt/surat"
+                  element={
+                    <ProtectedRoute allowedRoles={['rt']}>
+                      <RTListPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* RW — monitoring */}
-              <Route
-                path="/admin/rw"
-                element={
-                  <ProtectedRoute allowedRoles={['rw']}>
-                    <RWDashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/rw/manajemen-akun"
-                element={
-                  <ProtectedRoute allowedRoles={['rw']}>
-                    <ManajemenAkunPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/rw/data-penduduk"
-                element={
-                  <ProtectedRoute allowedRoles={['rw']}>
-                    <DataWargaReadOnlyPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/rw/surat"
-                element={
-                  <ProtectedRoute allowedRoles={['rw']}>
-                    <RWListPage />
-                  </ProtectedRoute>
-                }
-              />
+                {/* RW — monitoring */}
+                <Route
+                  path="/admin/rw"
+                  element={
+                    <ProtectedRoute allowedRoles={['rw']}>
+                      <RWDashboardPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/rw/manajemen-akun"
+                  element={
+                    <ProtectedRoute allowedRoles={['rw']}>
+                      <ManajemenAkunPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/rw/data-penduduk"
+                  element={
+                    <ProtectedRoute allowedRoles={['rw']}>
+                      <DataWargaReadOnlyPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/rw/surat"
+                  element={
+                    <ProtectedRoute allowedRoles={['rw']}>
+                      <RWListPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Kadus — monitoring saja */}
-              <Route
-                path="/admin/kadus"
-                element={
-                  <ProtectedRoute allowedRoles={['kadus']}>
-                    <KadusDashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/kadus/manajemen-akun"
-                element={
-                  <ProtectedRoute allowedRoles={['kadus']}>
-                    <ManajemenAkunPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/kadus/data-penduduk"
-                element={
-                  <ProtectedRoute allowedRoles={['kadus']}>
-                    <DataWargaReadOnlyPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/kadus/surat"
-                element={
-                  <ProtectedRoute allowedRoles={['kadus']}>
-                    <KadusListPage />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Kadus — monitoring saja */}
+                <Route
+                  path="/admin/kadus"
+                  element={
+                    <ProtectedRoute allowedRoles={['kadus']}>
+                      <KadusDashboardPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/kadus/manajemen-akun"
+                  element={
+                    <ProtectedRoute allowedRoles={['kadus']}>
+                      <ManajemenAkunPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/kadus/data-penduduk"
+                  element={
+                    <ProtectedRoute allowedRoles={['kadus']}>
+                      <DataWargaReadOnlyPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/kadus/surat"
+                  element={
+                    <ProtectedRoute allowedRoles={['kadus']}>
+                      <KadusListPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Kepala Desa — approve */}
-              <Route
-                path="/admin/kades"
-                element={
-                  <ProtectedRoute allowedRoles={KADES_APPROVER_ROLES}>
-                    <KadesDashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/kades/data-penduduk"
-                element={
-                  <ProtectedRoute allowedRoles={KADES_APPROVER_ROLES}>
-                    <DataWargaReadOnlyPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/kades/surat"
-                element={
-                  <ProtectedRoute allowedRoles={KADES_APPROVER_ROLES}>
-                    <KadesListPage />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Kepala Desa — approve */}
+                <Route
+                  path="/admin/kades"
+                  element={
+                    <ProtectedRoute allowedRoles={KADES_APPROVER_ROLES}>
+                      <KadesDashboardPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/kades/data-penduduk"
+                  element={
+                    <ProtectedRoute allowedRoles={KADES_APPROVER_ROLES}>
+                      <DataWargaReadOnlyPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/kades/surat"
+                  element={
+                    <ProtectedRoute allowedRoles={KADES_APPROVER_ROLES}>
+                      <KadesListPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Profil terbuka untuk semua pejabat. */}
-              <Route path={HAL_PROFIL_PEJABAT} element={<AdminProfilePage />} />
+                {/* Profil terbuka untuk semua pejabat. */}
+                <Route path={HAL_PROFIL_PEJABAT} element={<AdminProfilePage />} />
 
-              {/* Pengajuan surat pribadi oleh pejabat (bukan Staf SIDUTama). */}
-              <Route
-                path={SELF_LETTER_ROUTE}
-                element={
-                  <ProtectedRoute allowedRoles={SELF_LETTER_ROLES}>
-                    <SuratSayaPejabatPage />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Pengajuan surat pribadi oleh pejabat (bukan Staf SIDUTama). */}
+                <Route
+                  path={SELF_LETTER_ROUTE}
+                  element={
+                    <ProtectedRoute allowedRoles={SELF_LETTER_ROLES}>
+                      <SuratSayaPejabatPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* OPERATOR DESA — Kasi Pemerintahan, Kaur TU Umum, Staf SIDUTama.
+                {/* OPERATOR DESA — Kasi Pemerintahan, Kaur TU Umum, Staf SIDUTama.
                 Halaman pengelolaan dibatasi sesuai kapabilitas backend. */}
-              <Route
-                path="/admin/operator-desa"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/operator-desa')}>
-                    <OperatorDesaDashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/operator-desa/surat"
-                element={
-                  <ProtectedRoute
-                    allowedRoles={getOperatorAllowedRoles('/admin/operator-desa/surat')}
-                  >
-                    <OperatorSuratListPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/data-warga"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/data-warga')}>
-                    <DataWargaAccessPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/pengajuan-data"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/pengajuan-data')}>
-                    <PengajuanDataPendudukPage />
-                  </ProtectedRoute>
-                }
-              />
-              {/* Data Usaha Warga: peran operator, lalu hak akses dari backend. */}
-              {[DATA_USAHA_ROUTE, `${DATA_USAHA_ROUTE}/:id`].map((path) => (
                 <Route
-                  key={path}
-                  path={path}
+                  path="/admin/operator-desa"
                   element={
-                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles(DATA_USAHA_ROUTE)}>
-                      <CitizenBusinessAccessGate>
-                        {path === DATA_USAHA_ROUTE ? (
-                          <DataUsahaWargaPage />
-                        ) : (
-                          <DataUsahaWargaDetailPage />
-                        )}
-                      </CitizenBusinessAccessGate>
+                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/operator-desa')}>
+                      <OperatorDesaDashboardPage />
                     </ProtectedRoute>
                   }
                 />
-              ))}
-              {/* Data CPMI: peran operator, lalu hak akses dari backend. */}
-              {[DATA_CPMI_ROUTE, `${DATA_CPMI_ROUTE}/:id`].map((path) => (
                 <Route
-                  key={path}
-                  path={path}
+                  path="/admin/operator-desa/surat"
                   element={
-                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles(DATA_CPMI_ROUTE)}>
-                      <MigrantWorkerAccessGate>
-                        {path === DATA_CPMI_ROUTE ? <DataCpmiPage /> : <DataCpmiDetailPage />}
-                      </MigrantWorkerAccessGate>
+                    <ProtectedRoute
+                      allowedRoles={getOperatorAllowedRoles('/admin/operator-desa/surat')}
+                    >
+                      <OperatorSuratListPage />
                     </ProtectedRoute>
                   }
                 />
-              ))}
-              <Route
-                path="/admin/manajemen-user"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/manajemen-user')}>
-                    <ManajemenAkunPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/pengajuan-reset"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/pengajuan-reset')}>
-                    <PengajuanResetPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/kelola-berita"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/kelola-berita')}>
-                    <KelolaBeritaPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/kelola-wilayah"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/kelola-wilayah')}>
-                    <KelolaWilayahPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/kelola-pekerjaan"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/kelola-pekerjaan')}>
-                    <KelolaPekerjaanPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/kelola-disabilitas-penyakit"
-                element={
-                  <ProtectedRoute
-                    allowedRoles={getOperatorAllowedRoles('/admin/kelola-disabilitas-penyakit')}
-                  >
-                    <KelolaDisabilitasPenyakitPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/kelola-peraturan"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/kelola-peraturan')}>
-                    <KelolaPeraturanPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/pengumuman"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/pengumuman')}>
-                    <KelolaPengumumanPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/halaman-informasi"
-                element={
-                  <ProtectedRoute
-                    allowedRoles={getOperatorAllowedRoles('/admin/halaman-informasi')}
-                  >
-                    <KelolaHalamanInfoPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/organisasi/bpd"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/organisasi/bpd')}>
-                    <OrganisasiBpdPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/organisasi/lembaga"
-                element={
-                  <ProtectedRoute
-                    allowedRoles={getOperatorAllowedRoles('/admin/organisasi/lembaga')}
-                  >
-                    <OrganisasiLembagaPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/kelola-profil-desa"
-                element={
-                  <ProtectedRoute
-                    allowedRoles={getOperatorAllowedRoles('/admin/kelola-profil-desa')}
-                  >
-                    <KelolaProfilDesaPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/pejabat-desa"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/pejabat-desa')}>
-                    <PejabatDesaPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/pengaturan-persetujuan"
-                element={
-                  <ProtectedRoute
-                    allowedRoles={getOperatorAllowedRoles('/admin/pengaturan-persetujuan')}
-                  >
-                    <ApprovalSettingPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/alur-persetujuan"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/alur-persetujuan')}>
-                    <ApprovalFlowsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/log-aktivitas"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/log-aktivitas')}>
-                    <ActivityLogPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/pelanggan-notifikasi"
-                element={
-                  <ProtectedRoute
-                    allowedRoles={getOperatorAllowedRoles('/admin/pelanggan-notifikasi')}
-                  >
-                    <PelangganNotifikasiPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/integrasi"
-                element={
-                  <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/integrasi')}>
-                    <IntegrasiPage />
-                  </ProtectedRoute>
-                }
-              />
-            </Route>
-            <Route
-              path={HAL_DAFTAR}
-              element={
-                <GuestRoute>
-                  <RegisterPage />
-                </GuestRoute>
-              }
-            />
-            {/* Pengajuan data penduduk: untuk warga yang belum terdata (tanpa login). */}
-            <Route
-              path={HAL_PENGAJUAN_DATA}
-              element={
-                <GuestRoute>
-                  <PengajuanDataPage />
-                </GuestRoute>
-              }
-            />
-            <Route
-              path={HAL_LUPA_PASSWORD}
-              element={
-                <GuestRoute>
-                  <ForgotPasswordPage />
-                </GuestRoute>
-              }
-            />
+                <Route
+                  path="/admin/data-warga"
+                  element={
+                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/data-warga')}>
+                      <DataWargaAccessPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/pengajuan-data"
+                  element={
+                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/pengajuan-data')}>
+                      <PengajuanDataPendudukPage />
+                    </ProtectedRoute>
+                  }
+                />
+                {/* Data Usaha Warga: peran operator, lalu hak akses dari backend. */}
+                {[DATA_USAHA_ROUTE, `${DATA_USAHA_ROUTE}/:id`].map((path) => (
+                  <Route
+                    key={path}
+                    path={path}
+                    element={
+                      <ProtectedRoute allowedRoles={getOperatorAllowedRoles(DATA_USAHA_ROUTE)}>
+                        <CitizenBusinessAccessGate>
+                          {path === DATA_USAHA_ROUTE ? (
+                            <DataUsahaWargaPage />
+                          ) : (
+                            <DataUsahaWargaDetailPage />
+                          )}
+                        </CitizenBusinessAccessGate>
+                      </ProtectedRoute>
+                    }
+                  />
+                ))}
+                {/* Data CPMI: peran operator, lalu hak akses dari backend. */}
+                {[DATA_CPMI_ROUTE, `${DATA_CPMI_ROUTE}/:id`].map((path) => (
+                  <Route
+                    key={path}
+                    path={path}
+                    element={
+                      <ProtectedRoute allowedRoles={getOperatorAllowedRoles(DATA_CPMI_ROUTE)}>
+                        <MigrantWorkerAccessGate>
+                          {path === DATA_CPMI_ROUTE ? <DataCpmiPage /> : <DataCpmiDetailPage />}
+                        </MigrantWorkerAccessGate>
+                      </ProtectedRoute>
+                    }
+                  />
+                ))}
+                <Route
+                  path="/admin/manajemen-user"
+                  element={
+                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/manajemen-user')}>
+                      <ManajemenAkunPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/pengajuan-reset"
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={getOperatorAllowedRoles('/admin/pengajuan-reset')}
+                    >
+                      <PengajuanResetPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/kelola-berita"
+                  element={
+                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/kelola-berita')}>
+                      <KelolaBeritaPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/kelola-wilayah"
+                  element={
+                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/kelola-wilayah')}>
+                      <KelolaWilayahPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/kelola-pekerjaan"
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={getOperatorAllowedRoles('/admin/kelola-pekerjaan')}
+                    >
+                      <KelolaPekerjaanPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/kelola-disabilitas-penyakit"
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={getOperatorAllowedRoles('/admin/kelola-disabilitas-penyakit')}
+                    >
+                      <KelolaDisabilitasPenyakitPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/kelola-peraturan"
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={getOperatorAllowedRoles('/admin/kelola-peraturan')}
+                    >
+                      <KelolaPeraturanPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/pengumuman"
+                  element={
+                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/pengumuman')}>
+                      <KelolaPengumumanPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/halaman-informasi"
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={getOperatorAllowedRoles('/admin/halaman-informasi')}
+                    >
+                      <KelolaHalamanInfoPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/organisasi/bpd"
+                  element={
+                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/organisasi/bpd')}>
+                      <OrganisasiBpdPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/organisasi/lembaga"
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={getOperatorAllowedRoles('/admin/organisasi/lembaga')}
+                    >
+                      <OrganisasiLembagaPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/kelola-profil-desa"
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={getOperatorAllowedRoles('/admin/kelola-profil-desa')}
+                    >
+                      <KelolaProfilDesaPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/pejabat-desa"
+                  element={
+                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/pejabat-desa')}>
+                      <PejabatDesaPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/pengaturan-persetujuan"
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={getOperatorAllowedRoles('/admin/pengaturan-persetujuan')}
+                    >
+                      <ApprovalSettingPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/alur-persetujuan"
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={getOperatorAllowedRoles('/admin/alur-persetujuan')}
+                    >
+                      <ApprovalFlowsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/log-aktivitas"
+                  element={
+                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/log-aktivitas')}>
+                      <ActivityLogPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/pelanggan-notifikasi"
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={getOperatorAllowedRoles('/admin/pelanggan-notifikasi')}
+                    >
+                      <PelangganNotifikasiPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/integrasi"
+                  element={
+                    <ProtectedRoute allowedRoles={getOperatorAllowedRoles('/admin/integrasi')}>
+                      <IntegrasiPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-            {/* Lupa kata sandi tanpa email: NIK + tanggal lahir, disetujui Staf SIDUTama. */}
-            <Route
-              path={HAL_LUPA_PASSWORD_NIK}
-              element={
-                <GuestRoute>
-                  <PasswordResetRequestPage />
-                </GuestRoute>
-              }
-            />
+                {/* /admin/... yang tidak dikenal: 404 di dalam layout pejabat. */}
+                <Route path="/admin/*" element={<NotFoundPage variant="panel" />} />
+              </Route>
+              <Route
+                path={HAL_DAFTAR}
+                element={
+                  <GuestRoute>
+                    <RegisterPage />
+                  </GuestRoute>
+                }
+              />
+              {/* Pengajuan data penduduk: untuk warga yang belum terdata (tanpa login). */}
+              <Route
+                path={HAL_PENGAJUAN_DATA}
+                element={
+                  <GuestRoute>
+                    <PengajuanDataPage />
+                  </GuestRoute>
+                }
+              />
+              <Route
+                path={HAL_LUPA_PASSWORD}
+                element={
+                  <GuestRoute>
+                    <ForgotPasswordPage />
+                  </GuestRoute>
+                }
+              />
 
-            {/* Tujuan tautan reset kata sandi yang dikirim backend lewat email. */}
-            <Route
-              path={HAL_RESET_PASSWORD}
-              element={
-                <GuestRoute>
-                  <ResetPasswordPage />
-                </GuestRoute>
-              }
-            />
+              {/* Lupa kata sandi tanpa email: NIK + tanggal lahir, disetujui Staf SIDUTama. */}
+              <Route
+                path={HAL_LUPA_PASSWORD_NIK}
+                element={
+                  <GuestRoute>
+                    <PasswordResetRequestPage />
+                  </GuestRoute>
+                }
+              />
 
-            {/* Wajib ganti kata sandi sementara; halaman ini menjaga aksesnya sendiri. */}
-            <Route path={HAL_GANTI_PASSWORD} element={<GantiPasswordPage />} />
+              {/* Tujuan tautan reset kata sandi yang dikirim backend lewat email. */}
+              <Route
+                path={HAL_RESET_PASSWORD}
+                element={
+                  <GuestRoute>
+                    <ResetPasswordPage />
+                  </GuestRoute>
+                }
+              />
 
-            {/* Tujuan klik notifikasi push; diteruskan sesuai peran. */}
-            <Route
-              path="/buka-notifikasi"
-              element={
-                <ProtectedRoute>
-                  <NotificationRedirectPage />
-                </ProtectedRoute>
-              }
-            />
+              {/* Wajib ganti kata sandi sementara; halaman ini menjaga aksesnya sendiri. */}
+              <Route path={HAL_GANTI_PASSWORD} element={<GantiPasswordPage />} />
 
-            <Route
-              path={HAL_PROFIL_WARGA}
-              element={
-                <ProtectedRoute allowedRoles={['warga']}>
-                  <ProfilePage />
-                </ProtectedRoute>
-              }
-            />
+              {/* Tujuan klik notifikasi push; diteruskan sesuai peran. */}
+              <Route
+                path="/buka-notifikasi"
+                element={
+                  <ProtectedRoute>
+                    <NotificationRedirectPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* ===== LOGIN ===== */}
-            <Route
-              path={HAL_LOGIN}
-              element={
-                <GuestRoute>
-                  <LoginPage />
-                </GuestRoute>
-              }
-            />
-          </Routes>
-        </Suspense>
+              <Route
+                path={HAL_PROFIL_WARGA}
+                element={
+                  <ProtectedRoute allowedRoles={['warga']}>
+                    <ProfilePage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* ===== LOGIN ===== */}
+              <Route
+                path={HAL_LOGIN}
+                element={
+                  <GuestRoute>
+                    <LoginPage />
+                  </GuestRoute>
+                }
+              />
+            </Routes>
+          </Suspense>
+        </RoutesErrorBoundary>
       </BrowserRouter>
     </AuthProvider>
   )
