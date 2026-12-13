@@ -3,6 +3,7 @@
 *
 !apps/frontend
 !deploy/nginx/sid.conf
+!deploy/nginx/50x.html
 
 # Dikecualikan lagi di dalam yang diizinkan.
 .git

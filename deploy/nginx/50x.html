@@ -1,0 +1,488 @@
+<!doctype html>
+<!--
+  Halaman galat statis Nginx sid-web untuk rute yang dilayani PHP lewat
+  navigasi browser (tautan /verify-email/ dari email), saat PHP-FPM mati,
+  timeout, atau Laravel membalas 500/503. Lihat error_page di sid.conf.
+
+  Sengaja tidak bergantung pada PHP maupun bundle SPA: CSS, pola, dan ikon
+  ditanam di sini; satu-satunya berkas luar adalah logo dari /assets/ yang
+  disajikan Nginx yang sama. Font memakai font sistem (font SPA ber-hash).
+  Tampilan mengikuti halaman galat SPA (src/styles/halaman-galat.css,
+  kondisi "unavailable"); ubah keduanya bersamaan.
+-->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Layanan sedang tidak tersedia | SIDUTama</title>
+<style>
+:root {
+  --paper: #eef2f6;
+  --ink: #13233a;
+  --muted: #4d5c70;
+  --laut: #17457a;
+  --laut-hover: #0f3460;
+  --laut-deep: #0c2341;
+  --padi: #e0ac2b;
+  --line: #d2dbe5;
+  --gutter: 24px;
+  --body-font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --display-font: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', var(--body-font);
+  --contour-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='180' viewBox='0 0 480 180' fill='none' stroke='%2317457a' stroke-opacity='.13' stroke-width='1.2'%3E%3Cpath d='M0 18c80-14 160 22 240 6s160-18 240-6'/%3E%3Cpath d='M0 48c70-10 150 26 240 10s170-22 240-10'/%3E%3Cpath d='M0 78c90-16 150 22 240 8s150-20 240-8'/%3E%3Cpath d='M0 108c60-12 160 24 240 10s180-20 240-10'/%3E%3Cpath d='M0 138c80-14 170 20 240 6s160-18 240-6'/%3E%3Cpath d='M0 168c70-10 150 22 240 8s170-18 240-8'/%3E%3C/svg%3E");
+  --contour-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='180' viewBox='0 0 480 180' fill='none' stroke='%23ffffff' stroke-opacity='.09' stroke-width='1.2'%3E%3Cpath d='M0 18c80-14 160 22 240 6s160-18 240-6'/%3E%3Cpath d='M0 48c70-10 150 26 240 10s170-22 240-10'/%3E%3Cpath d='M0 78c90-16 150 22 240 8s150-20 240-8'/%3E%3Cpath d='M0 108c60-12 160 24 240 10s180-20 240-10'/%3E%3Cpath d='M0 138c80-14 170 20 240 6s160-18 240-6'/%3E%3Cpath d='M0 168c70-10 150 22 240 8s170-18 240-8'/%3E%3C/svg%3E");
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body-font);
+  line-height: 1.5;
+}
+
+a:focus-visible {
+  outline: 3px solid var(--laut);
+  outline-offset: 2px;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* ===== Bilah atas: merek aplikasi, bukan identitas desa ===== */
+.bar {
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--line);
+  background: #ffffff;
+}
+
+.bar-inner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 1248px;
+  min-height: 64px;
+  margin: 0 auto;
+  padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--ink);
+  font-family: var(--display-font);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.brand img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+/* ===== Isi: teks di kiri, gapura di kanan (bertumpuk di layar sempit) ===== */
+.main {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.galat {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+}
+
+.galat::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--contour-dark);
+  background-position: left 40px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 180px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 180px), transparent);
+  pointer-events: none;
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  max-width: calc(1200px + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: clamp(28px, 16px + 3vw, 72px) var(--gutter) clamp(48px, 32px + 4vw, 96px);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+}
+
+.gapura {
+  order: -1;
+  width: 104px;
+  margin: 7px 0 30px 7px;
+}
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  aspect-ratio: 11 / 14;
+  padding-bottom: 24%;
+  border-radius: 999px 999px 0 0;
+  background-color: var(--laut-deep);
+  background-image: var(--contour-light);
+  background-size: 280px 105px;
+  box-shadow:
+    0 0 0 6px #ffffff,
+    0 0 0 7px var(--line);
+  color: #ffffff;
+}
+
+.frame svg {
+  width: 38%;
+  max-width: 96px;
+  height: auto;
+}
+
+.frame-line {
+  display: block;
+  width: 18%;
+  max-width: 56px;
+  height: 3px;
+  margin-top: 9%;
+  border-radius: 4px;
+  background: var(--padi);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame {
+    animation: unveil 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 120ms both;
+  }
+}
+
+@keyframes unveil {
+  from {
+    clip-path: inset(100% -16px -16px -16px);
+  }
+
+  to {
+    clip-path: inset(-16px -16px -16px -16px);
+  }
+}
+
+.title {
+  margin: 0;
+  max-width: 14ch;
+  color: var(--laut-deep);
+  font-family: var(--display-font);
+  font-size: clamp(34px, 22px + 4vw, 64px);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.description {
+  margin: 16px 0 0;
+  max-width: 52ch;
+  color: var(--muted);
+  font-size: clamp(17px, 15.5px + 0.35vw, 20px);
+  line-height: 1.6;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  margin-top: 28px;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.action svg {
+  flex: none;
+}
+
+.action-primary {
+  min-height: 56px;
+  padding: 14px 24px;
+  border-radius: 10px;
+  background: var(--laut);
+  color: #ffffff;
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.action-primary:hover {
+  background: var(--laut-hover);
+}
+
+.action-secondary {
+  align-self: center;
+  min-height: 44px;
+  color: var(--laut);
+  font-size: 16px;
+  text-decoration: underline;
+  text-decoration-color: var(--padi);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.action-secondary:hover {
+  color: var(--laut-hover);
+  text-decoration-color: currentColor;
+}
+
+/* Hitung mundur coba lagi; hanya tampil bila JavaScript berjalan. */
+.status {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 10px;
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.status-track {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.status-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--padi);
+  transform-origin: left center;
+  transition: transform 1s linear;
+}
+
+.code {
+  margin: 32px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+@media (min-width: 520px) {
+  .actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    width: auto;
+    gap: 12px 28px;
+  }
+
+  .status {
+    align-self: flex-start;
+  }
+}
+
+@media (min-width: 640px) {
+  .bar-inner {
+    min-height: 72px;
+    padding-inline: 24px;
+  }
+
+  .brand {
+    font-size: 20px;
+  }
+
+  .brand img {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (min-width: 760px) {
+  .inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(400px, 36%);
+    align-items: center;
+    column-gap: 64px;
+  }
+
+  .gapura {
+    order: 0;
+    width: 100%;
+    margin: 0;
+    justify-self: end;
+  }
+
+  .frame {
+    background-size: 480px 180px;
+    box-shadow:
+      0 0 0 10px #ffffff,
+      0 0 0 11px var(--line);
+  }
+
+  .frame-line {
+    height: 4px;
+  }
+
+  .description {
+    margin-top: 24px;
+  }
+
+  .actions {
+    margin-top: 36px;
+  }
+
+  .code {
+    margin-top: 40px;
+  }
+}
+
+@media (max-width: 400px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-fill {
+    transition: none;
+  }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="bar">
+    <div class="bar-inner">
+      <a class="brand" href="/">
+        <img src="/assets/image/Logo-SID-mark.webp" alt="" width="40" height="40">
+        SIDUTama
+      </a>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="galat" aria-labelledby="galat-title">
+      <div class="inner">
+        <div class="body">
+          <h1 id="galat-title" class="title">Layanan sedang tidak tersedia</h1>
+          <p class="description">
+            Server desa sedang dalam pemeliharaan atau mengalami gangguan. Silakan coba beberapa
+            saat lagi. Bila masih terjadi, hubungi kantor desa.
+          </p>
+
+          <div class="actions">
+            <!-- href kosong = alamat halaman ini, lengkap dengan query (tanda tangan tautan). -->
+            <a class="action action-primary" href="">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+              Coba lagi sekarang
+            </a>
+            <a class="action action-secondary" href="/">Ke Beranda</a>
+          </div>
+
+          <p class="status" id="galat-status" hidden>
+            <span class="status-track" aria-hidden="true"><span class="status-fill" id="galat-fill"></span></span>
+            <span>Mencoba lagi dalam <span id="galat-count">30</span> detik</span>
+          </p>
+
+          <p class="code" id="galat-code" hidden></p>
+        </div>
+
+        <div class="gapura" aria-hidden="true">
+          <div class="frame">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="2" y="6" width="20" height="8" rx="1"/><path d="M17 14v7"/><path d="M7 14v7"/><path d="M17 3v3"/><path d="M7 3v3"/><path d="M10 14 2.3 6.3"/><path d="m14 6 7.7 7.7"/><path d="m8 6 8 8"/></svg>
+            <span class="frame-line"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  // Peningkatan bertahap: tanpa JavaScript, tombol "Coba lagi sekarang" tetap berfungsi.
+  (function () {
+    var SECONDS = 30;
+    var status = document.getElementById('galat-status');
+    var count = document.getElementById('galat-count');
+    var fill = document.getElementById('galat-fill');
+    var code = document.getElementById('galat-code');
+
+    // Kode galat dari Navigation Timing; browser yang belum mendukungnya tidak menampilkan kode.
+    try {
+      var navigation = performance.getEntriesByType('navigation')[0];
+      if (navigation && navigation.responseStatus >= 500) {
+        code.textContent = 'Kode galat ' + navigation.responseStatus;
+        code.hidden = false;
+      }
+    } catch (error) {
+      // Abaikan: kode galat hanya pelengkap.
+    }
+
+    // Coba lagi otomatis seperti halaman galat SPA. Waktu dihitung dari jam,
+    // bukan jumlah tik, karena tab di latar belakang memperlambat interval.
+    var startedAt = Date.now();
+    status.hidden = false;
+
+    var timer = setInterval(function () {
+      var left = Math.max(0, SECONDS - Math.round((Date.now() - startedAt) / 1000));
+
+      count.textContent = String(left);
+      fill.style.transform = 'scaleX(' + left / SECONDS + ')';
+
+      if (left === 0) {
+        clearInterval(timer);
+        location.reload();
+      }
+    }, 1000);
+  })();
+</script>
+</body>
+</html>
