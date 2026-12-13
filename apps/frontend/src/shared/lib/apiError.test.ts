@@ -1,9 +1,58 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const toast = vi.hoisted(() => ({ notifyError: vi.fn() }))
 vi.mock('./toast', () => toast)
 
-import { notifyApiError } from './apiError'
+import {
+  getApiErrorMessage,
+  notifyApiError,
+  OFFLINE_MESSAGE,
+  PAYLOAD_TOO_LARGE_MESSAGE,
+  responseError,
+} from './apiError'
+
+describe('getApiErrorMessage for errors without a backend message', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('explains an upload the web server rejected for its size (413 HTML page)', () => {
+    const error = {
+      isAxiosError: true,
+      response: { status: 413, data: '<html><h1>413 Request Entity Too Large</h1></html>' },
+    }
+
+    expect(getApiErrorMessage(error, 'Gagal mengunggah dokumen.')).toBe(PAYLOAD_TOO_LARGE_MESSAGE)
+  })
+
+  it('keeps the backend message of a 413 answered by Laravel', () => {
+    const error = { response: { status: 413, data: { message: 'Ukuran data terlalu besar.' } } }
+
+    expect(getApiErrorMessage(error, 'Gagal.')).toBe('Ukuran data terlalu besar.')
+  })
+
+  it('says the device is offline when a request fails without a connection', () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+
+    expect(getApiErrorMessage({ isAxiosError: true, message: 'Network Error' }, 'Gagal.')).toBe(
+      OFFLINE_MESSAGE,
+    )
+  })
+
+  it('keeps the caller fallback for network errors while online', () => {
+    expect(getApiErrorMessage({ isAxiosError: true, message: 'Network Error' }, 'Gagal.')).toBe(
+      'Gagal.',
+    )
+  })
+
+  it('explains a 413 HTML page in fetch responses too', async () => {
+    const response = new Response('<html>413</html>', { status: 413 })
+
+    expect((await responseError(response, 'Gagal mengunggah.')).message).toBe(
+      PAYLOAD_TOO_LARGE_MESSAGE,
+    )
+  })
+})
 
 describe('notifyApiError', () => {
   beforeEach(() => {
