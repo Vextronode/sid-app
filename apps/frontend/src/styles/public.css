@@ -15,13 +15,17 @@
  * halaman role sama dengan footer publik). Awalan `:root .pub`
  * membuat aturan di sini lebih kuat dari `.bd-root .x` di beranda.css, berapa
  * pun urutan muat CSS-nya.
+ *
+ * Token juga dipasang di `.sid-galat` (halaman galat, halaman-galat.css),
+ * yang tampil di luar `.pub`: di dashboard pejabat dan halaman mandiri.
  */
 
 @import '@fontsource-variable/bricolage-grotesque/wght.css';
 
 /* ===== Token ===== */
 :root .pub,
-:root .pub .bd-root {
+:root .pub .bd-root,
+:root .sid-galat {
   /* Garis kontur terasering (ubin 480x180): di atas latar terang dan di atas
      biru malam. Dipakai lewat bg-(image:--pb-contour-dark). */
   --pb-contour-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='180' viewBox='0 0 480 180' fill='none' stroke='%2317457a' stroke-opacity='.13' stroke-width='1.2'%3E%3Cpath d='M0 18c80-14 160 22 240 6s160-18 240-6'/%3E%3Cpath d='M0 48c70-10 150 26 240 10s170-22 240-10'/%3E%3Cpath d='M0 78c90-16 150 22 240 8s150-20 240-8'/%3E%3Cpath d='M0 108c60-12 160 24 240 10s180-20 240-10'/%3E%3Cpath d='M0 138c80-14 170 20 240 6s160-18 240-6'/%3E%3Cpath d='M0 168c70-10 150 22 240 8s170-18 240-8'/%3E%3C/svg%3E");
@@ -64,7 +68,8 @@
 
 @media (max-width: 400px) {
   :root .pub,
-  :root .pub .bd-root {
+  :root .pub .bd-root,
+  :root .sid-galat {
     --bd-gutter: 16px;
   }
 }

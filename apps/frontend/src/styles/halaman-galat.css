@@ -1,0 +1,634 @@
+/*
+ * Halaman galat (404, 403, 500, 502/503/504, offline, aplikasi diperbarui)
+ * dan banner koneksi. Komponen: src/features/halaman-galat.
+ *
+ * Komposisinya meniru hero beranda: teks di kiri, bingkai gapura biru malam
+ * bermotif kontur terasering di kanan. Di wadah sempit gapura mengecil dan
+ * pindah ke atas teks. Warna dan font dari token publik (@theme index.css);
+ * pola kontur (--pb-contour-*) dan --bd-gutter dari public.css, yang juga
+ * memasang tokennya untuk .sid-galat.
+ *
+ * Tata letak mengikuti lebar wadahnya (container query), bukan lebar layar,
+ * karena varian panel ada di area konten dashboard yang lebarnya bergantung
+ * pada sidebar. Gaya dasarnya tampilan sempit (bertumpuk), jadi browser tanpa
+ * container query tetap mendapat tata letak yang terbaca.
+ */
+
+.sid-galat {
+  container: sid-galat / inline-size;
+  color: var(--color-pb-ink);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.sid-galat :focus-visible {
+  outline: 3px solid var(--color-pb-laut);
+  outline-offset: 2px;
+}
+
+.sid-galat-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.sid-galat-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+}
+
+/* ===== Gapura: atap setengah lingkaran, kaki siku ===== */
+.sid-galat-gapura {
+  order: -1;
+  width: 104px;
+  /* Ruang untuk cincin putih di sekeliling bingkai. */
+  margin: 7px 0 30px 7px;
+}
+
+.sid-galat-gapura-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  aspect-ratio: 11 / 14;
+  /* Persentase padding/margin dihitung dari lebar bingkai. */
+  padding-bottom: 24%;
+  box-sizing: border-box;
+  border-radius: 999px 999px 0 0;
+  background-color: var(--color-pb-laut-deep);
+  background-image: var(--pb-contour-light);
+  background-size: 280px 105px;
+  box-shadow:
+    0 0 0 6px #ffffff,
+    0 0 0 7px var(--color-pb-line);
+  color: #ffffff;
+}
+
+.sid-galat-gapura-icon {
+  width: 38%;
+  max-width: 96px;
+  height: auto;
+}
+
+.sid-galat-gapura-line {
+  display: block;
+  width: 18%;
+  max-width: 56px;
+  height: 3px;
+  margin-top: 9%;
+  border-radius: 4px;
+  background: var(--color-pb-padi);
+}
+
+/* Satu momen gerak: bingkai terbuka dari kaki ke atap, seperti foto hero. */
+@media (prefers-reduced-motion: no-preference) {
+  .sid-galat-gapura-frame {
+    animation: sid-galat-unveil 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 120ms both;
+  }
+}
+
+@keyframes sid-galat-unveil {
+  from {
+    clip-path: inset(100% -16px -16px -16px);
+  }
+
+  to {
+    clip-path: inset(-16px -16px -16px -16px);
+  }
+}
+
+/* ===== Teks ===== */
+.sid-galat-title {
+  margin: 0;
+  max-width: 14ch;
+  color: var(--color-pb-laut-deep);
+  font-family: var(--font-display);
+  font-size: clamp(34px, 26px + 2.4vw, 64px);
+  font-size: clamp(34px, 22px + 4cqi, 64px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.sid-galat-description {
+  margin: 16px 0 0;
+  max-width: 52ch;
+  color: var(--color-pb-muted);
+  font-size: 17px;
+  font-size: clamp(17px, 15.5px + 0.35cqi, 20px);
+  line-height: 1.6;
+}
+
+.sid-galat-code {
+  margin: 32px 0 0;
+  color: var(--color-pb-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* Hitung mundur coba lagi. */
+.sid-galat-status {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 10px;
+  margin: 16px 0 0;
+  color: var(--color-pb-muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.sid-galat-status-track {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--color-pb-line);
+}
+
+.sid-galat-status-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-pb-padi);
+  transform-origin: left center;
+  transition: transform 1s linear;
+}
+
+/* ===== Aksi ===== */
+.sid-galat-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  margin-top: 28px;
+}
+
+.sid-galat-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    text-decoration-color 0.15s ease;
+}
+
+.sid-galat-action svg {
+  flex: none;
+}
+
+.sid-galat-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sid-galat-action--primary {
+  min-height: 56px;
+  padding: 14px 24px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-pb-laut);
+  color: #ffffff;
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.sid-galat-action--primary:hover:not(:disabled) {
+  background: var(--color-pb-laut-hover);
+  color: #ffffff;
+}
+
+.sid-galat-action--primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Aksi kedua di varian page: tautan teks bergaris padi, seperti beranda. */
+.sid-galat-action--secondary {
+  align-self: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-pb-laut);
+  font-size: 16px;
+  text-decoration: underline;
+  text-decoration-color: var(--color-pb-padi);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.sid-galat-action--secondary:hover {
+  color: var(--color-pb-laut-hover);
+  text-decoration-color: currentColor;
+}
+
+@container sid-galat (min-width: 520px) {
+  .sid-galat-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    width: auto;
+    gap: 12px 28px;
+  }
+
+  .sid-galat-status {
+    align-self: flex-start;
+  }
+}
+
+/* ===== Varian page: selebar layar di atas pola kontur ===== */
+.sid-galat--page {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--color-pb-paper);
+}
+
+/* Pola kontur memudar ke bawah, jadi tidak terpotong di tepi bawah bagian
+   ini (di atas footer publik atau di dasar halaman mandiri). */
+.sid-galat--page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--pb-contour-dark);
+  background-position: left 40px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 180px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 180px), transparent);
+  pointer-events: none;
+}
+
+.sid-galat--page .sid-galat-inner {
+  width: 100%;
+  max-width: calc(1200px + 2 * var(--bd-gutter, 24px));
+  margin: 0 auto;
+  padding: clamp(28px, 16px + 3vw, 72px) var(--bd-gutter, 24px) clamp(48px, 32px + 4vw, 96px);
+  box-sizing: border-box;
+}
+
+@container sid-galat (min-width: 760px) {
+  .sid-galat--page .sid-galat-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(400px, 36%);
+    align-items: center;
+    column-gap: 64px;
+  }
+
+  .sid-galat--page .sid-galat-gapura {
+    order: 0;
+    width: 100%;
+    margin: 0;
+    justify-self: end;
+  }
+
+  .sid-galat--page .sid-galat-gapura-frame {
+    background-size: 480px 180px;
+    box-shadow:
+      0 0 0 10px #ffffff,
+      0 0 0 11px var(--color-pb-line);
+  }
+
+  .sid-galat--page .sid-galat-gapura-line {
+    height: 4px;
+  }
+
+  .sid-galat--page .sid-galat-description {
+    margin-top: 24px;
+  }
+
+  .sid-galat--page .sid-galat-actions {
+    margin-top: 36px;
+  }
+
+  .sid-galat--page .sid-galat-code {
+    margin-top: 40px;
+  }
+}
+
+/* ===== Varian panel: kartu di area konten dashboard pejabat ===== */
+
+/* Jarak dari tepi area konten, sama dengan .sid-operator-content. */
+.sid-galat-area {
+  padding: 24px;
+}
+
+.sid-galat--panel {
+  max-width: 1040px;
+  padding: clamp(22px, 12px + 2.4vw, 48px) clamp(18px, 6px + 3.2vw, 56px);
+  box-sizing: border-box;
+  border-radius: var(--radius-lg, 16px);
+  background: var(--sid-surface-card, #ffffff);
+  box-shadow: var(--shadow-card);
+}
+
+.sid-galat--panel :focus-visible {
+  outline-color: var(--sid-primary);
+}
+
+.sid-galat--panel .sid-galat-gapura {
+  width: 76px;
+  margin: 6px 0 22px 6px;
+}
+
+.sid-galat--panel .sid-galat-gapura-frame {
+  box-shadow:
+    0 0 0 5px #ffffff,
+    0 0 0 6px var(--color-pb-line);
+}
+
+/* Judul dan keterangan halaman pejabat diseragamkan oleh
+   .sid-operator-main-content h1 / h1 + p (sid-global.css, spesifisitas
+   sampai 0,2,2). Panel galat bukan kepala halaman biasa, jadi gayanya
+   dinaikkan satu tingkat kelas (.sid-galat.sid-galat--panel). */
+.sid-galat.sid-galat--panel .sid-galat-title {
+  max-width: 20ch;
+  color: var(--color-pb-laut-deep);
+  font-size: 26px;
+  font-size: clamp(26px, 16px + 2.4cqi, 38px);
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+}
+
+.sid-galat.sid-galat--panel .sid-galat-description {
+  /* Angka 0 (ukuran ch) di Plus Jakarta Sans lebar: 46ch ≈ 70 karakter. */
+  max-width: 46ch;
+  margin-top: 16px;
+  color: var(--sid-text-secondary);
+  font-size: 15px;
+  font-size: clamp(15px, 14px + 0.2cqi, 16px);
+  line-height: 1.65;
+}
+
+.sid-galat--panel .sid-galat-actions {
+  gap: 10px;
+  margin-top: 22px;
+}
+
+/* Tombol mengikuti .sid-btn dashboard, dengan tinggi sentuh 44px. */
+.sid-galat--panel .sid-galat-action {
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: var(--sid-radius-button, 10px);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.sid-galat--panel .sid-galat-action--primary {
+  border: 1px solid var(--sid-primary);
+  background: var(--sid-primary);
+  color: var(--sid-on-primary, #ffffff);
+}
+
+.sid-galat--panel .sid-galat-action--primary:hover:not(:disabled) {
+  border-color: var(--sid-primary-hover);
+  background: var(--sid-primary-hover);
+}
+
+.sid-galat--panel .sid-galat-action--secondary {
+  align-self: stretch;
+  border: 1px solid var(--sid-primary);
+  background: var(--sid-surface-card, #ffffff);
+  color: var(--sid-primary);
+  text-decoration: none;
+}
+
+.sid-galat--panel .sid-galat-action--secondary:hover {
+  background: var(--sid-primary-soft);
+  color: var(--sid-primary);
+}
+
+.sid-galat--panel .sid-galat-code {
+  margin-top: 20px;
+  color: var(--sid-text-secondary);
+  font-size: 13px;
+}
+
+.sid-galat--panel .sid-galat-status {
+  color: var(--sid-text-secondary);
+}
+
+@container sid-galat (min-width: 520px) {
+  .sid-galat--panel .sid-galat-actions {
+    gap: 12px;
+  }
+
+  .sid-galat--panel .sid-galat-action--secondary {
+    align-self: auto;
+  }
+}
+
+@container sid-galat (min-width: 640px) {
+  .sid-galat--panel .sid-galat-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 184px;
+    align-items: center;
+    column-gap: 48px;
+  }
+
+  .sid-galat--panel .sid-galat-gapura {
+    order: 0;
+    width: 100%;
+    margin: 0;
+    justify-self: end;
+  }
+
+  .sid-galat--panel .sid-galat-actions {
+    margin-top: 28px;
+  }
+
+  .sid-galat--panel .sid-galat-code {
+    margin-top: 28px;
+  }
+}
+
+@container sid-galat (min-width: 880px) {
+  .sid-galat--panel .sid-galat-inner {
+    grid-template-columns: minmax(0, 1fr) 216px;
+    column-gap: 56px;
+  }
+}
+
+@media (max-width: 639px) {
+  .sid-galat-area {
+    padding: 16px 12px;
+  }
+}
+
+/* ===== Halaman mandiri: tanpa layout desa (crash, server mati) ===== */
+.sid-galat-standalone {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--color-pb-paper);
+  color: var(--color-pb-ink);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.sid-galat-standalone-bar {
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--color-pb-line);
+  background: #ffffff;
+}
+
+.sid-galat-standalone-bar-inner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 1248px;
+  min-height: 64px;
+  margin: 0 auto;
+  padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  box-sizing: border-box;
+}
+
+.sid-galat-standalone-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--color-pb-ink);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.sid-galat-standalone-brand:focus-visible {
+  outline: 3px solid var(--color-pb-laut);
+  outline-offset: 2px;
+}
+
+.sid-galat-standalone-brand img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.sid-galat-standalone-main {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.sid-galat-standalone-main > .sid-galat--page {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+}
+
+@media (min-width: 640px) {
+  .sid-galat-standalone-bar-inner {
+    min-height: 72px;
+    padding-inline: 24px;
+  }
+
+  .sid-galat-standalone-brand {
+    font-size: 20px;
+  }
+
+  .sid-galat-standalone-brand img {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* ===== Banner koneksi (offline / tersambung kembali) =====
+   Di bawah modal (z-index 50 ke atas) agar tidak menutupi tombolnya. Toast
+   naik di atas banner lewat --sid-connection-offset (sid-global.css). */
+.sid-galat-connection {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 45;
+  width: min(560px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.sid-galat-connection-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--color-pb-laut-deep);
+  box-shadow: 0 12px 32px -12px rgba(12, 35, 65, 0.55);
+  color: #ffffff;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  pointer-events: auto;
+  animation: sid-galat-connection-in 0.2s ease-out;
+}
+
+.sid-galat-connection-bar p {
+  margin: 0;
+}
+
+.sid-galat-connection-bar strong {
+  font-weight: 700;
+}
+
+.sid-galat-connection-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--color-pb-padi);
+}
+
+.sid-galat-connection-bar--online .sid-galat-connection-icon {
+  color: #8fd8a0;
+}
+
+@keyframes sid-galat-connection-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .sid-galat-connection {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 12px;
+    width: auto;
+    transform: none;
+  }
+}
+
+/* Halaman offline penuh sudah menjelaskan hal yang sama, dan di baliknya
+   tidak ada data yang mungkin usang: banner tidak ditampilkan dobel. */
+:root:has(.sid-galat[data-galat='offline']) .sid-galat-connection {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sid-galat-status-fill {
+    transition: none;
+  }
+
+  .sid-galat-connection-bar {
+    animation: none;
+  }
+}

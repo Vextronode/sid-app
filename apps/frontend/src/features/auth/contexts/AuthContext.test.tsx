@@ -122,3 +122,79 @@ describe('AuthContext role_forbidden handling', () => {
     expect(result.current.user).toEqual({ id: 10, role: 'rt' })
   })
 })
+
+describe('AuthContext when the session cannot be checked', () => {
+  beforeEach(() => {
+    api.get.mockReset()
+    api.post.mockReset()
+  })
+
+  it('remembers a maintenance 503 (with Retry-After) instead of treating it as signed out', async () => {
+    api.get.mockRejectedValue({
+      response: {
+        status: 503,
+        headers: { 'retry-after': '120' },
+        data: { message: 'Layanan sedang dalam pemeliharaan.' },
+      },
+    })
+
+    const { result } = renderHook(() => useAuth(), { wrapper })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+    expect(result.current.user).toBeNull()
+    expect(result.current.sessionError).toEqual({
+      kind: 'unavailable',
+      status: 503,
+      retryAfter: 120,
+    })
+  })
+
+  it('treats 401 as signed out, not as a server problem', async () => {
+    api.get.mockRejectedValue({ response: { status: 401 } })
+
+    const { result } = renderHook(() => useAuth(), { wrapper })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+    expect(result.current.user).toBeNull()
+    expect(result.current.sessionError).toBeNull()
+  })
+
+  it('retries silently and clears the error once the server answers again', async () => {
+    api.get.mockRejectedValueOnce({ response: { status: 502 } })
+    const loadingStates: boolean[] = []
+    const { result } = renderHook(
+      () => {
+        const auth = useAuth()
+        loadingStates.push(auth.isLoading)
+        return auth
+      },
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.sessionError?.kind).toBe('unavailable'))
+
+    loadingStates.length = 0
+    api.get.mockResolvedValueOnce({ data: { user: { id: 10, role: 'warga' } } })
+    await act(async () => {
+      await result.current.refreshUser({ silent: true })
+    })
+
+    expect(result.current.user).toEqual({ id: 10, role: 'warga' })
+    expect(result.current.sessionError).toBeNull()
+    // Tanpa loader layar penuh selama percobaan ulang.
+    expect(loadingStates).not.toContain(true)
+  })
+
+  it('keeps a signed-in user on screen when a later check hits a server error', async () => {
+    api.get.mockResolvedValueOnce({ data: { user: { id: 10, role: 'warga' } } })
+    const { result } = renderHook(() => useAuth(), { wrapper })
+    await waitFor(() => expect(result.current.user).toEqual({ id: 10, role: 'warga' }))
+
+    api.get.mockRejectedValueOnce({ response: { status: 500 } })
+    await act(async () => {
+      await result.current.refreshUser({ silent: true })
+    })
+
+    expect(result.current.user).toEqual({ id: 10, role: 'warga' })
+    expect(result.current.sessionError).toEqual({ kind: 'server-error', status: 500 })
+  })
+})

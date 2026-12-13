@@ -2,7 +2,8 @@
 # Image sid-web: build SPA (Vite) lalu sajikan dengan Nginx + proxy ke sid_api.
 # Konteks build = ROOT repo:
 #   docker build -f apps/frontend/Dockerfile -t sid-web:<tag> .
-# Apps/frontend/Dockerfile.dockerignore membatasi konteks ke apps/frontend + deploy/nginx/sid.conf.
+# Apps/frontend/Dockerfile.dockerignore membatasi konteks ke apps/frontend + deploy/nginx/sid.conf
+# dan deploy/nginx/50x.html.
 
 # Hasil build (dist) tidak bergantung arsitektur: stage ini selalu berjalan di platform
 # builder (tanpa QEMU) walau image akhir multi-arch.
@@ -29,6 +30,8 @@ FROM nginx:1.30.5-alpine
 
 RUN rm -f /etc/nginx/conf.d/default.conf
 COPY deploy/nginx/sid.conf /etc/nginx/conf.d/sid.conf
+# Halaman galat statis (error_page di sid.conf), terpisah dari root SPA.
+COPY deploy/nginx/50x.html /usr/share/nginx/errors/50x.html
 COPY --from=build /src/apps/frontend/dist /usr/share/nginx/html
 
 EXPOSE 80

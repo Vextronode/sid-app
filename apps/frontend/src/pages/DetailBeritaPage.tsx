@@ -5,6 +5,7 @@
 // ==========================================
 
 import { useParams } from 'react-router-dom'
+import { Newspaper } from 'lucide-react'
 
 import { MainContent } from '@/features/berita/components/MainContent'
 import { SidebarBerita } from '@/features/berita/components/SidebarBerita'
@@ -12,7 +13,9 @@ import { SidebarBerita } from '@/features/berita/components/SidebarBerita'
 // Hook data berita dari API
 import { usePublicNews } from '@/features/berita/usePublicNews'
 import { PageLoader } from '@/components/ui/PageLoader'
-import { errorBox, stateBox } from '@/features/beranda/publicClasses'
+import { errorBox } from '@/features/beranda/publicClasses'
+import { ErrorState, GalatAction } from '@/features/halaman-galat/components/ErrorState'
+import { HAL_BERANDA, HAL_BERITA } from '@/lib/constants/routes'
 
 export function DetailBeritaPage() {
   const { id } = useParams()
@@ -57,13 +60,28 @@ export function DetailBeritaPage() {
 
   // ==========================================
   // BERITA TIDAK DITEMUKAN
+  // Halaman galat 404 dengan teks khusus berita. Tanpa kode galat: daftar
+  // berita termuat normal, hanya beritanya yang tidak ada.
   // ==========================================
 
   if (!beritaDetail) {
     return (
-      <div className="bd-container pt-[clamp(32px,20px+3vw,64px)]">
-        <p className={stateBox}>Berita tidak ditemukan.</p>
-      </div>
+      <ErrorState
+        kind="not-found"
+        title="Berita tidak ditemukan"
+        description="Berita ini mungkin sudah dihapus, atau alamatnya salah. Berita desa lainnya tetap bisa dibaca di halaman Berita."
+        code={null}
+        actions={
+          <>
+            <GalatAction to={HAL_BERITA} icon={Newspaper}>
+              Lihat semua berita
+            </GalatAction>
+            <GalatAction to={HAL_BERANDA} tone="secondary">
+              Ke Beranda
+            </GalatAction>
+          </>
+        }
+      />
     )
   }
 

@@ -163,6 +163,8 @@ jobs:
           set -euo pipefail
           docker run --rm "$SMOKE_IMAGE" nginx -t
           docker run --rm --entrypoint "" "$SMOKE_IMAGE" test -f /usr/share/nginx/html/index.html
+          # Halaman galat statis error_page (sid.conf); nginx -t tidak memeriksa berkasnya.
+          docker run --rm --entrypoint "" "$SMOKE_IMAGE" test -f /usr/share/nginx/errors/50x.html
 
       - name: Metadata image
         id: meta
