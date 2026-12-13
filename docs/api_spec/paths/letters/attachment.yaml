@@ -2,7 +2,11 @@ get:
   tags: [Epic 5 - Alur Pengajuan & Approval Surat]
   summary: Buka lampiran surat
   description: |
-    Diotorisasi LetterPolicy::view. Lampiran harus milik surat yang sama dan
+    Diotorisasi LetterPolicy::viewAttachment: siapa pun yang boleh melihat
+    suratnya (LetterPolicy::view). Lampiran isian (kind `field`) pendataan
+    CPMI (F11) juga boleh dibuka pembaca Data CPMI tersebut
+    (MigrantWorkerPolicy::view), walau ia tidak boleh membuka pengajuannya.
+    Lampiran harus milik surat yang sama dan
     berada di folder surat tersebut pada disk privat
     (`letter-attachments/{village_id}/{letter_id}/`). Dilayani inline dengan
     `Content-Type` asli, `X-Content-Type-Options: nosniff`, cache private.
