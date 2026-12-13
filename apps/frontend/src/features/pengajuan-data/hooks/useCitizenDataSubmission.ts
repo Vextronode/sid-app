@@ -137,6 +137,19 @@ export function isFamilyRoleAllowed(role: string, gender: string, maritalStatus:
   return true
 }
 
+// Satu KK hanya punya satu Kepala Keluarga (sama dengan backend). Bila
+// anggota lain sudah memilihnya, kembalikan siapa ("Anggota 1 (Budi)")
+// untuk menandai pilihan itu di anggota ini.
+export function familyHeadTakenBy(members: MemberForm[], index: number) {
+  const holder = members.findIndex(
+    (member, current) => current !== index && member.family_role === 'kepala_keluarga',
+  )
+  if (holder < 0) return undefined
+  const name = members[holder].name.trim()
+
+  return name ? `Anggota ${holder + 1} (${name})` : `Anggota ${holder + 1}`
+}
+
 export function useCitizenDataSubmission() {
   const [options, setOptions] = useState<SubmissionOptions | null>(null)
   const [optionsError, setOptionsError] = useState('')

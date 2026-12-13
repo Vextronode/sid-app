@@ -29,12 +29,15 @@ import { AuthCopyright } from '@/features/auth/components/AuthCopyright'
 import { CameraCapture } from '@/features/auth/components/CameraCapture'
 import { useAuthBackground } from '@/features/auth/hooks/useAuthBackground'
 import {
+  familyHeadTakenBy,
   isFamilyRoleAllowed,
   requiresKtp,
   useCitizenDataSubmission,
 } from '@/features/pengajuan-data/hooks/useCitizenDataSubmission'
 import type { MemberForm } from '@/features/pengajuan-data/hooks/useCitizenDataSubmission'
-import type { Option, SubmissionOptions } from '@/features/pengajuan-data/api'
+import type { SubmissionOptions } from '@/features/pengajuan-data/api'
+import { SelectOptions } from '@/components/ui/SelectOptions'
+import type { SelectChoice } from '@/components/ui/SelectOptions'
 import { HAL_DAFTAR, HAL_LOGIN } from '@/lib/constants/routes'
 import { todayDate } from '@/shared/lib/localDate'
 
@@ -524,15 +527,23 @@ function MemberFields({
           options={options.marital_statuses}
         />
         {/* Pilihan mengikuti jenis kelamin dan status perkawinan (mis. "Istri"
-            hanya untuk perempuan yang pernah kawin). */}
+            hanya untuk perempuan yang pernah kawin). Kepala Keluarga yang
+            sudah dipilih anggota lain ditandai di bawah daftar. */}
         <SelectField
           label="Hubungan dalam Keluarga"
           value={member.family_role}
           onChange={set('family_role')}
           error={error('family_role')}
-          options={options.family_roles.filter((role) =>
-            isFamilyRoleAllowed(role.value, member.gender, member.marital_status),
-          )}
+          options={options.family_roles
+            .filter((role) => isFamilyRoleAllowed(role.value, member.gender, member.marital_status))
+            .map((role) => ({
+              ...role,
+              takenNote:
+                role.value === 'kepala_keluarga'
+                  ? familyHeadTakenBy(state.members, index)
+                  : undefined,
+            }))}
+          takenLabel="Sudah dipilih anggota lain"
           disabled={!roleReady}
           placeholder={roleReady ? 'Pilih' : 'Isi jenis kelamin & status perkawinan dulu'}
         />
@@ -615,6 +626,7 @@ function SelectField({
   onChange,
   error,
   options,
+  takenLabel = 'Sudah dipilih',
   disabled = false,
   placeholder = 'Pilih',
 }: {
@@ -622,7 +634,8 @@ function SelectField({
   value: string
   onChange: (value: string) => void
   error?: string
-  options: Option[]
+  options: SelectChoice[]
+  takenLabel?: string
   disabled?: boolean
   placeholder?: string
 }) {
@@ -635,11 +648,7 @@ function SelectField({
         onChange={(event) => onChange(event.target.value)}
       >
         <option value="">{placeholder}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
+        <SelectOptions choices={options} takenLabel={takenLabel} />
       </select>
     </Field>
   )
