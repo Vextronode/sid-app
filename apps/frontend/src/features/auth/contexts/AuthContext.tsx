@@ -16,6 +16,8 @@ import {
 
 import type { ReactNode } from 'react'
 
+import { classifySessionError } from '@/features/halaman-galat/utils/sessionError'
+import type { SessionError } from '@/features/halaman-galat/utils/sessionError'
 import api from '@/lib/api'
 import { ROLE_FORBIDDEN_EVENT } from '@/lib/authEvents'
 import { HAL_LOGIN as LOGIN_PATH } from '@/lib/constants/routes'
@@ -27,9 +29,14 @@ export type AuthContextValue = {
   isLoading: boolean
   isLoggingOut: boolean
   authError: string
+  // Pemeriksaan sesi terakhir gagal karena server mati/pemeliharaan atau
+  // koneksi putus, bukan karena belum login. ProtectedRoute menampilkan
+  // SessionErrorPage alih-alih mengarahkan ke halaman masuk.
+  sessionError: SessionError | null
   login: (user: User | null | undefined) => void
   logout: (options?: { onLoggedOut?: () => void }) => Promise<void>
-  refreshUser: () => Promise<User | null>
+  // silent: tanpa loader layar penuh (dipakai coba lagi otomatis).
+  refreshUser: (options?: { silent?: boolean }) => Promise<User | null>
   // Memeriksa ulang akun tanpa loader (mis. menunggu verifikasi akun).
   revalidateUser: () => Promise<void>
   // Memperbarui sebagian field akun di layar tanpa memeriksa ulang sesi.
@@ -59,9 +66,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [authError, setAuthError] = useState('')
+  const [sessionError, setSessionError] = useState<SessionError | null>(null)
 
-  const refreshUser = useCallback(async () => {
-    setIsLoading(true)
+  const refreshUser = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
+    if (!silent) setIsLoading(true)
     setAuthError('')
 
     try {
@@ -69,6 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const currentUser = resolveUser(response)
 
+      setSessionError(null)
       setUser(currentUser)
 
       return currentUser
@@ -78,15 +87,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (isAuthFailure(status)) {
         queryClient.clear()
+        setSessionError(null)
         setUser(null)
         return null
       }
 
+      // Server/koneksi bermasalah: akun yang sudah tampil tidak dikosongkan.
+      setSessionError(classifySessionError(requestError))
       setAuthError(error.response?.data?.message ?? 'Session tidak dapat diperiksa saat ini.')
 
       return null
     } finally {
-      setIsLoading(false)
+      if (!silent) setIsLoading(false)
     }
   }, [])
 
@@ -151,6 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // berikutnya di browser yang sama.
   const applySession = useCallback((nextUser: User | null) => {
     queryClient.clear()
+    setSessionError(null)
     setUser(nextUser)
   }, [])
 
@@ -217,6 +230,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading,
       isLoggingOut,
       authError,
+      sessionError,
       login,
       logout,
       refreshUser,
@@ -228,6 +242,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading,
       isLoggingOut,
       authError,
+      sessionError,
       login,
       logout,
       refreshUser,
