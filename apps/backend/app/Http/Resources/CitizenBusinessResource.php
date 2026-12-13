@@ -8,6 +8,16 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class CitizenBusinessResource extends JsonResource
 {
+    private bool $detail = false;
+
+    /** Detail Data Usaha Warga: ikut menyertakan `can_view_letter`. */
+    public function withDetail(): static
+    {
+        $this->detail = true;
+
+        return $this;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -34,6 +44,12 @@ class CitizenBusinessResource extends JsonResource
                 'letter_number' => $this->letter->letter_number,
                 'expires_at' => $this->letter->expires_at,
             ] : null),
+            // Tautan ke SKU hanya bila pembaca boleh membuka suratnya: pembaca
+            // Data Usaha Warga tidak otomatis petugas SKU.
+            'can_view_letter' => $this->when(
+                $this->detail,
+                fn () => $this->letter !== null && (bool) $request->user()?->can('view', $this->letter),
+            ),
             // Dihitung dari letters.expires_at: berlaku | kedaluwarsa.
             'letter_status' => $letterExpired ? 'kedaluwarsa' : 'berlaku',
             'cimart_status' => $this->cimart_status?->value,

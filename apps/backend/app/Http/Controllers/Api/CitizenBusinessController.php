@@ -11,7 +11,8 @@ use App\Services\CitizenBusinessService;
 use Illuminate\Http\Request;
 
 /**
- * Data Usaha Warga (baca saja, Staf SIDUTama dan petugas SKU) serta
+ * Data Usaha Warga (baca saja, peran pembaca Data Penduduk dengan cakupan
+ * yang sama; RT/RW/Kepala Dusun sebatas wilayahnya) serta
  * Usaha Saya milik warga beserta pendaftaran Cimart-nya.
  */
 class CitizenBusinessController extends Controller
@@ -33,7 +34,9 @@ class CitizenBusinessController extends Controller
     {
         $this->authorize('view', $citizenBusiness);
 
-        return new CitizenBusinessResource($citizenBusiness->load(['citizen:id,name', 'letter:id,letter_number,expires_at']));
+        // Surat dimuat lengkap: LetterPolicy::view butuh pemohon, status,
+        // wilayah, dan jenis suratnya untuk can_view_letter.
+        return (new CitizenBusinessResource($citizenBusiness->load(['citizen:id,name', 'letter.letterType'])))->withDetail();
     }
 
     public function ownIndex(Request $request)
