@@ -3,9 +3,9 @@ get:
   summary: Data CPMI (berpaginasi, baca saja)
   description: |
     Aktor:
-    - Staf SIDUTama, Kepala Desa/Sekdes, dan petugas F11, yaitu Kasi/Kaur
-      yang cocok dengan `letter_types.assigned_role` milik F11 di desanya
-      (NULL = Kasi Pemerintahan dan Kaur TU & Umum): seluruh desa.
+    - Staf SIDUTama, Kasi Pemerintahan, Kaur TU & Umum, Kepala Desa/Sekdes:
+      seluruh desa (peran dan cakupan Data Penduduk). Tidak bergantung pada
+      `letter_types.assigned_role` milik F11.
     - Ketua RT, Ketua RW, Kepala Dusun: hanya CPMI warga yang saat ini
       berdomisili di wilayahnya (dibaca lewat RT warga, sama dengan Data
       Penduduk). Pejabat wilayah tanpa wilayah jabatan 403.

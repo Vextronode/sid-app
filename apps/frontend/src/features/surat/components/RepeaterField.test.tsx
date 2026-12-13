@@ -70,7 +70,7 @@ describe('RepeaterField', () => {
     expect(screen.getByLabelText(/Nomor Paspor/)).toBeTruthy()
   })
 
-  it('hides members and the Kepala Keluarga already chosen in another row', () => {
+  describe('choices already used elsewhere', () => {
     const familyField = partialFixture<SuratField>({
       name: 'susunan_baru',
       label: 'Anggota',
@@ -104,9 +104,15 @@ describe('RepeaterField', () => {
       { id: 'c-2', name: 'Asti', family_role_label: 'Anak' },
     ])
 
-    function FamilyHarness() {
+    function FamilyHarness({
+      rows: defaultRows,
+      answers,
+    }: {
+      rows: SuratFormValues[]
+      answers?: SuratFormValues
+    }) {
       const { control, register } = useForm<SuratFormValues>({
-        defaultValues: { susunan_baru: [{ anggota: 'c-1', shdk: 'kepala_keluarga' }, {}] },
+        defaultValues: { susunan_baru: defaultRows },
       })
       const rows = useWatch({ control, name: 'susunan_baru' }) as SuratFormValues[]
 
@@ -118,24 +124,52 @@ describe('RepeaterField', () => {
           rows={rows}
           errors={{}}
           catalogs={{ familyMembers, occupations: [] }}
+          answers={answers}
+          headWithLabel="Hubungan Pasangan dalam KK Baru"
         />
       )
     }
 
-    render(<FamilyHarness />)
+    const select = (row: number, column: string) =>
+      document.getElementById(`susunan_baru.${row}.${column}`) as HTMLSelectElement
+    const texts = (element: HTMLSelectElement) =>
+      [...element.options].map((option) => option.textContent)
+    const option = (element: HTMLSelectElement, value: string) =>
+      [...element.options].find((item) => item.value === value) as HTMLOptionElement
 
-    const second = (id: string) =>
-      document.getElementById(`susunan_baru.1.${id}`) as HTMLSelectElement
-    expect([...second('anggota').options].map((option) => option.textContent)).toEqual([
-      'Pilih anggota keluarga...',
-      'Asti (Anak)',
-    ])
-    expect([...second('shdk').options].map((option) => option.value)).toEqual(['', 'anak'])
-    // Baris pertama tetap bisa memilih Kepala Keluarga.
-    expect(
-      [...(document.getElementById('susunan_baru.0.shdk') as HTMLSelectElement).options].map(
-        (option) => option.value,
-      ),
-    ).toContain('kepala_keluarga')
+    it('marks the member and the Kepala Keluarga chosen in another row, after the free ones', () => {
+      render(<FamilyHarness rows={[{ anggota: 'c-1', shdk: 'kepala_keluarga' }, {}]} />)
+
+      expect(texts(select(1, 'anggota'))).toEqual([
+        'Pilih anggota keluarga...',
+        'Asti (Anak)',
+        'Engkos (Kepala Keluarga) - Anggota ke-1',
+      ])
+      const member = option(select(1, 'anggota'), 'c-1')
+      expect(member).toBeDisabled()
+      expect(member).toHaveClass('sid-option-taken')
+      expect(member.closest('optgroup')).toHaveAttribute('label', 'Sudah dipilih di baris lain')
+
+      expect(texts(select(1, 'shdk'))).toEqual([
+        'Pilih...',
+        'Anak',
+        'Kepala Keluarga - Anggota ke-1',
+      ])
+      const head = option(select(1, 'shdk'), 'kepala_keluarga')
+      expect(head).toBeDisabled()
+      expect(head.closest('optgroup')).toHaveAttribute('label', 'Sudah dipilih')
+
+      // Baris pertama tetap bisa memilih anggota dan Kepala Keluarganya sendiri.
+      expect(option(select(0, 'anggota'), 'c-1')).toBeEnabled()
+      expect(option(select(0, 'shdk'), 'kepala_keluarga')).toBeEnabled()
+    })
+
+    it('marks Kepala Keluarga that the partner field already holds', () => {
+      render(<FamilyHarness rows={[{}]} answers={{ shdk_pasangan: 'kepala_keluarga' }} />)
+
+      const head = option(select(0, 'shdk'), 'kepala_keluarga')
+      expect(head).toBeDisabled()
+      expect(head).toHaveTextContent('Kepala Keluarga - Hubungan Pasangan dalam KK Baru')
+    })
   })
 })

@@ -22,6 +22,8 @@
 
 > **Pembaruan 2026-12-05:** UC-01 (akses terbatas pendaftar online), UC-17 (langsung login dengan akses terbatas, ajukan ulang), UC-30 (notifikasi keputusan ke pendaftar), UC-32 (kata sandi baru tidak boleh sama dengan yang lama), UC-33/UC-34 (Data CPMI dan Data Usaha Warga untuk RT/RW/Kadus sebatas wilayah, Data Usaha juga Kades/Sekdes), UC-36 (tab Lainnya) diperbarui. UC baru: **UC-37** Pengajuan Data Penduduk. Semua isian teks ditolak bila berisi kata kasar atau emoji (422 `inappropriate_content`).
 
+> **Pembaruan 2026-12-13:** UC-33/UC-34: Data CPMI dan Data Usaha Warga dibaca peran yang sama dengan Data Penduduk; Kasi Pemerintahan dan Kaur TU & Umum membaca keduanya seluruh desa, tidak lagi bergantung pada petugas jenis surat A01/F11.
+
 > Kontrak endpoint ada di OpenAPI Spec v5.3 — dokumen ini fokus pada alur bisnis. Hal yang pernah tertulis tetapi belum ada di source dicatat di `docs/audit-docs/AUDIT_DOCS_BELUM_DIIMPLEMENTASI.md`.
 
 ---
@@ -927,7 +929,7 @@ Alternative Flow:
 |---|---|
 | Use Case ID | UC-33 |
 | Nama | Pendataan Calon Pekerja Migran Indonesia (F11) & Data CPMI |
-| Aktor | Warga (mengajukan); RT dan Kades/Sekdes (menyetujui, alur UC-04a/UC-04c); Staf SIDUTama, Kades/Sekdes, dan Kasi Pemerintahan (membaca Data CPMI seluruh desa); Ketua RT/RW dan Kepala Dusun (membaca CPMI warga yang berdomisili di wilayahnya) |
+| Aktor | Warga (mengajukan); RT dan Kades/Sekdes (menyetujui, alur UC-04a/UC-04c); Staf SIDUTama, Kasi Pemerintahan, Kaur TU & Umum, dan Kades/Sekdes (membaca Data CPMI seluruh desa, termasuk 10 dokumennya; tautan ke pengajuan F11 hanya bagi yang boleh membuka suratnya); Ketua RT/RW dan Kepala Dusun (membaca CPMI warga yang berdomisili di wilayahnya) |
 | Pre-condition | Layanan F11 aktif. Layanan ini `produces_letter = false`: tidak ada surat, formulir, unggah hasil, atau Terapkan |
 | Post-condition | Satu baris `migrant_workers` per keberangkatan tercatat saat final approve; data penduduk tidak berubah |
 
@@ -952,7 +954,7 @@ Alternative Flow:
 |---|---|
 | Use Case ID | UC-34 |
 | Nama | Data Usaha Warga & Pendaftaran Cimart |
-| Aktor | Warga pemilik usaha; Staf SIDUTama, Kades/Sekdes, dan Kaur TU & Umum (petugas SKU A01) seluruh desa, serta Ketua RT/RW dan Kepala Dusun sebatas wilayahnya (baca saja); Cimart (aplikasi pihak ketiga) |
+| Aktor | Warga pemilik usaha; Staf SIDUTama, Kasi Pemerintahan, Kaur TU & Umum, dan Kades/Sekdes seluruh desa (tautan ke SKU hanya bagi yang boleh membuka suratnya), serta Ketua RT/RW dan Kepala Dusun sebatas wilayahnya (baca saja); Cimart (aplikasi pihak ketiga) |
 | Pre-condition | Surat Keterangan Usaha (A01) disetujui final dengan data usaha di isiannya |
 | Post-condition | Usaha tercatat di `citizen_businesses`; status pendaftaran Cimart `pending` / `accepted` / `rejected` / `cancelled` |
 

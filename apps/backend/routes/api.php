@@ -251,8 +251,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'password.changed'])->group
     |----------------------------------------------------------------------
     | Data Usaha Warga
     |----------------------------------------------------------------------
-    | Baca saja. Staf SIDUTama dan petugas SKU (assigned_role milik A01);
-    | role petugas dinamis, jadi dicek CitizenBusinessPolicy, bukan `role:`.
+    | Baca saja, peran dan cakupan sama dengan Data Penduduk (RT/RW/Kadus
+    | butuh wilayah jabatan), jadi dicek CitizenBusinessPolicy, bukan `role:`.
     */
     Route::prefix('citizen-businesses')->group(function () {
         Route::get('/', [CitizenBusinessController::class, 'index']);
@@ -263,8 +263,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'password.changed'])->group
     |----------------------------------------------------------------------
     | Data CPMI (Calon Pekerja Migran Indonesia)
     |----------------------------------------------------------------------
-    | Baca saja, dari pengajuan F11 yang disetujui Kepala Desa. Staf
-    | SIDUTama, Kepala Desa/Sekdes, dan petugas F11; dicek MigrantWorkerPolicy.
+    | Baca saja, dari pengajuan F11 yang disetujui Kepala Desa. Peran dan
+    | cakupan sama dengan Data Penduduk; dicek MigrantWorkerPolicy.
     */
     Route::prefix('migrant-workers')->group(function () {
         Route::get('/', [MigrantWorkerController::class, 'index']);

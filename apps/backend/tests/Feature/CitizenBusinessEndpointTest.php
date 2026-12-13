@@ -23,7 +23,7 @@ use Tests\Concerns\BuildsLetterScenario;
 use Tests\TestCase;
 
 /**
- * Data Usaha Warga (Staf SIDUTama dan petugas SKU) dan Usaha Saya (warga),
+ * Data Usaha Warga (peran pembaca Data Penduduk) dan Usaha Saya (warga),
  * termasuk tombol daftar dan batal pendaftaran Cimart.
  */
 class CitizenBusinessEndpointTest extends TestCase
@@ -50,10 +50,10 @@ class CitizenBusinessEndpointTest extends TestCase
     }
 
     /**
-     * SKU saat ini ditangani Kaur TU & Umum (kategori Persuratan). Kepala
-     * Desa dan Sekretaris Desa melihat seluruh desa. RT/RW/Kepala Dusun
-     * tanpa wilayah jabatan (official tanpa rt_id/rw_id/hamlet_id) ditolak;
-     * cakupan wilayahnya diuji terpisah.
+     * Peran berlingkup desa (sama dengan Data Penduduk) melihat seluruh
+     * desa, termasuk Kasi Pemerintahan walau SKU ditangani Kaur TU & Umum.
+     * RT/RW/Kepala Dusun tanpa wilayah jabatan (official tanpa
+     * rt_id/rw_id/hamlet_id) ditolak; cakupan wilayahnya diuji terpisah.
      *
      * @return array<string, array{string, bool}>
      */
@@ -62,7 +62,7 @@ class CitizenBusinessEndpointTest extends TestCase
         return [
             'staf_sid' => ['staf_sid', true],
             'kaur_tu_umum' => ['kaur_tu_umum', true],
-            'kasi_pemerintahan' => ['kasi_pemerintahan', false],
+            'kasi_pemerintahan' => ['kasi_pemerintahan', true],
             'kepala_desa' => ['kepala_desa', true],
             'sekretaris_desa' => ['sekretaris_desa', true],
             'kadus' => ['kadus', false],
@@ -72,7 +72,7 @@ class CitizenBusinessEndpointTest extends TestCase
     }
 
     #[DataProvider('roleAccess')]
-    public function test_data_usaha_warga_is_limited_to_staff_village_heads_and_the_sku_handler(string $role, bool $allowed): void
+    public function test_data_usaha_warga_is_open_to_village_wide_roles(string $role, bool $allowed): void
     {
         $business = $this->business(null);
         $user = $this->makeOfficialUser($role, $this->village)['user'];
@@ -142,21 +142,26 @@ class CitizenBusinessEndpointTest extends TestCase
             ->assertJsonPath('data.can_view_citizen_businesses', false);
     }
 
-    public function test_access_follows_the_sku_handler_when_its_category_moves(): void
+    public function test_access_does_not_follow_the_sku_handler(): void
     {
+        $business = $this->business(null);
         $kasi = $this->makeOfficialUser('kasi_pemerintahan', $this->village)['user'];
         $kaur = $this->makeOfficialUser('kaur_tu_umum', $this->village)['user'];
 
-        $this->letterType()->update(['assigned_role' => 'kasi_pemerintahan']);
+        foreach (['kasi_pemerintahan', 'kaur_tu_umum', null] as $handler) {
+            $this->letterType()->update(['assigned_role' => $handler]);
 
-        $this->actingAs($kasi)->getJson('/api/citizen-businesses')->assertOk();
-        $this->actingAs($kaur)->getJson('/api/citizen-businesses')->assertForbidden();
-
-        // Tanpa petugas khusus: Kasi Pemerintahan dan Kaur TU & Umum.
-        $this->letterType()->update(['assigned_role' => null]);
-
-        $this->actingAs($kasi)->getJson('/api/citizen-businesses')->assertOk();
-        $this->actingAs($kaur)->getJson('/api/citizen-businesses')->assertOk();
+            foreach ([$kasi, $kaur] as $official) {
+                $this->actingAs($official)->getJson('/api/citizen-businesses')
+                    ->assertOk()
+                    ->assertJsonPath('total', 1)
+                    ->assertJsonMissingPath('data.0.can_view_letter');
+                // Tautan ke SKU hanya untuk petugasnya (tanpa petugas khusus: keduanya).
+                $this->actingAs($official)->getJson("/api/citizen-businesses/{$business->id}")
+                    ->assertOk()
+                    ->assertJsonPath('data.can_view_letter', $handler === null || $handler === $official->role);
+            }
+        }
     }
 
     public function test_staff_only_see_businesses_of_their_own_village(): void

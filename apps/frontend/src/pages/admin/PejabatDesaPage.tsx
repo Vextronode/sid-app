@@ -30,6 +30,8 @@ import {
 import { SiteFooter } from '@/components/layout/SiteFooter'
 import { PhotoCropDialog } from '@/components/ui/PhotoCropDialog'
 import { RefreshButton } from '@/components/ui/RefreshButton'
+import { SelectOptions } from '@/components/ui/SelectOptions'
+import type { SelectChoice } from '@/components/ui/SelectOptions'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { confirmDialog } from '@/shared/lib/dialog'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
@@ -63,6 +65,9 @@ type PositionOption = { value: string; label: string; scope?: AreaScope }
 
 // Peringatan saat mengakhiri jabatan, mis. surat yang kehilangan pejabat berwenang.
 type DemotionWarning = { code: string; position: string; count: number; message: string }
+
+// Judul grup jabatan/wilayah yang sudah dijabat di form Tetapkan Pejabat.
+const TAKEN_LABEL = 'Sudah dijabat (ganti lewat tombol Rotasi)'
 
 // Tabel pejabat dipisah per tingkat. Jabatan yang bukan Kadus/RW/RT
 // (Kades, Sekdes, Kasi, Kaur, staf, Staf SIDUTama) masuk tabel pertama,
@@ -459,37 +464,38 @@ export default function PejabatDesaPage() {
     [areas.rws],
   )
 
-  // Jabatan dan wilayah yang sedang dijabat. Backend menolak pejabat kedua
-  // (409), jadi pilihannya dibuat buram; penggantinya lewat rotasi.
+  // Jabatan dan wilayah yang sedang dijabat, beserta nama pejabatnya.
+  // Backend menolak pejabat kedua (409), jadi pilihannya dikumpulkan di grup
+  // "Sudah dijabat" yang nonaktif dan diwarnai; penggantinya lewat rotasi.
   const occupied = useMemo(() => {
-    const keys = new Set<string>()
+    const holders = new Map<string, string>()
     officials
       .filter((official) => official.is_active)
       .forEach((official) => {
         const areaId = official.rt_id ?? official.rw_id ?? official.hamlet_id
-        keys.add(areaId ? `${official.position}:${areaId}` : official.position)
+        holders.set(
+          areaId ? `${official.position}:${areaId}` : official.position,
+          official.citizen?.name ?? '',
+        )
       })
-    return keys
+    return holders
   }, [officials])
 
   // Pilihan jabatan: jabatan berakun, lalu jenis jabatan aktif tanpa akun.
   // Jabatan berwilayah (RT/RW/Kadus) dicek per wilayah di pilihan wilayahnya.
   const positionOptions = useMemo(() => {
-    const withStatus = (option: PositionOption, single: boolean) => {
-      const taken = single && occupied.has(option.value)
-      return {
-        ...option,
-        disabled: taken,
-        label: taken ? `${option.label} (sudah dijabat)` : option.label,
-      }
-    }
+    const withHolder = (option: PositionOption, single: boolean): SelectChoice => ({
+      value: option.value,
+      label: option.label,
+      takenNote: single ? occupied.get(option.value) : undefined,
+    })
 
     return [
-      ...accountPositions.map((position) => withStatus(position, !position.scope)),
+      ...accountPositions.map((position) => withHolder(position, !position.scope)),
       ...positionTypes
         .filter((type) => type.is_active)
         .map((type) =>
-          withStatus(
+          withHolder(
             { value: type.code, label: `${type.label} (tanpa akun)` },
             type.is_single_occupant,
           ),
@@ -497,14 +503,8 @@ export default function PejabatDesaPage() {
     ]
   }, [accountPositions, positionTypes, occupied])
 
-  const areaOption = (areaId: number, label: string) => {
-    const taken = occupied.has(`${promotion?.position}:${areaId}`)
-    return (
-      <option key={areaId} value={areaId} disabled={taken}>
-        {taken ? `${label} (sudah ada)` : label}
-      </option>
-    )
-  }
+  // Wilayah yang sudah punya pejabat untuk jabatan yang sedang ditetapkan.
+  const areaHolder = (areaId: number) => occupied.get(`${promotion?.position}:${areaId}`)
 
   const officialGroups = useMemo(() => {
     const filtered = officials.filter((official) =>
@@ -994,14 +994,11 @@ export default function PejabatDesaPage() {
                 }
               >
                 <option value="">Pilih jabatan</option>
-                {positionOptions.map((position) => (
-                  <option key={position.value} value={position.value} disabled={position.disabled}>
-                    {position.label}
-                  </option>
-                ))}
+                <SelectOptions choices={positionOptions} takenLabel={TAKEN_LABEL} />
               </select>
               <span className="sid-form-help">
-                Jabatan yang sudah dijabat diganti lewat tombol Rotasi.
+                Jabatan yang sudah dijabat ada di bagian bawah daftar beserta nama pejabatnya, dan
+                diganti lewat tombol Rotasi.
               </span>
             </label>
 
@@ -1039,10 +1036,12 @@ export default function PejabatDesaPage() {
                   })
                 }
                 // Hanya tingkat jabatan yang dicek; dusun/RW di atasnya penyaring.
-                isTaken={(level, areaId) =>
-                  level === (promotionScope === 'rt_id' ? 'rt' : 'rw') &&
-                  occupied.has(`${promotion.position}:${areaId}`)
+                takenNote={(level, areaId) =>
+                  level === (promotionScope === 'rt_id' ? 'rt' : 'rw')
+                    ? areaHolder(areaId)
+                    : undefined
                 }
+                takenLabel={TAKEN_LABEL}
                 renderField={({ id, label, control }) => (
                   <label key={id} className="sid-form-group" htmlFor={id}>
                     <span className="sid-form-label">{label} *</span>
@@ -1063,7 +1062,14 @@ export default function PejabatDesaPage() {
                   }
                 >
                   <option value="">Pilih dusun</option>
-                  {areas.hamlets.map((hamlet) => areaOption(hamlet.id, hamlet.name))}
+                  <SelectOptions
+                    takenLabel={TAKEN_LABEL}
+                    choices={areas.hamlets.map((hamlet) => ({
+                      value: String(hamlet.id),
+                      label: hamlet.name,
+                      takenNote: areaHolder(hamlet.id),
+                    }))}
+                  />
                 </select>
               </label>
             )}

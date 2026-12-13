@@ -24,8 +24,9 @@ type Filters = Pick<CitizenBusinessListParams, 'category' | 'letter_status' | 'c
 
 /**
  * Data Usaha Warga, khusus-baca: usaha dari SKU yang terbit beserta status
- * pendaftaran Cimart-nya. Untuk Staf SIDUTama, Kades/Sekdes, petugas SKU, dan
- * RT/RW/Kepala Dusun (backend hanya mengirim usaha warga di wilayahnya). Data usaha
+ * pendaftaran Cimart-nya. Untuk Staf SIDUTama, Kasi Pemerintahan, Kaur TU & Umum,
+ * Kades/Sekdes, dan RT/RW/Kepala Dusun (backend hanya mengirim usaha warga di
+ * wilayahnya). Data usaha
  * hanya berubah lewat SKU baru; tidak ada tombol ubah atau hapus.
  */
 export default function DataUsahaWargaPage() {

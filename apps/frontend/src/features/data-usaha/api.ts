@@ -19,6 +19,9 @@ export type CitizenBusiness = {
   phone: string
   citizen?: { id: Uuid; name: string } | null
   letter?: { id: Uuid; letter_number: string | null; expires_at: IsoDateString | null } | null
+  // Hanya di detail Data Usaha Warga: boleh membuka SKU-nya (petugas SKU,
+  // Kades/Sekdes, dsb.). Pembaca lain hanya melihat nomornya.
+  can_view_letter?: boolean
   letter_status: BusinessLetterStatus
   // null = belum pernah didaftarkan ke Cimart.
   cimart_status: CimartStatus | null
@@ -47,7 +50,7 @@ export type CitizenBusinessListResponse = LaravelPaginatedResponse<CitizenBusine
   total: number
 }
 
-// Data Usaha Warga: Staf SIDUTama dan petugas SKU (baca saja).
+// Data Usaha Warga (baca saja): peran pembaca Data Penduduk, cakupan sama.
 export async function getCitizenBusinesses(params: CitizenBusinessListParams = {}) {
   const response = await api.get<CitizenBusinessListResponse>('/api/citizen-businesses', { params })
 

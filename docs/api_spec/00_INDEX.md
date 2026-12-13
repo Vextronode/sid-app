@@ -96,6 +96,20 @@ YAML yang diubah belum diperiksa `redocly lint`.
   memeriksa ulang sesi lewat `GET /user` (akun nonaktif mendapat 403).
 - Kontrak REST tidak berubah. YAML belum diperiksa `redocly lint`.
 
+**Perubahan 2026-12-13 (pembaca Data Usaha Warga dan Data CPMI):**
+- `GET /citizen-businesses` dan `GET /migrant-workers` (beserta detailnya)
+  kini mengikuti peran dan cakupan Data Penduduk: Staf SIDUTama, Kasi
+  Pemerintahan, Kaur TU & Umum, dan Kades/Sekdes seluruh desa, tidak lagi
+  bergantung pada `assigned_role` A01/F11; RT/RW/Kadus tetap sebatas
+  wilayahnya. `can_view_citizen_businesses` dan `can_view_migrant_workers`
+  di `GET /user` ikut aturan ini.
+- Field baru `can_view_letter` di `GET /citizen-businesses/{id}` dan
+  `GET /migrant-workers/{id}`: boleh membuka surat/pengajuan sumbernya
+  (`LetterPolicy`). Frontend menautkan surat hanya bila `true`.
+- `GET /letters/{letter}/attachments/{attachment}`: dokumen isian F11 juga
+  boleh dibuka pembaca Data CPMI tersebut, walau ia tidak boleh membuka
+  pengajuannya. YAML belum diperiksa `redocly lint`.
+
 Fitur yang pernah ada di spec tetapi tidak ada di source dicatat di
 `../audit-docs/AUDIT_DOCS_BELUM_DIIMPLEMENTASI.md`.
 
@@ -148,8 +162,8 @@ api_spec/
 | Konfigurasi surat | `GET /letter-types`, `GET /letter-types/{id}/forms/{key}` (formulir isi tangan, khusus warga pemohon), `PUT /letter-types/{id}`, `GET /approval-flows`, `GET /approval-flows/{id}`, `GET/PATCH /approval-settings`, `GET/PATCH /letter-expiry-reminder-settings`, `PATCH /letter-expiry-reminder-settings/send-at` | Staf SIDUTama (GET letter-types lintas-role) |
 | Kependudukan | `/citizens` (GET juga untuk Kasi/Kaur), `/citizens/import`, `POST /citizens/import/preview`, `GET /citizens/import-template`, `/citizens/wilayah`, `/families` (berhalaman), `GET /families/options`, `/families/{id}/socioeconomic`, `/occupations` (GET daftar aktif juga untuk semua role, dipakai isian pekerjaan form surat), `/health-conditions` (Katalog Disabilitas & Penyakit; GET daftar aktif untuk semua role, dipakai form warga dan filter `health_condition` di GET `/citizens`) | Staf SIDUTama dan Kasi Pemerintahan (kelola); Kaur TU & Umum, Kades, Sekdes (seluruh desa) serta Kadus, RW, RT (wilayahnya, `PopulationScope`) hanya GET `/citizens` dan `/families` |
 | Pengajuan data penduduk | Publik (tanpa login): `GET /public/citizen-data-submissions/options`, `POST /public/citizen-data-submissions` (multipart: data KK, foto KK, foto wajah 1:1, anggota + foto KTP; menerima token klaim dan kode `PD-XXXX-XXXX`; throttle 3/menit dan 10/jam per IP), `POST /public/citizen-data-submissions/status` (token, atau kode + No KK). Petugas: `GET /citizen-data-submissions` (filter `status`, `code`), `GET /citizen-data-submissions/{id}` (+ `/photos/kk\|face`, `/members/{member}/ktp`), `POST /citizen-data-submissions/{id}/approve\|reject`; disetujui = KK (bila belum ada) dan warga dibuat dengan `data_source=pengajuan_online` | Publik; Staf SIDUTama dan Kasi Pemerintahan |
-| Data usaha warga | `GET /citizen-businesses` (cari, filter `category`/`letter_status`/`cimart_status`), `GET /citizen-businesses/{id}`; Usaha Saya: `GET /profile/businesses`, `POST`/`DELETE /profile/businesses/{id}/cimart-application` | Baca saja: Staf SIDUTama, Kades/Sekdes, dan petugas SKU (`assigned_role` A01) seluruh desa; RT/RW/Kadus hanya usaha warga yang berdomisili di wilayahnya; warga pemilik usaha untuk Usaha Saya |
-| Data CPMI | `GET /migrant-workers` (cari, filter `destination_country`/`contract_status`/`hamlet_id`), `GET /migrant-workers/{id}` (identitas, rincian, 10 dokumen); milik sendiri: `GET /profile/migrant-workers`, `GET /profile/migrant-workers/prefill` (nilai awal form F11) | Baca saja: Staf SIDUTama, Kades/Sekdes, dan petugas F11 (`assigned_role`) seluruh desa; RT/RW/Kadus hanya CPMI warga yang berdomisili di wilayahnya; warga pemilik data |
+| Data usaha warga | `GET /citizen-businesses` (cari, filter `category`/`letter_status`/`cimart_status`), `GET /citizen-businesses/{id}`; Usaha Saya: `GET /profile/businesses`, `POST`/`DELETE /profile/businesses/{id}/cimart-application` | Baca saja, cakupan Data Penduduk: Staf SIDUTama, Kasi Pemerintahan, Kaur TU & Umum, Kades/Sekdes seluruh desa; RT/RW/Kadus hanya usaha warga yang berdomisili di wilayahnya; warga pemilik usaha untuk Usaha Saya |
+| Data CPMI | `GET /migrant-workers` (cari, filter `destination_country`/`contract_status`/`hamlet_id`), `GET /migrant-workers/{id}` (identitas, rincian, 10 dokumen); milik sendiri: `GET /profile/migrant-workers`, `GET /profile/migrant-workers/prefill` (nilai awal form F11) | Baca saja, cakupan Data Penduduk: Staf SIDUTama, Kasi Pemerintahan, Kaur TU & Umum, Kades/Sekdes seluruh desa; RT/RW/Kadus hanya CPMI warga yang berdomisili di wilayahnya; warga pemilik data |
 | Integrasi pihak ketiga | `GET /integration-clients`, `PATCH /integration-clients/{id}/status`, `POST /integration-clients/{id}/tokens` (rotate, token tampil sekali), `DELETE /integration-clients/{id}/tokens/{token}`; kata sandi wajib saat mengaktifkan, rotate, dan cabut. Endpoint untuk aplikasi itu sendiri (`/integrations/v1/*`, bearer token client) ada di `../thirdparty/cimart/api-spec/openapi.yaml` (permohonan pedagang) dan `../thirdparty/sigap/api-spec/openapi.yaml` (peringatan bencana) | Staf SIDUTama; `/integrations/v1/*` hanya token client integrasi |
 | Akun & jabatan | `/users`, `/users/{user}/reset-password`, `/users/{user}/toggle-status`, `/users/{user}/photo` (POST/DELETE, akun warga), `/officials` (+ promote, candidates/lookup, demote, rotate, photo POST/DELETE), `/official-position-types`, `GET /activity-logs/population\|letters\|accounts\|others` (Log Aktivitas) | Staf SIDUTama (`staf_sid`, satu per desa) |
 | Wilayah | `/hamlets`, `/rws`, `/rts`; `GET /village-areas` (pohon Dusun -> RW -> RT aktif untuk isian `village_area` form surat) | Staf SIDUTama dan Kasi Pemerintahan (kelola); GET juga untuk pembaca Data Penduduk; `/village-areas` semua role |

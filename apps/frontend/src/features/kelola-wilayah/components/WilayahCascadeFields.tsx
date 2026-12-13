@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 
+import { SelectOptions } from '@/components/ui/SelectOptions'
+import type { SelectChoice } from '@/components/ui/SelectOptions'
 import { useWilayahCascade } from '../hooks/useWilayahCascade'
 import type { WilayahCascadeValue } from '../hooks/useWilayahCascade'
 
@@ -17,8 +19,11 @@ type WilayahCascadeFieldsProps = {
   disabled?: boolean
   selectClassName?: string
   selectStyle?: React.CSSProperties
-  // Pilihan yang tidak bisa dipilih, mis. wilayah yang jabatannya sudah terisi.
-  isTaken?: (level: Level, id: number) => boolean
+  // Pilihan yang tidak bisa dipilih, mis. wilayah yang jabatannya sudah
+  // terisi: keterangannya (mis. nama pejabat, '' = tanpa keterangan), atau
+  // undefined bila bisa dipilih. Pilihan itu dikumpulkan di grup `takenLabel`.
+  takenNote?: (level: Level, id: number) => string | undefined
+  takenLabel?: string
   // Membungkus tiap isian sesuai gaya form pemakainya.
   renderField: (field: FieldSlot) => ReactNode
 }
@@ -37,21 +42,23 @@ export function WilayahCascadeFields({
   disabled,
   selectClassName,
   selectStyle,
-  isTaken,
+  takenNote,
+  takenLabel = 'Sudah terisi',
   renderField,
 }: WilayahCascadeFieldsProps) {
   const withRt = depth === 'rt'
   const { hamlets, rws, rts, failed } = useWilayahCascade(value, withRt)
 
-  const option = (level: Level, id: number, label: string) => {
-    const taken = isTaken?.(level, id) ?? false
-
-    return (
-      <option key={id} value={String(id)} disabled={taken}>
-        {taken ? `${label} (sudah ada)` : label}
-      </option>
-    )
-  }
+  const options = (level: Level, items: { id: number; label: string }[]) => (
+    <SelectOptions
+      takenLabel={takenLabel}
+      choices={items.map(({ id, label }): SelectChoice => ({
+        value: String(id),
+        label,
+        takenNote: takenNote?.(level, id),
+      }))}
+    />
+  )
 
   const select = (
     id: string,
@@ -85,7 +92,10 @@ export function WilayahCascadeFields({
           value.hamletId,
           (hamletId) => onChange({ hamletId, rwId: '', rtId: '' }),
           'Pilih dusun',
-          hamlets.map((hamlet) => option('hamlet', hamlet.id, hamlet.name)),
+          options(
+            'hamlet',
+            hamlets.map((hamlet) => ({ id: hamlet.id, label: hamlet.name })),
+          ),
           true,
         ),
       })}
@@ -98,7 +108,10 @@ export function WilayahCascadeFields({
           value.rwId,
           (rwId) => onChange({ ...value, rwId, rtId: '' }),
           value.hamletId ? 'Pilih RW' : 'Pilih dusun dulu',
-          rws.map((rw) => option('rw', rw.id, `RW ${rw.number}`)),
+          options(
+            'rw',
+            rws.map((rw) => ({ id: rw.id, label: `RW ${rw.number}` })),
+          ),
           Boolean(value.hamletId),
         ),
       })}
@@ -112,7 +125,10 @@ export function WilayahCascadeFields({
             value.rtId,
             (rtId) => onChange({ ...value, rtId }),
             value.rwId ? 'Pilih RT' : 'Pilih RW dulu',
-            rts.map((rt) => option('rt', rt.id, `RT ${rt.number}`)),
+            options(
+              'rt',
+              rts.map((rt) => ({ id: rt.id, label: `RT ${rt.number}` })),
+            ),
             Boolean(value.rwId),
           ),
         })}

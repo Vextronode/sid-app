@@ -7,9 +7,9 @@ import { canOpenOperatorRoute } from '@/features/operator-desa/constants/roleNav
 export const DATA_CPMI_ROUTE = '/admin/data-cpmi'
 
 /**
- * Petugas F11 ditentukan jenis layanan (bukan peran tetap): Kasi/Kaur yang
- * bukan petugasnya dikembalikan ke halaman awalnya, sama seperti menunya
- * yang tidak tampil.
+ * Hak akses dari backend (can_view_migrant_workers): RT/RW/Kadus tanpa
+ * wilayah jabatan dikembalikan ke halaman awalnya, sama seperti menunya yang
+ * tidak tampil.
  */
 export function MigrantWorkerAccessGate({ children }: { children: ReactNode }) {
   const { user } = useAuth()

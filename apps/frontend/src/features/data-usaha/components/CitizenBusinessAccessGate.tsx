@@ -7,9 +7,9 @@ import { canOpenOperatorRoute } from '@/features/operator-desa/constants/roleNav
 export const DATA_USAHA_ROUTE = '/admin/data-usaha'
 
 /**
- * Petugas SKU ditentukan jenis surat (bukan peran tetap): Kasi/Kaur yang
- * bukan petugas SKU dikembalikan ke halaman awalnya, sama seperti menunya
- * yang tidak tampil.
+ * Hak akses dari backend (can_view_citizen_businesses): RT/RW/Kadus tanpa
+ * wilayah jabatan dikembalikan ke halaman awalnya, sama seperti menunya yang
+ * tidak tampil.
  */
 export function CitizenBusinessAccessGate({ children }: { children: ReactNode }) {
   const { user } = useAuth()

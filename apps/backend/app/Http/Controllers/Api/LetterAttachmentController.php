@@ -15,7 +15,7 @@ class LetterAttachmentController extends Controller
 
     public function show(Letter $letter, LetterAttachment $attachment)
     {
-        $this->authorize('view', $letter);
+        $this->authorize('viewAttachment', [$letter, $attachment]);
 
         return $this->letterAttachmentService->response($letter, $attachment);
     }

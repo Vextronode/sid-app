@@ -10,6 +10,7 @@ vi.mock('@/lib/api', () => ({ default: api }))
 
 import {
   emptyMember,
+  familyHeadTakenBy,
   isFamilyRoleAllowed,
   requiresKtp,
   useCitizenDataSubmission,
@@ -144,5 +145,29 @@ describe('isFamilyRoleAllowed (sama dengan aturan backend)', () => {
     expect(isFamilyRoleAllowed('mertua', 'L', 'kawin')).toBe(true)
     expect(isFamilyRoleAllowed('anak', 'P', 'belum_kawin')).toBe(true)
     expect(isFamilyRoleAllowed('kepala_keluarga', 'P', 'belum_kawin')).toBe(true)
+  })
+})
+
+describe('familyHeadTakenBy (satu KK, satu Kepala Keluarga)', () => {
+  const member = (name: string, family_role: string) => ({ ...emptyMember(), name, family_role })
+
+  it('names the other member who already chose Kepala Keluarga', () => {
+    const members = [member('Budi', 'kepala_keluarga'), member('Sari', 'istri'), member('', '')]
+
+    expect(familyHeadTakenBy(members, 1)).toBe('Anggota 1 (Budi)')
+    expect(familyHeadTakenBy(members, 2)).toBe('Anggota 1 (Budi)')
+  })
+
+  it('leaves Kepala Keluarga open for the member who holds it and when nobody does', () => {
+    const members = [member('Budi', 'kepala_keluarga'), member('Sari', 'istri')]
+
+    expect(familyHeadTakenBy(members, 0)).toBeUndefined()
+    expect(familyHeadTakenBy([member('Sari', 'istri'), member('', 'anak')], 0)).toBeUndefined()
+  })
+
+  it('falls back to the member number while the name is still empty', () => {
+    expect(familyHeadTakenBy([member('Sari', 'istri'), member(' ', 'kepala_keluarga')], 0)).toBe(
+      'Anggota 2',
+    )
   })
 })

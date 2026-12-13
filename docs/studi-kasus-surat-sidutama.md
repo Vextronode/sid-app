@@ -662,7 +662,7 @@ Pasangan Firman dan Lilis mengangkat Bayu, keponakan yatim piatu dari desa lain.
 
 ### 6.11 Pendataan Calon Pekerja Migran Indonesia (CPMI)
 
-Layanan ini **tidak menerbitkan surat atau formulir**. Tidak ada yang dicetak, dibawa ke Disdukcapil, atau diunggah sebagai hasil. Setelah RT dan Kepala Desa menyetujui, data CPMI langsung tersimpan di desa dan bisa dilihat di menu **Data CPMI** oleh Kepala Desa/Sekdes, Kasi Pemerintahan, dan Staf SIDUTama.
+Layanan ini **tidak menerbitkan surat atau formulir**. Tidak ada yang dicetak, dibawa ke Disdukcapil, atau diunggah sebagai hasil. Setelah RT dan Kepala Desa menyetujui, data CPMI langsung tersimpan di desa dan bisa dilihat di menu **Data CPMI** oleh Kepala Desa/Sekdes, Kasi Pemerintahan, Kaur TU & Umum, dan Staf SIDUTama (seluruh desa), serta Ketua RT/RW dan Kepala Dusun untuk warga di wilayahnya.
 
 **Kasus: Siti berangkat ke Taiwan, lalu tahun berikutnya ke Malaysia**
 

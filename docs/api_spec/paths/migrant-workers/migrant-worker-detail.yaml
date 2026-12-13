@@ -5,7 +5,9 @@ get:
     Aktor sama dengan `GET /migrant-workers` (data desa lain 403; untuk
     RT/RW/Kepala Dusun, CPMI warga di luar wilayahnya 403), ditambah
     warga pemilik data. Memuat identitas dari data penduduk, rincian
-    pendidikan/kompetensi, penanggung jawab, penempatan, dan 10 dokumen wajib.
+    pendidikan/kompetensi, penanggung jawab, penempatan, 10 dokumen wajib
+    (terbuka untuk semua pembaca ini), dan `can_view_letter` (boleh membuka
+    pengajuan F11-nya).
   operationId: showMigrantWorker
   security:
     - sanctumCookie: []
