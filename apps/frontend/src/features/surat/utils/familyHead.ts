@@ -1,3 +1,4 @@
+import { repeaterRowTitle } from './fieldCondition'
 import type { ApplicantFamilyMember, SuratField, SuratFormValues } from '../types'
 
 export type HeadChoice = { visible: boolean; candidates: ApplicantFamilyMember[] }
@@ -79,25 +80,27 @@ export function memberChoices(
 }
 
 /**
- * Kepala Keluarga sudah dipilih di repeater ber-`oneHead` yang `with`-nya
- * isian ini (mis. SHDK pasangan saat salah satu anggota sudah kepala
- * keluarga KK baru).
+ * Baris repeater ber-`oneHead` yang `with`-nya isian ini dan sudah memilih
+ * Kepala Keluarga (mis. SHDK pasangan saat salah satu anggota sudah kepala
+ * keluarga KK baru), sebagai judul barisnya ("Anggota ke-1"). Undefined
+ * bila Kepala Keluarga belum dipilih di sana.
  */
 export function headTakenBy(
   fieldName: string,
-  fields: Pick<SuratField, 'name' | 'oneHead'>[],
+  fields: Pick<SuratField, 'name' | 'oneHead' | 'itemLabel'>[],
   formData: SuratFormValues | undefined,
 ) {
-  return fields.some((field) => {
-    const oneHead = field.oneHead
+  for (const field of fields) {
+    if (field.oneHead?.with !== fieldName) continue
 
-    return (
-      oneHead?.with === fieldName &&
-      ((formData?.[field.name] as SuratFormValues[] | undefined) ?? []).some(
-        (row) => row?.[oneHead.column] === 'kepala_keluarga',
-      )
-    )
-  })
+    const column = field.oneHead.column
+    const rows = (formData?.[field.name] as SuratFormValues[] | undefined) ?? []
+    const index = rows.findIndex((row) => row?.[column] === 'kepala_keluarga')
+
+    if (index >= 0) return repeaterRowTitle(field.itemLabel, index)
+  }
+
+  return undefined
 }
 
 /**

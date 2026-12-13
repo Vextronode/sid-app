@@ -36,6 +36,13 @@ export function repeaterMinRows(field: Pick<SuratField, 'min' | 'required'>) {
   return field.min ?? (field.required ? 1 : 0)
 }
 
+// Judul baris repeater: "Anggota ke-2" (item_label kosong: "Baris ke-2").
+export function repeaterRowTitle(itemLabel: string, index: number) {
+  const label = itemLabel || 'baris'
+
+  return `${label.charAt(0).toUpperCase()}${label.slice(1)} ke-${index + 1}`
+}
+
 /**
  * Isian yang tampil untuk jawaban saat ini. Syarat dinilai berurutan
  * terhadap isian yang tampil saja, jadi isian yang bergantung pada isian
