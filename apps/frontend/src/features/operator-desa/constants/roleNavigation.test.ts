@@ -107,8 +107,9 @@ describe('operator role navigation', () => {
       ({ role, can_view_citizen_businesses }) as User
 
     expect(canOpenOperatorRoute(user('kaur_tu_umum', true), '/admin/data-usaha')).toBe(true)
+    expect(canOpenOperatorRoute(user('kasi_pemerintahan', true), '/admin/data-usaha')).toBe(true)
     expect(canOpenOperatorRoute(user('staf_sid', true), '/admin/data-usaha')).toBe(true)
-    // Kasi/Kaur yang bukan petugas SKU, atau flag belum dimuat.
+    // Backend menolak (mis. akun nonaktif), atau flag belum dimuat.
     expect(canOpenOperatorRoute(user('kasi_pemerintahan', false), '/admin/data-usaha')).toBe(false)
     expect(canOpenOperatorRoute(user('staf_sid'), '/admin/data-usaha')).toBe(false)
     // Kades/Sekdes dan pejabat wilayah (RT/RW/Kadus yang punya wilayah jabatan).
@@ -124,14 +125,15 @@ describe('operator role navigation', () => {
     expect(canOpenOperatorRoute(user('kaur_tu_umum'), '/admin/data-warga')).toBe(true)
   })
 
-  it('shows Data CPMI to village heads, F11 officers, and area officials only when GET /api/user grants it', () => {
+  it('shows Data CPMI to village-wide roles and area officials only when GET /api/user grants it', () => {
     const user = (role: UserRole, can_view_migrant_workers?: boolean) =>
       ({ role, can_view_migrant_workers }) as User
 
     expect(canOpenOperatorRoute(user('kepala_desa', true), '/admin/data-cpmi')).toBe(true)
     expect(canOpenOperatorRoute(user('sekretaris_desa', true), '/admin/data-cpmi')).toBe(true)
     expect(canOpenOperatorRoute(user('kasi_pemerintahan', true), '/admin/data-cpmi')).toBe(true)
-    // Bukan petugas F11, atau flag belum dimuat.
+    expect(canOpenOperatorRoute(user('kaur_tu_umum', true), '/admin/data-cpmi')).toBe(true)
+    // Backend menolak (mis. akun nonaktif), atau flag belum dimuat.
     expect(canOpenOperatorRoute(user('kaur_tu_umum', false), '/admin/data-cpmi')).toBe(false)
     expect(canOpenOperatorRoute(user('staf_sid'), '/admin/data-cpmi')).toBe(false)
     // RT/RW/Kadus: CPMI warga di wilayahnya, bila punya wilayah jabatan.

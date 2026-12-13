@@ -77,6 +77,9 @@ export type MigrantWorkerDetail = MigrantWorkerSummary & {
   employer_contact: string | null
   agency_contact: string | null
   salary_facilities: string | null
+  // Boleh membuka pengajuan F11-nya (petugas F11, Kades/Sekdes, dsb.).
+  // Dokumen tetap bisa dibuka semua pembaca Data CPMI.
+  can_view_letter: boolean
   documents: MigrantWorkerDocument[]
 }
 
@@ -94,7 +97,7 @@ export type MigrantWorkerListResponse = LaravelPaginatedResponse<MigrantWorkerSu
   filters?: { countries: string[] }
 }
 
-// Data CPMI: Staf SIDUTama, Kades/Sekdes, dan petugas F11 (baca saja).
+// Data CPMI (baca saja): peran pembaca Data Penduduk, cakupan sama.
 export async function getMigrantWorkers(params: MigrantWorkerListParams = {}) {
   const response = await api.get<MigrantWorkerListResponse>('/api/migrant-workers', { params })
 

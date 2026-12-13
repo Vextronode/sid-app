@@ -523,7 +523,7 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
-              {/* Data Usaha Warga: peran operator, lalu hak akses petugas SKU dari backend. */}
+              {/* Data Usaha Warga: peran operator, lalu hak akses dari backend. */}
               {[DATA_USAHA_ROUTE, `${DATA_USAHA_ROUTE}/:id`].map((path) => (
                 <Route
                   key={path}
@@ -541,7 +541,7 @@ export default function App() {
                   }
                 />
               ))}
-              {/* Data CPMI: peran operator, lalu hak akses petugas F11 dari backend. */}
+              {/* Data CPMI: peran operator, lalu hak akses dari backend. */}
               {[DATA_CPMI_ROUTE, `${DATA_CPMI_ROUTE}/:id`].map((path) => (
                 <Route
                   key={path}

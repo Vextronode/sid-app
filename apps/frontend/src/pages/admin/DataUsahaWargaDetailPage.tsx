@@ -35,8 +35,12 @@ export default function DataUsahaWargaDetailPage() {
     }
   }, [id])
 
+  // Tautan hanya bila backend mengizinkan membuka SKU-nya: pembaca Data Usaha
+  // Warga tidak selalu petugas SKU.
   const letterPath =
-    business?.letter && user ? letterDetailPath(user.role, business.letter.id, false) : null
+    business?.letter && business.can_view_letter && user
+      ? letterDetailPath(user.role, business.letter.id, false)
+      : null
 
   const rows: [string, ReactNode][] = business
     ? [

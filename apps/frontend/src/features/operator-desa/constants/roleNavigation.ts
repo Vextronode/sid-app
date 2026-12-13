@@ -37,10 +37,11 @@ export const OPERATOR_ROUTE_CAPABILITIES: Record<string, UserRole[]> = {
   // Pengajuan data penduduk dari warga yang belum terdata: yang berhak
   // menambah warga (Staf SIDUTama, Kasi Pemerintahan).
   '/admin/pengajuan-data': ['kasi_pemerintahan', 'staf_sid'],
-  // Data Usaha Warga (baca saja): Staf SIDUTama, Kades/Sekdes, petugas SKU,
-  // dan RT/RW/Kadus (hanya warga di wilayahnya, disaring backend). Petugas
-  // SKU mengikuti jenis surat dan pejabat wilayah butuh wilayah jabatan, jadi
-  // menu juga butuh flag dari GET /api/user (lihat FLAG_GATED_ROUTES).
+  // Data Usaha Warga (baca saja), cakupan sama dengan Data Penduduk: Staf
+  // SIDUTama, Kasi Pemerintahan, Kaur TU & Umum, Kades/Sekdes (seluruh desa),
+  // dan RT/RW/Kadus (hanya warga di wilayahnya, disaring backend). Pejabat
+  // wilayah butuh wilayah jabatan, jadi menu juga butuh flag dari
+  // GET /api/user (lihat FLAG_GATED_ROUTES).
   '/admin/data-usaha': [
     'rt',
     'rw',
@@ -51,8 +52,7 @@ export const OPERATOR_ROUTE_CAPABILITIES: Record<string, UserRole[]> = {
     'kaur_tu_umum',
     'staf_sid',
   ],
-  // Data CPMI (baca saja): Staf SIDUTama, Kades/Sekdes, petugas F11
-  // (mengikuti jenis layanan), dan RT/RW/Kadus (hanya warga di wilayahnya);
+  // Data CPMI (baca saja): peran dan cakupan sama dengan Data Usaha Warga;
   // juga butuh flag dari GET /api/user.
   '/admin/data-cpmi': [
     'rt',
