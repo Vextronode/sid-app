@@ -276,6 +276,30 @@
   cursor: pointer;
 }
 
+/* Pilihan yang sudah terisi/terpakai (SelectOptions): dikumpulkan di grup
+   bawah berjudul merah, baris merah muda bercetak miring. Hanya browser yang
+   menggambar daftarnya sendiri (Chrome, Edge, Firefox desktop) memakai warna
+   ini; picker ponsel dan macOS tetap menampilkan judul grup dan pilihan yang
+   diburamkan. */
+select optgroup.sid-optgroup-taken {
+  color: var(--sid-danger);
+  font-style: normal;
+  font-weight: 700;
+}
+
+select option.sid-option-taken {
+  color: var(--sid-danger-hover);
+  background-color: var(--sid-danger-soft);
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* Kartu kaca gelap (color-scheme: dark): judul grup dibuat lebih terang agar
+   terbaca di daftar pilihan yang gelap. */
+.sid-login--photo select optgroup.sid-optgroup-taken {
+  color: #ffb4ab;
+}
+
 /* =========================================================
    SEARCH INPUT
    ========================================================= */
