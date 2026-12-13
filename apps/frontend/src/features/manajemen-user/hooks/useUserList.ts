@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { usePageSize } from '@/components/ui/usePageSize'
 import type { Id, User } from '@/types'
 import { getUsers, toggleUserStatus, updateUser as updateUserRequest } from '../api'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 
 export function useUserList() {
   const [users, setUsers] = useState<User[]>([])
@@ -76,7 +76,7 @@ export function useUserList() {
       await loadUsers()
       return true
     } catch (error) {
-      const message = getApiErrorMessage(error, 'Gagal mengubah status pengguna.')
+      const message = notifyApiError(error, 'Gagal mengubah status pengguna.')
       setError(message)
       return false
     }
@@ -87,6 +87,8 @@ export function useUserList() {
       await updateUserRequest(id, { name })
       await loadUsers()
     } catch (error) {
+      // Toast-nya dari form ubah nama (UserAccountsSection), yang menerima
+      // galat ini lagi; di sini cukup pesan halaman.
       setError(getApiErrorMessage(error, 'Gagal memperbarui nama pengguna.'))
       throw error
     }

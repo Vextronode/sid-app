@@ -341,8 +341,11 @@ class MigrantWorkerTest extends TestCase
         $this->issue();
         $worker = MigrantWorker::query()->sole();
         $kasi = $this->makeOfficialUser('kasi_pemerintahan', $this->village);
+        // F11 ditangani Kasi Pemerintahan, tetapi Kaur TU & Umum juga membaca
+        // seluruh desa (cakupan Data Penduduk).
+        $kaur = $this->makeOfficialUser('kaur_tu_umum', $this->village);
 
-        foreach ([$this->kades['user'], $kasi['user']] as $official) {
+        foreach ([$this->kades['user'], $kasi['user'], $kaur['user']] as $official) {
             $this->actingAs($official)
                 ->getJson('/api/migrant-workers?contract_status=akan_berangkat&destination_country=Taiwan')
                 ->assertOk()
@@ -371,6 +374,33 @@ class MigrantWorkerTest extends TestCase
             ->assertOk();
     }
 
+    public function test_village_wide_access_does_not_follow_the_f11_handler(): void
+    {
+        $this->issue();
+        $worker = MigrantWorker::query()->sole();
+        $kasi = $this->makeOfficialUser('kasi_pemerintahan', $this->village)['user'];
+        $kaur = $this->makeOfficialUser('kaur_tu_umum', $this->village)['user'];
+
+        foreach (['kasi_pemerintahan', 'kaur_tu_umum', null] as $handler) {
+            $this->letterType()->update(['assigned_role' => $handler]);
+
+            foreach ([$kasi, $kaur] as $official) {
+                $this->actingAs($official)->getJson('/api/migrant-workers')
+                    ->assertOk()
+                    ->assertJsonPath('total', 1);
+                $this->actingAs($official)->getJson('/api/user')
+                    ->assertJsonPath('data.can_view_migrant_workers', true);
+
+                // Dokumen tetap terbuka; tautan ke pengajuan F11 hanya untuk
+                // petugasnya (tanpa petugas khusus: keduanya).
+                $detail = $this->actingAs($official)->getJson("/api/migrant-workers/{$worker->id}")
+                    ->assertOk()
+                    ->assertJsonPath('data.can_view_letter', $handler === null || $handler === $official->role);
+                $this->actingAs($official)->get($detail->json('data.documents.0.url'))->assertOk();
+            }
+        }
+    }
+
     public function test_other_citizens_cannot_open_the_data(): void
     {
         $this->issue();
@@ -380,9 +410,12 @@ class MigrantWorkerTest extends TestCase
         $this->actingAs($neighbour['user'])->getJson('/api/migrant-workers')->assertForbidden();
         $this->actingAs($neighbour['user'])->getJson("/api/migrant-workers/{$worker->id}")->assertForbidden();
 
-        $this->actingAs($this->applicant['user'])
+        $documentUrl = $this->actingAs($this->applicant['user'])
             ->getJson("/api/migrant-workers/{$worker->id}")
-            ->assertOk();
+            ->assertOk()
+            ->json('data.documents.0.url');
+
+        $this->actingAs($neighbour['user'])->get($documentUrl)->assertForbidden();
     }
 
     /**

@@ -18,7 +18,7 @@ import { useRequestList } from '../hooks/useRequestList'
 import { useRequestPhoto } from '../hooks/useRequestPhoto'
 import { LEVEL_LABELS, REQUEST_STATUS, STATUS_FILTERS, areaLabel, formatDateTime } from '../labels'
 import { confirmDialog, promptDialog } from '@/shared/lib/dialog'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 import { notifySuccess } from '@/shared/lib/toast'
 import type { ProfilePhotoRequest } from '../api'
 
@@ -174,7 +174,7 @@ export function FotoProfilRequestSection() {
       notifySuccess(response.data?.message ?? 'Berhasil diproses.')
       setSelected(null)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, fallback))
+      setError(notifyApiError(requestError, fallback))
     } finally {
       setBusy(false)
       // Permintaan mungkin sudah diputuskan atau berpindah ke petugas lain.

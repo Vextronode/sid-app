@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { memberChoices, newHeadChoice, roleOptions } from './familyHead'
+import { headTakenBy, memberChoices, newHeadChoice, roleOptions } from './familyHead'
 import { partialFixture } from '@/test/fixtures'
 import type { FieldOption } from '@/types'
 import type { ApplicantFamilyMember, SuratField } from '../types'
@@ -134,5 +134,31 @@ describe('roleOptions', () => {
     expect(
       roleOptions(partialFixture<SuratField>({ options: field.options }), members, { anggota: 2 }),
     ).toHaveLength(4)
+  })
+})
+
+describe('headTakenBy', () => {
+  const fields = partialFixture<SuratField[]>([
+    {
+      name: 'susunan_baru',
+      itemLabel: 'anggota',
+      oneHead: { column: 'shdk', with: 'shdk_pasangan' },
+    },
+    { name: 'shdk_pasangan', itemLabel: '', oneHead: null },
+  ])
+
+  it('names the repeater row that already chose Kepala Keluarga', () => {
+    const formData = { susunan_baru: [{ shdk: 'anak' }, { shdk: 'kepala_keluarga' }] }
+
+    expect(headTakenBy('shdk_pasangan', fields, formData)).toBe('Anggota ke-2')
+  })
+
+  it('is undefined while no row holds it or for a field the repeater does not point to', () => {
+    expect(headTakenBy('shdk_pasangan', fields, { susunan_baru: [{ shdk: 'anak' }] })).toBe(
+      undefined,
+    )
+    expect(
+      headTakenBy('shdk_lain', fields, { susunan_baru: [{ shdk: 'kepala_keluarga' }] }),
+    ).toBeUndefined()
   })
 })

@@ -40,8 +40,8 @@ rectangle "SIDUTama" {
   usecase "Kelola Data Penduduk & KK\n(termasuk impor Excel)" as UC_CITMANAGE
   usecase "UC-15: Dashboard" as UC_DASH
   usecase "Surat Saya\n(ajukan untuk diri sendiri)" as UC_SELF
-  usecase "Data CPMI\n(petugas F11, read-only)" as UC_CPMI
-  usecase "Data Usaha Warga\n(petugas SKU A01, read-only)" as UC_BIZ
+  usecase "Data CPMI\n(seluruh desa, read-only)" as UC_CPMI
+  usecase "Data Usaha Warga\n(seluruh desa, read-only)" as UC_BIZ
   usecase "UC-37: Periksa Pengajuan Data\npenduduk (Kasi Pemerintahan)" as UC_CDS
 }
 
@@ -56,6 +56,7 @@ KASI -- UC_CITMANAGE
 KASI -- UC_DASH
 KASI -- UC_SELF
 KASI -- UC_CPMI
+KASI -- UC_BIZ
 KASI -- UC_CDS
 KAUR -- UC_AUTH
 KAUR -- UC_NOTIF
@@ -67,6 +68,7 @@ KAUR -- UC_CIT
 KAUR -- UC_DASH
 KAUR -- UC_SELF
 KAUR -- UC_BIZ
+KAUR -- UC_CPMI
 UC_LIST ..> UC_DETAIL : <<include>>
 UC_DETAIL ..> UC_DL : <<extend>>
 UC_DETAIL ..> UC_FULFILL : <<extend>>

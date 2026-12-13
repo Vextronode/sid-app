@@ -2,8 +2,9 @@ import { useFieldArray } from 'react-hook-form'
 import { Plus, Trash2 } from 'lucide-react'
 import type { InputHTMLAttributes } from 'react'
 
+import { SelectOptions } from '@/components/ui/SelectOptions'
 import { roleOptions } from '../utils/familyHead'
-import { repeaterMinRows, visibleFields } from '../utils/fieldCondition'
+import { repeaterMinRows, repeaterRowTitle, visibleFields } from '../utils/fieldCondition'
 import { OTHER_OCCUPATION, otherOccupationFieldName } from '../validation/suratSchema'
 import type { Control, FieldError, FieldErrors, UseFormRegister } from 'react-hook-form'
 import type { Occupation } from '@/types'
@@ -11,8 +12,9 @@ import type { ApplicantFamilyMember, SuratField, SuratFormValues } from '../type
 
 type RepeaterCatalogs = { familyMembers: ApplicantFamilyMember[]; occupations: Occupation[] }
 
-// Pilihan yang sudah dipakai baris lain: anggota KK dan Kepala Keluarga.
-type TakenChoices = { members: string[]; head: boolean }
+// Pilihan yang sudah dipakai, beserta tempatnya ("Anggota ke-1"): anggota KK
+// per id, dan Kepala Keluarga (undefined bila belum dipakai).
+type TakenChoices = { members: Map<string, string>; head: string | undefined }
 
 // Galat per sub-isian dalam satu baris.
 type RowErrors = Record<string, FieldError | undefined>
@@ -35,6 +37,8 @@ type RepeaterFieldProps = {
   errors: FieldErrors<SuratFormValues>
   catalogs?: RepeaterCatalogs
   answers?: SuratFormValues
+  // Label isian `with` one_head, untuk menandai Kepala Keluarga yang dipilih di sana.
+  headWithLabel?: string
 }
 
 // Atribut input per jenis sub-isian; selain ini input teks biasa.
@@ -49,18 +53,20 @@ function SubInput({ field, name, register, error, row, catalogs, taken }: SubInp
   const className = `sid-input ${error ? 'sid-input-error' : ''}`
   const selectClass = `sid-select ${error ? 'sid-input-error' : ''}`
 
-  // Satu anggota KK pemohon per baris.
+  // Satu anggota KK pemohon per baris; yang sudah dipilih di baris lain
+  // ditandai di bawah daftar.
   if (field.type === 'family_member') {
     return (
       <select id={name} {...register(name)} className={selectClass}>
         <option value="">Pilih anggota keluarga...</option>
-        {catalogs.familyMembers
-          .filter((member) => !taken.members.includes(String(member.id)))
-          .map((member) => (
-            <option key={member.id} value={member.id}>
-              {member.name} ({member.family_role_label})
-            </option>
-          ))}
+        <SelectOptions
+          takenLabel="Sudah dipilih di baris lain"
+          choices={catalogs.familyMembers.map((member) => ({
+            value: String(member.id),
+            label: `${member.name} (${member.family_role_label})`,
+            takenNote: taken.members.get(String(member.id)),
+          }))}
+        />
       </select>
     )
   }
@@ -112,13 +118,14 @@ function SubInput({ field, name, register, error, row, catalogs, taken }: SubInp
         className={`sid-select ${error ? 'sid-input-error' : ''}`}
       >
         <option value="">Pilih...</option>
-        {roleOptions(field, catalogs.familyMembers, row)
-          .filter((option) => !(taken.head && option.value === 'kepala_keluarga'))
-          .map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label ?? option.value}
-            </option>
-          ))}
+        <SelectOptions
+          takenLabel="Sudah dipilih"
+          choices={roleOptions(field, catalogs.familyMembers, row).map((option) => ({
+            value: option.value,
+            label: option.label ?? option.value,
+            takenNote: option.value === 'kepala_keluarga' ? taken.head : undefined,
+          }))}
+        />
       </select>
     )
   }
@@ -148,6 +155,7 @@ export function RepeaterField({
   errors,
   catalogs = { familyMembers: [], occupations: [] },
   answers = {},
+  headWithLabel,
 }: RepeaterFieldProps) {
   // Nama isian berasal dari konfigurasi jenis surat, jadi tidak dikenal tipe form.
   const { fields: items, append, remove } = useFieldArray({ control, name: field.name as never })
@@ -156,35 +164,45 @@ export function RepeaterField({
   const maxRows = field.max ?? 20
   const fieldError = errors[field.name]
 
+  // Anggota yang sudah dipilih di baris lain, dan Kepala Keluarga yang sudah
+  // ada di baris lain atau di isian `with` (one_head).
+  const takenChoices = (subField: SuratField, index: number): TakenChoices => {
+    const others = (rows ?? []).flatMap((other, otherIndex) =>
+      otherIndex === index
+        ? []
+        : [{ value: other?.[subField.name], title: repeaterRowTitle(itemLabel, otherIndex) }],
+    )
+    const headWith = field.oneHead?.with
+    const headElsewhere =
+      headWith && answers?.[headWith] === 'kepala_keluarga' ? (headWithLabel ?? '') : undefined
+
+    return {
+      members: new Map(
+        subField.type === 'family_member'
+          ? others.flatMap((other) =>
+              other.value ? [[String(other.value), other.title] as const] : [],
+            )
+          : [],
+      ),
+      head:
+        field.oneHead?.column === subField.name
+          ? (others.find((other) => other.value === 'kepala_keluarga')?.title ?? headElsewhere)
+          : undefined,
+    }
+  }
+
   return (
     <div className="sid-repeater">
       {items.map((item, index) => {
         const row = rows?.[index] ?? {}
         const rowErrors = (fieldError as unknown as RowErrors[] | undefined)?.[index] ?? {}
-        const others = (rows ?? []).filter((_, other) => other !== index)
 
         return (
           <fieldset key={item.id} className="sid-repeater-row">
-            <legend className="sid-repeater-row-title">
-              {itemLabel.charAt(0).toUpperCase() + itemLabel.slice(1)} ke-{index + 1}
-            </legend>
+            <legend className="sid-repeater-row-title">{repeaterRowTitle(itemLabel, index)}</legend>
 
             {visibleFields(field.fields, row).map((subField) => {
               const name = `${field.name}.${index}.${subField.name}`
-              // Anggota yang sudah dipilih di baris lain, dan Kepala Keluarga
-              // yang sudah ada di baris lain atau di isian `with` (one_head).
-              const taken = {
-                members:
-                  subField.type === 'family_member'
-                    ? others.map((other) => String(other?.[subField.name] ?? '')).filter(Boolean)
-                    : [],
-                head:
-                  field.oneHead?.column === subField.name &&
-                  (others.some((other) => other?.[subField.name] === 'kepala_keluarga') ||
-                    Boolean(
-                      field.oneHead.with && answers?.[field.oneHead.with] === 'kepala_keluarga',
-                    )),
-              }
 
               return (
                 <div key={subField.name} className="sid-form-group">
@@ -199,7 +217,7 @@ export function RepeaterField({
                     error={rowErrors[subField.name]}
                     row={row}
                     catalogs={catalogs}
-                    taken={taken}
+                    taken={takenChoices(subField, index)}
                   />
                   {rowErrors[subField.name]?.message && (
                     <span className="sid-form-field-error" role="alert">

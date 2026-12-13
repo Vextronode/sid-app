@@ -1,21 +1,25 @@
 import type { ReactNode } from 'react'
-import { Navigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth/contexts/AuthContext'
-import { roleHomePath } from '@/features/auth/utils/letterLinks'
+import { AccessDeniedPanel } from '@/features/halaman-galat/components/AccessDeniedPanel'
 import { canOpenOperatorRoute } from '@/features/operator-desa/constants/roleNavigation'
+import { STAF_APP_LABEL } from '@/lib/constants/app'
 
 export const DATA_CPMI_ROUTE = '/admin/data-cpmi'
 
 /**
- * Petugas F11 ditentukan jenis layanan (bukan peran tetap): Kasi/Kaur yang
- * bukan petugasnya dikembalikan ke halaman awalnya, sama seperti menunya
- * yang tidak tampil.
+ * Hak akses dari backend (can_view_migrant_workers): RT/RW/Kadus tanpa
+ * wilayah jabatan tidak melihat menunya. Bila halaman tetap dibuka (tautan
+ * lama atau alamat diketik), tampil halaman 403 yang menjelaskan syaratnya.
  */
 export function MigrantWorkerAccessGate({ children }: { children: ReactNode }) {
   const { user } = useAuth()
 
   if (!canOpenOperatorRoute(user, DATA_CPMI_ROUTE)) {
-    return <Navigate to={roleHomePath(user?.role)} replace />
+    return (
+      <AccessDeniedPanel
+        description={`Data CPMI hanya bisa dibuka bila akun Anda sudah memiliki wilayah jabatan. Bila menurut Anda ini keliru, hubungi ${STAF_APP_LABEL} untuk memeriksa jabatan akun Anda.`}
+      />
+    )
   }
 
   return children

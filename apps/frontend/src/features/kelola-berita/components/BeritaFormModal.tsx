@@ -10,7 +10,7 @@ import { useState, useEffect } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Send, Image as ImageIcon } from 'lucide-react'
 
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { isFormDirty } from '@/shared/lib/isFormDirty'
 import type { News } from '@/types'
@@ -163,7 +163,7 @@ export default function BeritaFormModal({
     try {
       await onSubmit(form)
     } catch (submitError) {
-      setError(getApiErrorMessage(submitError, 'Berita gagal disimpan.'))
+      setError(notifyApiError(submitError, 'Berita gagal disimpan.'))
     }
   }
 

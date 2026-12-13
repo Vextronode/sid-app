@@ -8,7 +8,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-import { apiErrorBody, getApiErrorMessage } from '@/shared/lib/apiError'
+import { apiErrorBody, getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
+import { notifySuccess } from '@/shared/lib/toast'
 import {
   getSubmissionOptions,
   getSubmissionStatus,
@@ -134,6 +135,19 @@ export function isFamilyRoleAllowed(role: string, gender: string, maritalStatus:
   if (EVER_MARRIED_ROLES.includes(role) && maritalStatus === 'belum_kawin') return false
 
   return true
+}
+
+// Satu KK hanya punya satu Kepala Keluarga (sama dengan backend). Bila
+// anggota lain sudah memilihnya, kembalikan siapa ("Anggota 1 (Budi)")
+// untuk menandai pilihan itu di anggota ini.
+export function familyHeadTakenBy(members: MemberForm[], index: number) {
+  const holder = members.findIndex(
+    (member, current) => current !== index && member.family_role === 'kepala_keluarga',
+  )
+  if (holder < 0) return undefined
+  const name = members[holder].name.trim()
+
+  return name ? `Anggota ${holder + 1} (${name})` : `Anggota ${holder + 1}`
 }
 
 export function useCitizenDataSubmission() {
@@ -376,6 +390,7 @@ export function useCitizenDataSubmission() {
       writeToken(response.data.token)
       setToken(response.data.token)
       setStatus(response.data.data)
+      notifySuccess('Pengajuan data berhasil dikirim.')
 
       return true
     } catch (error) {
@@ -390,7 +405,7 @@ export function useCitizenDataSubmission() {
       }
       setErrors((previous) => ({
         ...previous,
-        general: getApiErrorMessage(error, 'Pengajuan gagal dikirim. Silakan coba lagi.'),
+        general: notifyApiError(error, 'Pengajuan gagal dikirim. Silakan coba lagi.'),
       }))
 
       return false

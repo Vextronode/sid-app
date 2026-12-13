@@ -4,7 +4,7 @@ import type { FulfillmentFormProps } from '../types'
 
 import { applyFulfillment } from '../api/letterExtrasApi'
 import { confirmFulfillment } from '../utils/confirmFulfillment'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 
 /**
  * Terapkan perubahan susunan KK (F09, aksi `restructure_family`): ringkasan
@@ -29,7 +29,7 @@ export function RestructureFamilyForm({ letterId, proposal, onDone }: Fulfillmen
         onDone(await applyFulfillment(letterId, values, null))
       }
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal menerapkan perubahan susunan KK.'))
+      setError(notifyApiError(requestError, 'Gagal menerapkan perubahan susunan KK.'))
     } finally {
       setSaving(false)
     }

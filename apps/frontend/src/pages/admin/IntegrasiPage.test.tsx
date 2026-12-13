@@ -14,7 +14,7 @@ const copy = vi.hoisted(() => ({ copyText: vi.fn() }))
 vi.mock('@/features/integrasi/api', () => api)
 vi.mock('@/shared/lib/dialog', () => dialog)
 vi.mock('@/shared/lib/copyText', () => copy)
-vi.mock('@/shared/lib/toast', () => ({ notifySuccess: vi.fn() }))
+vi.mock('@/shared/lib/toast', () => ({ notifySuccess: vi.fn(), notifyError: vi.fn() }))
 vi.mock('@/components/layout/SiteFooter', () => ({ SiteFooter: (): null => null }))
 
 import IntegrasiPage from './IntegrasiPage'

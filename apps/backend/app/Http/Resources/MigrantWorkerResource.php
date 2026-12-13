@@ -71,6 +71,10 @@ class MigrantWorkerResource extends JsonResource
             'employer_contact' => $this->employer_contact,
             'agency_contact' => $this->agency_contact,
             'salary_facilities' => $this->salary_facilities,
+            // Tautan ke pengajuan F11 hanya bila pembaca boleh membuka
+            // suratnya (petugas F11, Kades/Sekdes, dsb.); pembaca Data CPMI
+            // lain tetap bisa membuka dokumennya (LetterPolicy::viewAttachment).
+            'can_view_letter' => $this->letter !== null && (bool) $request->user()?->can('view', $this->letter),
             'documents' => LetterAttachmentResource::collection(
                 $this->letter?->attachments?->where('kind', 'field')->values() ?? collect(),
             ),

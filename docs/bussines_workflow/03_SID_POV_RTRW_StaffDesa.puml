@@ -68,8 +68,8 @@ stop
 note right
   Kasi/Kaur bukan approver flow; dapat
   membaca daftar warga (read-only).
-  Kaur TU & Umum membaca Data Usaha (A01);
-  Kasi Pemerintahan membaca Data CPMI (F11).
+  Keduanya membaca Data Usaha (A01) dan
+  Data CPMI (F11) seluruh desa.
   F11 tidak menerbitkan surat: tidak ada
   cetak, unggah hasil, atau Terapkan.
   RT/RW/Kadus: menu Manajemen Akun untuk

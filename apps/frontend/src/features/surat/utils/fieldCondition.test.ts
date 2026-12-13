@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { matchesCondition, visibleFields } from './fieldCondition'
+import { matchesCondition, repeaterRowTitle, visibleFields } from './fieldCondition'
 import type { SuratField } from '../types'
 
 describe('matchesCondition', () => {
@@ -52,5 +52,12 @@ describe('visibleFields', () => {
     expect(visibleFields(fields, { warga: 'wni', paspor: 'A1' }).map((f) => f.name)).toEqual([
       'warga',
     ])
+  })
+})
+
+describe('repeaterRowTitle', () => {
+  it('capitalises the item label and counts from one', () => {
+    expect(repeaterRowTitle('anggota', 1)).toBe('Anggota ke-2')
+    expect(repeaterRowTitle('', 0)).toBe('Baris ke-1')
   })
 })

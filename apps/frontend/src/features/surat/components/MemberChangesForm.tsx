@@ -5,7 +5,7 @@ import type { FulfillmentFormProps } from '../types'
 
 import { applyFulfillment } from '../api/letterExtrasApi'
 import { confirmFulfillment } from '../utils/confirmFulfillment'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 
 // Nilai pilihan per indeks baris anggota, lalu per kolom.
 type MemberValues = Record<string, Record<string, string>>
@@ -63,7 +63,7 @@ export function MemberChangesForm({ letterId, proposal, onDone }: FulfillmentFor
         onDone(await applyFulfillment(letterId, filled, null))
       }
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal menerapkan perubahan data.'))
+      setError(notifyApiError(requestError, 'Gagal menerapkan perubahan data.'))
     } finally {
       setSaving(false)
     }

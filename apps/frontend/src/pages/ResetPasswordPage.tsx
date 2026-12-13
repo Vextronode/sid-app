@@ -12,7 +12,7 @@ import { AuthBackToLogin } from '@/features/auth/components/AuthBackToLogin'
 import { AuthCopyright } from '@/features/auth/components/AuthCopyright'
 import { useAuthBackground } from '@/features/auth/hooks/useAuthBackground'
 import { HAL_LOGIN, HAL_LUPA_PASSWORD } from '@/lib/constants/routes'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 import type { FormEvent } from 'react'
 import { AuthLogo } from '@/features/auth/components/AuthLogo'
 
@@ -51,7 +51,7 @@ export default function ResetPasswordPage() {
       })
       setSuccess(true)
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Kata sandi gagal diatur ulang.'))
+      setError(notifyApiError(err, 'Kata sandi gagal diatur ulang.'))
     } finally {
       setIsLoading(false)
     }

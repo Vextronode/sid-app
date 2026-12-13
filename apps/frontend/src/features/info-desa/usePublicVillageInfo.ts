@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 
+import { REALTIME_SAFETY_INTERVAL } from '@/features/realtime/constants'
+import { isRealtimeLive } from '@/features/realtime/realtimeClient'
 import api from '@/lib/api'
 import { publicVillageParams } from '@/shared/lib/api/publicVillageParams'
 import type { Village } from '@/types'
@@ -66,7 +68,15 @@ const CACHE_PREFIX = 'sid:public-village-info:'
 
 let sharedRequest: Promise<PublicVillageInfo> | null = null
 let current: PublicVillageInfo | null = null
+let loadedAt = 0
 const listeners = new Set<(info: PublicVillageInfo) => void>()
+
+// Pengumuman berubah lewat sinyal realtime (RealtimeBridge). Cadangannya,
+// selama ada komponen publik yang terpasang: muat ulang saat tab kembali
+// dilihat, dan polling bila realtime mati; saat realtime hidup polling
+// hanya jaring pengaman yang jarang.
+export const PUBLIC_INFO_POLL_MS = 2 * 60 * 1000
+export const PUBLIC_INFO_FOCUS_MIN_AGE_MS = 60 * 1000
 
 function cacheKey() {
   return CACHE_PREFIX + (publicVillageParams().village_code ?? 'default')
@@ -114,6 +124,7 @@ function publish(partial: Partial<PublicVillageInfo>) {
 function loadPublicVillageInfo() {
   if (!sharedRequest) {
     const params = publicVillageParams()
+    loadedAt = Date.now()
 
     const home = api
       .get('/api/public/home', { params })
@@ -149,6 +160,41 @@ export async function refreshPublicVillageInfo() {
   return loadPublicVillageInfo()
 }
 
+/**
+ * Data publik (mis. pengumuman) berubah di server. Hanya diambil ulang bila
+ * ada komponen yang sedang memakainya; selain itu cukup ditandai basi, dan
+ * komponen publik berikutnya yang terpasang memuat data baru.
+ */
+export function invalidatePublicVillageInfo() {
+  sharedRequest = null
+  if (listeners.size > 0) void loadPublicVillageInfo()
+}
+
+function refreshIfOlderThan(maxAgeMs: number) {
+  if (Date.now() - loadedAt >= maxAgeMs) invalidatePublicVillageInfo()
+}
+
+let stopAutoRefresh: (() => void) | null = null
+
+function startAutoRefresh() {
+  const timer = window.setInterval(() => {
+    if (document.visibilityState !== 'visible') return
+    refreshIfOlderThan(
+      isRealtimeLive('announcements') ? REALTIME_SAFETY_INTERVAL : PUBLIC_INFO_POLL_MS,
+    )
+  }, PUBLIC_INFO_POLL_MS)
+
+  const handleVisible = () => {
+    if (document.visibilityState === 'visible') refreshIfOlderThan(PUBLIC_INFO_FOCUS_MIN_AGE_MS)
+  }
+  document.addEventListener('visibilitychange', handleVisible)
+
+  return () => {
+    window.clearInterval(timer)
+    document.removeEventListener('visibilitychange', handleVisible)
+  }
+}
+
 export function usePublicVillageInfo() {
   const [info, setInfo] = useState(currentInfo)
 
@@ -159,6 +205,7 @@ export function usePublicVillageInfo() {
     }
 
     listeners.add(listener)
+    if (!stopAutoRefresh) stopAutoRefresh = startAutoRefresh()
     // Bagian yang sudah dimuat komponen lain sebelum komponen ini terpasang.
     listener(currentInfo())
     loadPublicVillageInfo()
@@ -166,6 +213,10 @@ export function usePublicVillageInfo() {
     return () => {
       active = false
       listeners.delete(listener)
+      if (listeners.size === 0) {
+        stopAutoRefresh?.()
+        stopAutoRefresh = null
+      }
     }
   }, [])
 

@@ -79,7 +79,10 @@ export default function DataCpmiDetailPage() {
     }
   }
 
-  const letterPath = worker && user ? letterDetailPath(user.role, worker.letter_id, false) : null
+  // Tautan hanya bila backend mengizinkan membuka pengajuan F11-nya: pembaca
+  // Data CPMI tidak selalu petugas F11.
+  const letterPath =
+    worker?.can_view_letter && user ? letterDetailPath(user.role, worker.letter_id, false) : null
   const identity = worker?.identity
 
   const sections: { title: string; rows: Row[] }[] = worker

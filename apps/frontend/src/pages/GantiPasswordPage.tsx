@@ -14,7 +14,7 @@ import { useLogoutToBeranda } from '@/features/auth/hooks/useLogoutToBeranda'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { STAF_APP_LABEL } from '@/lib/constants/app'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 import type { ChangeEvent, FormEvent } from 'react'
 
 const EMPTY_FORM = { current_password: '', password: '', password_confirmation: '' }
@@ -62,7 +62,7 @@ export default function GantiPasswordPage() {
       notifySuccess('Kata sandi berhasil diperbarui.')
       navigate('/login', { replace: true })
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Kata sandi gagal diperbarui.'))
+      setError(notifyApiError(err, 'Kata sandi gagal diperbarui.'))
       setSaving(false)
     }
   }

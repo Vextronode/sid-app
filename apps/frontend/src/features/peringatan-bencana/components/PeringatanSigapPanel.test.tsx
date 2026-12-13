@@ -14,7 +14,7 @@ const dialog = vi.hoisted(() => ({ confirmDialog: vi.fn(), promptDialog: vi.fn()
 
 vi.mock('../api', () => api)
 vi.mock('@/shared/lib/dialog', () => dialog)
-vi.mock('@/shared/lib/toast', () => ({ notifySuccess: vi.fn() }))
+vi.mock('@/shared/lib/toast', () => ({ notifySuccess: vi.fn(), notifyError: vi.fn() }))
 
 import { PeringatanSigapPanel } from './PeringatanSigapPanel'
 

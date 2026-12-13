@@ -33,6 +33,7 @@ import { getHealthConditions } from '@/features/disabilitas-penyakit/api'
 import { HealthConditionPicker } from '@/features/data-warga/components/HealthConditionPicker'
 import { PageNumbers } from '@/components/ui/PageNumbers'
 import { PageSizeSelect } from '@/components/ui/PageSizeSelect'
+import { SelectOptions } from '@/components/ui/SelectOptions'
 import { formatPageRange } from '@/components/ui/pageRange'
 import { RefreshButton } from '@/components/ui/RefreshButton'
 import { downloadErrorMessage, downloadFile } from '@/lib/downloadFile'
@@ -65,7 +66,7 @@ import type {
 import { ImportConflictDialog } from '@/features/data-warga/components/ImportConflictDialog'
 import { ImportPreviewSummary } from '@/features/data-warga/components/ImportPreviewSummary'
 import { ImportProgressOverlay } from '@/features/data-warga/components/ImportProgressOverlay'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import type { Citizen, HealthCondition, Occupation } from '@/types'
 import { FamilyNumberValue } from '@/features/data-warga/components/FamilyNumberValue'
 import type { FamilyManagementPanelHandle } from '@/features/data-warga/components/FamilyManagementPanel'
@@ -223,6 +224,13 @@ export default function DataWargaPage() {
   const [formError, setFormError] = useState<string | null>(null)
   // Dusun dan RW hanya penyaring pilihan RT; yang dikirim tetap rt_id.
   const [formArea, setFormArea] = useState<WilayahCascadeValue>(EMPTY_WILAYAH_CASCADE)
+  // Nama Kepala Keluarga aktif KK itu bila orangnya bukan warga yang sedang
+  // diedit. Backend menolak KK dengan dua kepala aktif (422), jadi pilihan
+  // Kepala Keluarga ditandai sudah terisi.
+  const otherFamilyHead = (familyId: string) => {
+    const head = familyList.options.find((family) => family.id === familyId)?.head_of_family
+    return head && head.id !== editingCitizen?.id ? head.name : undefined
+  }
 
   // Katalog pekerjaan untuk pilihan di form warga. Yang nonaktif ikut
   // dimuat agar pekerjaan lama warga tetap tampil saat diedit.
@@ -352,7 +360,7 @@ export default function DataWargaPage() {
       )
       setIsFormModalOpen(false)
     } catch (err) {
-      setFormError(getApiErrorMessage(err, 'Gagal menyimpan data warga.'))
+      setFormError(notifyApiError(err, 'Gagal menyimpan data warga.'))
     } finally {
       setFormSubmitting(false)
     }
@@ -486,7 +494,7 @@ export default function DataWargaPage() {
     } catch (err) {
       setImportStatus({
         ...emptyImportStatus,
-        error: getApiErrorMessage(err, 'Gagal mengimpor data. Periksa kembali format file Anda.'),
+        error: notifyApiError(err, 'Gagal mengimpor data. Periksa kembali format file Anda.'),
       })
     } finally {
       setImportPhase(null)
@@ -508,7 +516,7 @@ export default function DataWargaPage() {
     } catch (err) {
       setImportStatus({
         ...emptyImportStatus,
-        error: getApiErrorMessage(err, 'Gagal memeriksa file. Periksa kembali format file Anda.'),
+        error: notifyApiError(err, 'Gagal memeriksa file. Periksa kembali format file Anda.'),
       })
     } finally {
       setImportPhase(null)
@@ -963,14 +971,24 @@ export default function DataWargaPage() {
               </div>
 
               <div>
-                <label style={labelStyle}>Kartu Keluarga</label>
+                <label style={labelStyle} htmlFor="warga-family_id">
+                  Kartu Keluarga
+                </label>
                 <select
+                  id="warga-family_id"
                   value={formData.family_id}
                   onChange={(e) =>
                     setFormData({
                       ...formData,
                       family_id: e.target.value,
-                      family_role: e.target.value ? formData.family_role : '',
+                      // Kosong bila KK dilepas, atau bila KK baru sudah punya
+                      // Kepala Keluarga lain sementara peran itu yang terpilih.
+                      family_role:
+                        !e.target.value ||
+                        (formData.family_role === 'kepala_keluarga' &&
+                          otherFamilyHead(e.target.value) !== undefined)
+                          ? ''
+                          : formData.family_role,
                     })
                   }
                   style={inputStyle}
@@ -986,18 +1004,26 @@ export default function DataWargaPage() {
 
               {formData.family_id && (
                 <div>
-                  <label style={labelStyle}>Peran dalam KK</label>
+                  <label style={labelStyle} htmlFor="warga-family_role">
+                    Peran dalam KK
+                  </label>
                   <select
+                    id="warga-family_role"
                     value={formData.family_role}
                     onChange={(e) => setFormData({ ...formData, family_role: e.target.value })}
                     style={inputStyle}
                   >
                     <option value="">Pilih peran</option>
-                    {optionsOf(FAMILY_ROLE_LABELS).map(({ value, label }) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
+                    <SelectOptions
+                      takenLabel="Sudah ada di KK ini"
+                      choices={optionsOf(FAMILY_ROLE_LABELS).map((option) => ({
+                        ...option,
+                        takenNote:
+                          option.value === 'kepala_keluarga'
+                            ? otherFamilyHead(formData.family_id)
+                            : undefined,
+                      }))}
+                    />
                   </select>
                 </div>
               )}

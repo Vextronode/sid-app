@@ -24,7 +24,8 @@ function Harness({ initial = EMPTY_WILAYAH_CASCADE }: { initial?: WilayahCascade
         onChange(next)
         setValue(next)
       }}
-      isTaken={(level, id) => level === 'rt' && id === 31}
+      takenNote={(level, id) => (level === 'rt' && id === 31 ? 'Ahmad' : undefined)}
+      takenLabel="Sudah dijabat"
       renderField={({ id, label, control }) => (
         <label key={id} htmlFor={id}>
           {label}
@@ -72,10 +73,15 @@ describe('WilayahCascadeFields', () => {
 
     fireEvent.change(rw, { target: { value: '11' } })
     await waitFor(() => expect(api.getRts).toHaveBeenCalledWith({ rw_id: '11' }))
-    expect(await screen.findByRole('option', { name: 'RT 002 (sudah ada)' })).toHaveProperty(
-      'disabled',
-      true,
-    )
+    // RT yang sudah ada ketuanya: nonaktif, di grup bawah, dengan nama ketuanya.
+    const taken = await screen.findByRole('option', { name: 'RT 002 - Ahmad' })
+    expect(taken).toHaveProperty('disabled', true)
+    expect(taken.closest('optgroup')).toHaveProperty('label', 'Sudah dijabat')
+    expect(
+      [...(screen.getByLabelText('RT') as HTMLSelectElement).options].map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(['Pilih RT', 'RT 001', 'RT 002 - Ahmad'])
 
     fireEvent.change(screen.getByLabelText('RT'), { target: { value: '30' } })
     expect(onChange).toHaveBeenLastCalledWith({ hamletId: '1', rwId: '11', rtId: '30' })

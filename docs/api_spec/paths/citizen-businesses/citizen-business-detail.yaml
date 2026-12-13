@@ -4,7 +4,8 @@ get:
   description: |
     Aktor sama dengan `GET /citizen-businesses`; usaha desa lain 403, dan
     untuk RT/RW/Kepala Dusun usaha milik warga di luar wilayahnya 403.
-    Memuat pemilik, SKU sumber (id, nomor, masa berlaku), dan status Cimart.
+    Memuat pemilik, SKU sumber (id, nomor, masa berlaku), status Cimart, dan
+    `can_view_letter` (boleh membuka SKU-nya).
   operationId: showCitizenBusiness
   security:
     - sanctumCookie: []

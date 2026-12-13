@@ -7,6 +7,8 @@ const auth = vi.hoisted(() => ({
   initialUser: null as TestUser | null,
   isLoading: false,
   loginUser: null as TestUser | null,
+  sessionError: null as { kind: string; status?: number } | null,
+  refreshUser: vi.fn(),
 }))
 
 // AuthContext tiruan yang tetap menyimpan state, supaya login() memicu render
@@ -17,7 +19,16 @@ vi.mock('@/features/auth/contexts/AuthContext', async () => {
   function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState(auth.initialUser)
     const login = useCallback((loggedUser: TestUser | null) => setUser(loggedUser ?? null), [])
-    const value = useMemo(() => ({ user, isLoading: auth.isLoading, login }), [user, login])
+    const value = useMemo(
+      () => ({
+        user,
+        isLoading: auth.isLoading,
+        login,
+        sessionError: auth.sessionError,
+        refreshUser: auth.refreshUser,
+      }),
+      [user, login],
+    )
     return <TestAuthContext.Provider value={value}>{children}</TestAuthContext.Provider>
   }
 
@@ -100,6 +111,9 @@ beforeEach(() => {
   auth.initialUser = null
   auth.isLoading = false
   auth.loginUser = null
+  auth.sessionError = null
+  auth.refreshUser.mockReset()
+  auth.refreshUser.mockResolvedValue(null)
 })
 
 describe('ProtectedRoute', () => {
@@ -143,6 +157,25 @@ describe('ProtectedRoute', () => {
       </AuthProvider>,
     )
     expect(currentPath()).toBe('/login?redirect=%2Fpengajuan-surat%2FSKD%3Fdraft%3D1')
+  })
+
+  it('shows the service status page, not the login page, when the server cannot check the session', async () => {
+    auth.sessionError = { kind: 'unavailable', status: 503 }
+
+    renderAt('/jenis-surat')
+
+    expect(
+      screen.getByRole('heading', { name: 'Layanan sedang tidak tersedia' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('current-path')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Coba lagi sekarang' }))
+
+    // Coba lagi tanpa loader layar penuh.
+    expect(auth.refreshUser).toHaveBeenCalledWith({ silent: true })
+    expect(screen.getByText('Menghubungkan ke server…')).toBeInTheDocument()
+    // Masih gagal: hitung mundur ke percobaan berikutnya dimulai lagi.
+    expect(await screen.findByText(/Mencoba lagi dalam \d+ detik/)).toBeInTheDocument()
   })
 
   it('renders the page for a user with an allowed role', () => {

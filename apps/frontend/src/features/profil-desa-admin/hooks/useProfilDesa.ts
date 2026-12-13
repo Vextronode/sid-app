@@ -15,7 +15,7 @@ import type {
   VillageProfileForm,
   VillageProfilePayload,
 } from '../types'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 
 // ==========================================
 // POSISI YANG TIDAK TAMPIL DI PROFIL DESA
@@ -285,7 +285,7 @@ export function useProfilDesa() {
 
       return updated
     } catch (err) {
-      const message = getApiErrorMessage(err, 'Profil desa gagal diperbarui.')
+      const message = notifyApiError(err, 'Profil desa gagal diperbarui.')
 
       setError(message)
 
@@ -340,7 +340,7 @@ export function useProfilDesa() {
        */
       await fetchOfficials()
     } catch (err) {
-      const message = getApiErrorMessage(err, 'Data perangkat desa gagal diperbarui.')
+      const message = notifyApiError(err, 'Data perangkat desa gagal diperbarui.')
 
       setError(message)
 

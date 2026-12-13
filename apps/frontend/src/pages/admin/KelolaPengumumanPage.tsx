@@ -12,14 +12,15 @@ import { AnnouncementBar } from '@/features/beranda/components/AnnouncementBar'
 import { formatAnnouncementUntil } from '@/features/beranda/utils/announcement'
 import { getBeritaList } from '@/features/kelola-berita/api'
 import { deleteAnnouncement, getAnnouncement, saveAnnouncement } from '@/features/pengumuman/api'
-import { refreshPublicVillageInfo } from '@/features/info-desa/usePublicVillageInfo'
+import { invalidatePublicVillageInfo } from '@/features/info-desa/usePublicVillageInfo'
+import { useRealtimeSignal } from '@/features/realtime/realtimeSignals'
 import { getDisasterAlerts } from '@/features/peringatan-bencana/api'
 import { PeringatanSigapPanel } from '@/features/peringatan-bencana/components/PeringatanSigapPanel'
 import { confirmDialog } from '@/shared/lib/dialog'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { isFormDirty } from '@/shared/lib/isFormDirty'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import type { PublicAnnouncement } from '@/features/info-desa/usePublicVillageInfo'
 import type { AnnouncementPayload, DurationUnit } from '@/features/pengumuman/api'
@@ -612,6 +613,10 @@ function PengumumanDesaPage({ tabs }: { tabs: ReactNode }) {
     void load()
   }, [load])
 
+  // Staf lain mengubah atau menghapus pengumuman, atau pengumuman dihapus
+  // otomatis setelah lewat waktunya.
+  useRealtimeSignal('announcements', () => void load())
+
   const handleSave = async (payload: AnnouncementPayload) => {
     setProcessing(true)
     setFormError('')
@@ -621,10 +626,11 @@ function PengumumanDesaPage({ tabs }: { tabs: ReactNode }) {
       setAnnouncement(response.data?.data ?? null)
       setEditing(false)
       notifySuccess('Pengumuman berhasil ditayangkan di beranda.')
-      // Beranda yang sedang terbuka di tab lain ikut memakai data baru.
-      refreshPublicVillageInfo()
+      // Halaman publik yang dibuka berikutnya di tab ini memakai data baru;
+      // tab dan perangkat lain menerimanya lewat sinyal realtime.
+      invalidatePublicVillageInfo()
     } catch (requestError) {
-      setFormError(getApiErrorMessage(requestError, 'Gagal menyimpan pengumuman.'))
+      setFormError(notifyApiError(requestError, 'Gagal menyimpan pengumuman.'))
     } finally {
       setProcessing(false)
     }
@@ -649,9 +655,9 @@ function PengumumanDesaPage({ tabs }: { tabs: ReactNode }) {
       notifySuccess('Pengumuman berhasil dihapus dari beranda.')
       setAnnouncement(null)
       setEditing(false)
-      refreshPublicVillageInfo()
+      invalidatePublicVillageInfo()
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Gagal menghapus pengumuman.'))
+      setError(notifyApiError(requestError, 'Gagal menghapus pengumuman.'))
     } finally {
       setProcessing(false)
     }

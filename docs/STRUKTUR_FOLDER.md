@@ -63,6 +63,7 @@ apps/frontend/
 │   │   ├── aktivasi-akun/   # aktivasi akun & permintaan ganti foto (Manajemen Akun)
 │   │   ├── data-cpmi/       # Data CPMI (F11), CpmiSayaCard, guardianRelation
 │   │   ├── data-usaha/      # Data Usaha Warga, UsahaSayaCard (Cimart)
+│   │   ├── halaman-galat/   # halaman galat 404/403/5xx/offline, ErrorBoundary, banner koneksi
 │   │   ├── activity-log/, pelanggan-notifikasi/, integrasi/, peringatan-bencana/
 │   │   └── ...              # data-warga, kelola-berita, kelola-wilayah, profil-desa-admin, pekerjaan, organisasi, dst
 │   ├── lib/
@@ -71,7 +72,7 @@ apps/frontend/
 │   ├── pages/               # halaman publik & warga; pages/admin/ untuk pejabat & operator
 │   ├── shared/lib/          # queryClient, queryKeys, apiError, toast, dialog, villageName, villageMap, localDate, api/
 │   ├── shared/hooks/        # useBodyScrollLock, useConfirmDiscard, useQueryRefresh
-│   ├── styles/              # sid-global.css, public.css, beranda.css
+│   ├── styles/              # sid-global.css, public.css, beranda.css, halaman-galat.css
 │   ├── test/                # setup Vitest, fixtures.ts (partialFixture)
 │   └── types/               # tipe domain & API lintas fitur (import dari @/types)
 ├── .env.example             # VITE_APP_NAME, VITE_API_URL

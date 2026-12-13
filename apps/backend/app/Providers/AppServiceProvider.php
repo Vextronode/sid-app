@@ -21,16 +21,19 @@ use App\Models\ProfilePhotoRequest;
 use App\Models\PushSubscription;
 use App\Models\Rt;
 use App\Models\Rw;
+use App\Models\User;
 use App\Models\Village;
 use App\Models\VillageInfoPage;
 use App\Models\VillageOrgMember;
 use App\Models\VillageOrgPosition;
 use App\Models\VillageRegulation;
 use App\Observers\AccountRequestRealtimeObserver;
+use App\Observers\AnnouncementRealtimeObserver;
 use App\Observers\CitizenDataSubmissionRealtimeObserver;
 use App\Observers\LetterRealtimeObserver;
 use App\Observers\PopulationAuditObserver;
 use App\Observers\PushSubscriptionRealtimeObserver;
+use App\Observers\UserRealtimeObserver;
 use App\Policies\RegionPolicy;
 use App\Support\AuditContext;
 use App\Support\BlindIndex;
@@ -94,6 +97,14 @@ class AppServiceProvider extends ServiceProvider
         // Menu Pelanggan Notifikasi: perangkat berlangganan, berhenti, atau
         // kedaluwarsa (status setelah push dikirim: RecordWebPushDelivery).
         PushSubscription::observe(PushSubscriptionRealtimeObserver::class);
+
+        // Pengumuman beranda: bar pengumuman di halaman publik yang sedang
+        // terbuka dan menu Pengumuman milik Staf ikut berubah.
+        Announcement::observe(AnnouncementRealtimeObserver::class);
+
+        // Akses akun berubah (dinonaktifkan, berganti peran, wajib ganti
+        // kata sandi): layar pemilik akun memeriksa ulang sesinya.
+        User::observe(UserRealtimeObserver::class);
 
         // Format id parameter route dicek sebelum query: PostgreSQL melempar
         // error (500) untuk `where id = 'abc'` pada kolom bigint/uuid. Id

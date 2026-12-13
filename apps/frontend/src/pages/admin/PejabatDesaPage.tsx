@@ -30,10 +30,12 @@ import {
 import { SiteFooter } from '@/components/layout/SiteFooter'
 import { PhotoCropDialog } from '@/components/ui/PhotoCropDialog'
 import { RefreshButton } from '@/components/ui/RefreshButton'
+import { SelectOptions } from '@/components/ui/SelectOptions'
+import type { SelectChoice } from '@/components/ui/SelectOptions'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { confirmDialog } from '@/shared/lib/dialog'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
-import { notifySuccess } from '@/shared/lib/toast'
+import { notifyError, notifySuccess, notifyWarning } from '@/shared/lib/toast'
 import { getApiErrorMessage } from '@/shared/lib/apiError'
 import type { ChangeEvent, FormEvent } from 'react'
 import type {
@@ -63,6 +65,9 @@ type PositionOption = { value: string; label: string; scope?: AreaScope }
 
 // Peringatan saat mengakhiri jabatan, mis. surat yang kehilangan pejabat berwenang.
 type DemotionWarning = { code: string; position: string; count: number; message: string }
+
+// Judul grup jabatan/wilayah yang sudah dijabat di form Tetapkan Pejabat.
+const TAKEN_LABEL = 'Sudah dijabat (ganti lewat tombol Rotasi)'
 
 // Tabel pejabat dipisah per tingkat. Jabatan yang bukan Kadus/RW/RT
 // (Kades, Sekdes, Kasi, Kaur, staf, Staf SIDUTama) masuk tabel pertama,
@@ -178,6 +183,24 @@ type RotationForm = {
 
 type DemotionForm = { official: Official; notes: string }
 
+/**
+ * Syarat Tetapkan/Rotasi yang belum terpenuhi, atau null bila siap. Tombol
+ * tetap aktif supaya klik yang terlalu cepat dijawab dengan peringatan,
+ * bukan tombol mati tanpa penjelasan.
+ */
+function missingAssignmentStep(
+  candidate: OfficialCandidate | null,
+  photo: File | null,
+): string | null {
+  if (!candidate) return 'Cek NIK calon pejabat dulu: isi NIK lalu klik Cari.'
+  if (!candidate.eligible) {
+    return `${candidate.name} tidak dapat ditetapkan: ${candidate.reason ?? 'tidak memenuhi syarat'}`
+  }
+  if (!photo) return 'Unggah foto pejabat lebih dulu.'
+
+  return null
+}
+
 const EMPTY_PROMOTION: PromotionForm = {
   candidate: null,
   photo: null,
@@ -254,9 +277,11 @@ function PhotoField({ file, onChange, disabled }: PhotoFieldProps) {
       </label>
       <div className="flex items-center gap-3">
         <OfficialPhoto src={preview} name="pejabat baru" />
+        {/* Bukan `required`: validasi bawaan browser akan mendahului
+            peringatan cek NIK. Kelengkapannya dicek missingAssignmentStep. */}
         <input
           id="official-photo"
-          required
+          aria-required="true"
           type="file"
           accept={PHOTO_TYPES}
           disabled={disabled}
@@ -439,37 +464,38 @@ export default function PejabatDesaPage() {
     [areas.rws],
   )
 
-  // Jabatan dan wilayah yang sedang dijabat. Backend menolak pejabat kedua
-  // (409), jadi pilihannya dibuat buram; penggantinya lewat rotasi.
+  // Jabatan dan wilayah yang sedang dijabat, beserta nama pejabatnya.
+  // Backend menolak pejabat kedua (409), jadi pilihannya dikumpulkan di grup
+  // "Sudah dijabat" yang nonaktif dan diwarnai; penggantinya lewat rotasi.
   const occupied = useMemo(() => {
-    const keys = new Set<string>()
+    const holders = new Map<string, string>()
     officials
       .filter((official) => official.is_active)
       .forEach((official) => {
         const areaId = official.rt_id ?? official.rw_id ?? official.hamlet_id
-        keys.add(areaId ? `${official.position}:${areaId}` : official.position)
+        holders.set(
+          areaId ? `${official.position}:${areaId}` : official.position,
+          official.citizen?.name ?? '',
+        )
       })
-    return keys
+    return holders
   }, [officials])
 
   // Pilihan jabatan: jabatan berakun, lalu jenis jabatan aktif tanpa akun.
   // Jabatan berwilayah (RT/RW/Kadus) dicek per wilayah di pilihan wilayahnya.
   const positionOptions = useMemo(() => {
-    const withStatus = (option: PositionOption, single: boolean) => {
-      const taken = single && occupied.has(option.value)
-      return {
-        ...option,
-        disabled: taken,
-        label: taken ? `${option.label} (sudah dijabat)` : option.label,
-      }
-    }
+    const withHolder = (option: PositionOption, single: boolean): SelectChoice => ({
+      value: option.value,
+      label: option.label,
+      takenNote: single ? occupied.get(option.value) : undefined,
+    })
 
     return [
-      ...accountPositions.map((position) => withStatus(position, !position.scope)),
+      ...accountPositions.map((position) => withHolder(position, !position.scope)),
       ...positionTypes
         .filter((type) => type.is_active)
         .map((type) =>
-          withStatus(
+          withHolder(
             { value: type.code, label: `${type.label} (tanpa akun)` },
             type.is_single_occupant,
           ),
@@ -477,14 +503,8 @@ export default function PejabatDesaPage() {
     ]
   }, [accountPositions, positionTypes, occupied])
 
-  const areaOption = (areaId: number, label: string) => {
-    const taken = occupied.has(`${promotion?.position}:${areaId}`)
-    return (
-      <option key={areaId} value={areaId} disabled={taken}>
-        {taken ? `${label} (sudah ada)` : label}
-      </option>
-    )
-  }
+  // Wilayah yang sudah punya pejabat untuk jabatan yang sedang ditetapkan.
+  const areaHolder = (areaId: number) => occupied.get(`${promotion?.position}:${areaId}`)
 
   const officialGroups = useMemo(() => {
     const filtered = officials.filter((official) =>
@@ -523,7 +543,11 @@ export default function PejabatDesaPage() {
       setDemotion(null)
       await afterSuccess()
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Aksi pejabat gagal diproses.'))
+      const message = getApiErrorMessage(requestError, 'Aksi pejabat gagal diproses.')
+      // Pesan juga tetap di dalam modal; toast memastikan terlihat walau
+      // modal yang panjang sedang tergulir ke tombol di bawah.
+      setError(message)
+      notifyError(message)
     } finally {
       setProcessing(false)
     }
@@ -531,8 +555,13 @@ export default function PejabatDesaPage() {
 
   const handlePromote = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    // Calon dan foto wajib; tombol Tetapkan tidak aktif tanpa keduanya.
-    if (!promotion?.candidate || !promotion.photo) return undefined
+    if (!promotion) return undefined
+    // Calon (lolos cek NIK) dan foto wajib.
+    const missing = missingAssignmentStep(promotion.candidate, promotion.photo)
+    if (missing || !promotion.candidate || !promotion.photo) {
+      notifyWarning(missing ?? 'Lengkapi data pejabat lebih dulu.')
+      return undefined
+    }
     const { candidate, photo } = promotion
 
     const scope = findAccountPosition(accountPositions, promotion.position)?.scope
@@ -555,7 +584,12 @@ export default function PejabatDesaPage() {
 
   const handleRotate = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!rotation?.candidate || !rotation.photo) return undefined
+    if (!rotation) return undefined
+    const missing = missingAssignmentStep(rotation.candidate, rotation.photo)
+    if (missing || !rotation.candidate || !rotation.photo) {
+      notifyWarning(missing ?? 'Lengkapi data pejabat lebih dulu.')
+      return undefined
+    }
     const { candidate, photo } = rotation
 
     // Staf SIDUTama yang menyerahkan jabatannya sendiri langsung menjadi
@@ -960,14 +994,11 @@ export default function PejabatDesaPage() {
                 }
               >
                 <option value="">Pilih jabatan</option>
-                {positionOptions.map((position) => (
-                  <option key={position.value} value={position.value} disabled={position.disabled}>
-                    {position.label}
-                  </option>
-                ))}
+                <SelectOptions choices={positionOptions} takenLabel={TAKEN_LABEL} />
               </select>
               <span className="sid-form-help">
-                Jabatan yang sudah dijabat diganti lewat tombol Rotasi.
+                Jabatan yang sudah dijabat ada di bagian bawah daftar beserta nama pejabatnya, dan
+                diganti lewat tombol Rotasi.
               </span>
             </label>
 
@@ -1005,10 +1036,12 @@ export default function PejabatDesaPage() {
                   })
                 }
                 // Hanya tingkat jabatan yang dicek; dusun/RW di atasnya penyaring.
-                isTaken={(level, areaId) =>
-                  level === (promotionScope === 'rt_id' ? 'rt' : 'rw') &&
-                  occupied.has(`${promotion.position}:${areaId}`)
+                takenNote={(level, areaId) =>
+                  level === (promotionScope === 'rt_id' ? 'rt' : 'rw')
+                    ? areaHolder(areaId)
+                    : undefined
                 }
+                takenLabel={TAKEN_LABEL}
                 renderField={({ id, label, control }) => (
                   <label key={id} className="sid-form-group" htmlFor={id}>
                     <span className="sid-form-label">{label} *</span>
@@ -1029,7 +1062,14 @@ export default function PejabatDesaPage() {
                   }
                 >
                   <option value="">Pilih dusun</option>
-                  {areas.hamlets.map((hamlet) => areaOption(hamlet.id, hamlet.name))}
+                  <SelectOptions
+                    takenLabel={TAKEN_LABEL}
+                    choices={areas.hamlets.map((hamlet) => ({
+                      value: String(hamlet.id),
+                      label: hamlet.name,
+                      takenNote: areaHolder(hamlet.id),
+                    }))}
+                  />
                 </select>
               </label>
             )}
@@ -1083,11 +1123,7 @@ export default function PejabatDesaPage() {
               >
                 Batal
               </button>
-              <button
-                type="submit"
-                className="sid-button sid-button-primary"
-                disabled={processing || !promotion.candidate?.eligible || !promotion.photo}
-              >
+              <button type="submit" className="sid-button sid-button-primary" disabled={processing}>
                 {processing ? 'Memproses...' : 'Tetapkan'}
               </button>
             </div>
@@ -1164,11 +1200,7 @@ export default function PejabatDesaPage() {
               >
                 Batal
               </button>
-              <button
-                type="submit"
-                className="sid-button sid-button-primary"
-                disabled={processing || !rotation.candidate?.eligible || !rotation.photo}
-              >
+              <button type="submit" className="sid-button sid-button-primary" disabled={processing}>
                 {processing ? 'Memproses...' : 'Rotasi'}
               </button>
             </div>

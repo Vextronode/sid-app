@@ -8,7 +8,7 @@ import { notifySuccess } from '@/shared/lib/toast'
 import ImageFilePicker, { ImagePreviewStage } from '@/components/ui/ImageFilePicker'
 import type { Village } from '@/types'
 import type { VillageImageKind } from '../types'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
 
 const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
@@ -114,7 +114,7 @@ function PublicImageField({ field, currentUrl, onUpload }: PublicImageFieldProps
       setDraftUrl('')
       notifySuccess(`${field.label} berhasil disimpan.`)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, `Gagal menyimpan ${field.label.toLowerCase()}.`))
+      setError(notifyApiError(requestError, `Gagal menyimpan ${field.label.toLowerCase()}.`))
     } finally {
       setSaving(false)
     }

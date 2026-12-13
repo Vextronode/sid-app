@@ -3,11 +3,9 @@ get:
   summary: Data Usaha Warga (berpaginasi, baca saja)
   description: |
     Aktor:
-    - Staf SIDUTama, Kepala Desa, Sekretaris Desa: seluruh desa.
-    - Petugas SKU, yaitu Kasi/Kaur yang cocok dengan
-      `letter_types.assigned_role` milik A01 di desanya (NULL = Kasi
-      Pemerintahan dan Kaur TU & Umum): seluruh desa. Akses mengikuti jenis
-      surat, jadi ikut pindah bila kategori SKU diubah.
+    - Staf SIDUTama, Kasi Pemerintahan, Kaur TU & Umum, Kepala Desa,
+      Sekretaris Desa: seluruh desa (peran dan cakupan Data Penduduk). Tidak
+      bergantung pada `letter_types.assigned_role` milik A01.
     - Ketua RT, Ketua RW, Kepala Dusun: hanya usaha milik warga yang saat
       ini berdomisili di wilayahnya (dibaca lewat RT warga, sama dengan
       Data Penduduk). Pejabat wilayah tanpa wilayah jabatan 403.

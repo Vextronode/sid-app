@@ -6,6 +6,7 @@ use App\Enums\LetterDataAction;
 use App\Enums\LetterResultStage;
 use App\Enums\LetterStatus;
 use App\Models\Letter;
+use App\Models\LetterAttachment;
 use App\Models\Official;
 use App\Models\User;
 
@@ -61,6 +62,23 @@ class LetterPolicy
                     || ($letter->currentFlowStep() !== null && $letter->currentFlowStep()->approver_position !== 'rt')
                 ),
         };
+    }
+
+    /**
+     * Lampiran surat: siapa pun yang boleh melihat suratnya. Dokumen isian
+     * pendataan CPMI (F11) adalah bagian dari Data CPMI, jadi juga boleh
+     * dibuka pembaca Data CPMI tersebut (MigrantWorkerPolicy), walau jenis
+     * layanannya ditangani petugas lain.
+     */
+    public function viewAttachment(User $user, Letter $letter, LetterAttachment $attachment): bool
+    {
+        if ($this->view($user, $letter)) {
+            return true;
+        }
+
+        $worker = $attachment->kind === LetterAttachment::KIND_FIELD ? $letter->migrantWorker : null;
+
+        return $worker !== null && $user->can('view', $worker);
     }
 
     public function create(User $user): bool

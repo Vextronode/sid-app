@@ -55,6 +55,12 @@ CitizenBusiness:
           type: string
           format: date-time
           nullable: true
+    can_view_letter:
+      type: boolean
+      description: |
+        Hanya di `GET /citizen-businesses/{id}`: pembaca boleh membuka SKU-nya
+        (`LetterPolicy::view`, mis. petugas SKU atau Kades/Sekdes). Pembaca
+        Data Usaha Warga lain hanya melihat nomornya.
     letter_status:
       type: string
       enum: [berlaku, kedaluwarsa]

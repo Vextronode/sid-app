@@ -4,6 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NIK_SEARCH_HINT, NIK_SEARCH_MESSAGES } from '@/features/data-warga/nikSearch'
 
 const list = vi.hoisted(() => ({ setSearch: vi.fn() }))
+const families = vi.hoisted(() => ({
+  options: [
+    {
+      id: 'kk-1',
+      no_kk_masked: '320701**********01',
+      family_address: 'Jl. Mawar',
+      head_of_family: { id: 'c-1', name: 'Budi' },
+    },
+    { id: 'kk-2', no_kk_masked: '320701**********02', family_address: 'Jl. Melati' },
+  ],
+}))
 
 vi.mock('@/features/auth/contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u-1', role: 'staf_sid' } }),
@@ -20,7 +31,11 @@ vi.mock('@/features/disabilitas-penyakit/api', async (importOriginal) => ({
   getHealthConditions: () => Promise.resolve({ data: { data: [] } }),
 }))
 vi.mock('@/features/data-warga/hooks/useFamilyList', () => ({
-  useFamilyList: () => ({ options: [], reload: vi.fn() }),
+  useFamilyList: () => ({ options: families.options, reload: vi.fn() }),
+}))
+vi.mock('@/features/kelola-wilayah/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/kelola-wilayah/api')>()),
+  getHamlets: () => Promise.resolve({ data: { data: [] } }),
 }))
 vi.mock('@/features/data-warga/hooks/useWargaList', () => ({
   useWargaList: () => ({
@@ -118,5 +133,44 @@ describe('DataWargaPage pencarian NIK', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByText(NIK_SEARCH_HINT)).toBeInTheDocument()
+  })
+})
+
+describe('DataWargaPage peran dalam KK', () => {
+  const familySelect = () => screen.getByLabelText('Kartu Keluarga')
+  const roleSelect = () => screen.getByLabelText('Peran dalam KK')
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    render(
+      <MemoryRouter>
+        <DataWargaPage />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Warga' }))
+  })
+
+  it('marks Kepala Keluarga as taken, with the head, when the KK already has one', () => {
+    fireEvent.change(familySelect(), { target: { value: 'kk-1' } })
+
+    const head = screen.getByRole('option', { name: 'Kepala Keluarga - Budi' })
+    expect(head).toBeDisabled()
+    expect(head).toHaveClass('sid-option-taken')
+    expect(head.closest('optgroup')).toHaveAttribute('label', 'Sudah ada di KK ini')
+  })
+
+  it('keeps Kepala Keluarga open for a KK without a head', () => {
+    fireEvent.change(familySelect(), { target: { value: 'kk-2' } })
+
+    expect(screen.getByRole('option', { name: 'Kepala Keluarga' })).toBeEnabled()
+    expect(roleSelect().querySelector('optgroup')).toBeNull()
+  })
+
+  it('clears a chosen Kepala Keluarga when moving to a KK that already has one', () => {
+    fireEvent.change(familySelect(), { target: { value: 'kk-2' } })
+    fireEvent.change(roleSelect(), { target: { value: 'kepala_keluarga' } })
+    fireEvent.change(familySelect(), { target: { value: 'kk-1' } })
+
+    expect(roleSelect()).toHaveValue('')
   })
 })

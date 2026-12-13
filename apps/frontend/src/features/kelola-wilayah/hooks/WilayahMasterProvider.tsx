@@ -17,7 +17,7 @@ import {
 } from '../api'
 
 import { WilayahMasterContext } from '../context/WilayahMasterContext'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import type { Hamlet, Rt, Rw } from '@/types'
 import type {
   WilayahHamlet,
@@ -122,7 +122,7 @@ export function WilayahMasterProvider({ children }: { children: ReactNode }) {
 
       return created
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, ERROR_FALLBACK))
+      setError(notifyApiError(requestError, ERROR_FALLBACK))
       return null
     } finally {
       setProcessing(null)
@@ -145,7 +145,7 @@ export function WilayahMasterProvider({ children }: { children: ReactNode }) {
 
       return updated
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, ERROR_FALLBACK))
+      setError(notifyApiError(requestError, ERROR_FALLBACK))
       return null
     } finally {
       setProcessing(null)
@@ -163,7 +163,7 @@ export function WilayahMasterProvider({ children }: { children: ReactNode }) {
 
       return true
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, ERROR_FALLBACK))
+      setError(notifyApiError(requestError, ERROR_FALLBACK))
       return false
     } finally {
       setProcessing(null)
@@ -188,7 +188,7 @@ export function WilayahMasterProvider({ children }: { children: ReactNode }) {
 
       return created
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, ERROR_FALLBACK))
+      setError(notifyApiError(requestError, ERROR_FALLBACK))
       return null
     } finally {
       setProcessing(null)
@@ -211,7 +211,7 @@ export function WilayahMasterProvider({ children }: { children: ReactNode }) {
 
       return updated
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, ERROR_FALLBACK))
+      setError(notifyApiError(requestError, ERROR_FALLBACK))
       return null
     } finally {
       setProcessing(null)
@@ -229,7 +229,7 @@ export function WilayahMasterProvider({ children }: { children: ReactNode }) {
 
       return true
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, ERROR_FALLBACK))
+      setError(notifyApiError(requestError, ERROR_FALLBACK))
       return false
     } finally {
       setProcessing(null)
@@ -254,7 +254,7 @@ export function WilayahMasterProvider({ children }: { children: ReactNode }) {
 
       return created
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, ERROR_FALLBACK))
+      setError(notifyApiError(requestError, ERROR_FALLBACK))
       return null
     } finally {
       setProcessing(null)
@@ -277,7 +277,7 @@ export function WilayahMasterProvider({ children }: { children: ReactNode }) {
 
       return updated
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, ERROR_FALLBACK))
+      setError(notifyApiError(requestError, ERROR_FALLBACK))
       return null
     } finally {
       setProcessing(null)
@@ -295,7 +295,7 @@ export function WilayahMasterProvider({ children }: { children: ReactNode }) {
 
       return true
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, ERROR_FALLBACK))
+      setError(notifyApiError(requestError, ERROR_FALLBACK))
       return false
     } finally {
       setProcessing(null)

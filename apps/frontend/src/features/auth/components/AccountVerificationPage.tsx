@@ -14,7 +14,8 @@ import { useAuth } from '@/features/auth/contexts/AuthContext'
 import { CameraCapture } from '@/features/auth/components/CameraCapture'
 import { reapplyAccountRegistration } from '@/features/auth/api'
 import useNotifications from '@/features/notifikasi/hooks/useNotifications'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { notifyApiError } from '@/shared/lib/apiError'
+import { notifySuccess } from '@/shared/lib/toast'
 import type { AccountVerification } from '@/types'
 
 function formatDate(value: string | null) {
@@ -159,9 +160,10 @@ function ReapplyForm({ onDone }: { onDone: () => Promise<void> }) {
 
     try {
       await reapplyAccountRegistration(photo)
+      notifySuccess('Pengajuan ulang berhasil dikirim. Tunggu verifikasi petugas wilayah.')
       await onDone()
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Pengajuan ulang gagal. Silakan coba lagi.'))
+      setError(notifyApiError(requestError, 'Pengajuan ulang gagal. Silakan coba lagi.'))
     } finally {
       setSubmitting(false)
     }

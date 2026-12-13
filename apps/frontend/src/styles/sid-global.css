@@ -276,6 +276,30 @@
   cursor: pointer;
 }
 
+/* Pilihan yang sudah terisi/terpakai (SelectOptions): dikumpulkan di grup
+   bawah berjudul merah, baris merah muda bercetak miring. Hanya browser yang
+   menggambar daftarnya sendiri (Chrome, Edge, Firefox desktop) memakai warna
+   ini; picker ponsel dan macOS tetap menampilkan judul grup dan pilihan yang
+   diburamkan. */
+select optgroup.sid-optgroup-taken {
+  color: var(--sid-danger);
+  font-style: normal;
+  font-weight: 700;
+}
+
+select option.sid-option-taken {
+  color: var(--sid-danger-hover);
+  background-color: var(--sid-danger-soft);
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* Kartu kaca gelap (color-scheme: dark): judul grup dibuat lebih terang agar
+   terbaca di daftar pilihan yang gelap. */
+.sid-login--photo select optgroup.sid-optgroup-taken {
+  color: #ffb4ab;
+}
+
 /* =========================================================
    SEARCH INPUT
    ========================================================= */
@@ -24858,11 +24882,13 @@ button.sid-operator-profile {
   gap: 0.35rem;
 }
 
-/* Toast sukses (ToastHost): kanan bawah, di atas modal dan dialog. */
+/* Toast sukses (ToastHost): kanan bawah, di atas modal dan dialog. Saat
+   banner koneksi tampil (ConnectionBanner), toast naik setinggi banner lewat
+   --sid-connection-offset. */
 .sid-toast-region {
   position: fixed;
   right: 1rem;
-  bottom: 1rem;
+  bottom: calc(1rem + var(--sid-connection-offset, 0px));
   z-index: 1200;
   display: flex;
   flex-direction: column;
@@ -24965,7 +24991,7 @@ button.sid-operator-profile {
   .sid-toast-region {
     right: 0.75rem;
     left: 0.75rem;
-    bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    bottom: calc(0.75rem + env(safe-area-inset-bottom) + var(--sid-connection-offset, 0px));
     align-items: stretch;
   }
 

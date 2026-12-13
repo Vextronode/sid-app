@@ -1,20 +1,22 @@
 // ==========================================
 // realtimeSignals.ts
 // Sinyal realtime untuk halaman yang memuat datanya sendiri (useState, bukan
-// React Query): antrean pengajuan data penduduk, aktivasi akun, dan ganti
-// foto profil. RealtimeBridge meneruskan event Reverb ke sini; halaman
-// mendengarkan lewat useRealtimeSignal lalu mengambil ulang daftarnya.
+// React Query): antrean pengajuan data penduduk, aktivasi akun, ganti foto
+// profil, dan menu Pengumuman. RealtimeBridge meneruskan event Reverb ke
+// sini; halaman mendengarkan lewat useRealtimeSignal lalu mengambil ulang
+// daftarnya.
 // ==========================================
 
 import { useEffect, useRef } from 'react'
 
 export type RealtimeSignal =
-  'citizen-data-submissions' | 'account-registrations' | 'profile-photo-requests'
+  'citizen-data-submissions' | 'account-registrations' | 'profile-photo-requests' | 'announcements'
 
 export const ALL_REALTIME_SIGNALS: readonly RealtimeSignal[] = [
   'citizen-data-submissions',
   'account-registrations',
   'profile-photo-requests',
+  'announcements',
 ]
 
 // Satu keputusan bisa menyimpan baris beberapa kali; sinyal yang berdekatan

@@ -9,7 +9,8 @@ class LetterAttachmentResource extends JsonResource
 {
     /**
      * Path penyimpanan tidak pernah dikirim; berkas dibuka lewat `url`
-     * yang memeriksa hak lihat surat.
+     * yang memeriksa hak lihat surat (dokumen CPMI: juga pembaca Data CPMI,
+     * lihat LetterPolicy::viewAttachment).
      *
      * @return array<string, mixed>
      */

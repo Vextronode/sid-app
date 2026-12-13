@@ -3,7 +3,7 @@ import type { ChangeEvent, MouseEvent } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAuth } from '@/features/auth/contexts/AuthContext'
-import { getApiErrorMessage, apiErrorBody } from '@/shared/lib/apiError'
+import { apiErrorBody, notifyApiError } from '@/shared/lib/apiError'
 import type { LetterType, Occupation } from '@/types'
 import type {
   ApplicantFamilyMember,
@@ -22,6 +22,7 @@ import { getFamilyMembers, getVillageAreas } from '../api/letterExtrasApi'
 import { getOccupations } from '@/features/pekerjaan/api'
 import { getMigrantWorkerPrefill, MIGRANT_WORKER_LETTER_CODE } from '@/features/data-cpmi/api'
 import { GuardianRelationHint } from '@/features/data-cpmi/components/GuardianRelationHint'
+import { SelectOptions } from '@/components/ui/SelectOptions'
 
 import { useSubmitSurat } from '../hooks/useSubmitSurat'
 
@@ -304,7 +305,7 @@ export function DynamicSuratForm({
     } catch (error) {
       console.error(error)
 
-      setSubmitError(getApiErrorMessage(error, 'Gagal mengirim surat.'))
+      setSubmitError(notifyApiError(error, 'Gagal mengirim surat.'))
       // Galat isian dari server (mis. urutan tanggal) juga tampil di isiannya.
       Object.entries(apiErrorBody(error)?.errors ?? {}).forEach(([key, messages]) => {
         const name = key.startsWith('payload.') ? key.slice('payload.'.length) : null
@@ -577,23 +578,24 @@ export function DynamicSuratForm({
                     className={`sid-select ${fieldError ? 'sid-input-error' : ''}`}
                   >
                     <option value="">Pilih...</option>
-                    {roleOptions(field, familyMembers, watchedFormData)
-                      // Pilihan bersyarat (mis. Suami/Istri sesuai data pemohon).
-                      .filter((option) =>
-                        matchesCondition(option.visible_when, watchedFormData ?? {}),
-                      )
-                      .filter(
-                        (option) =>
-                          !(
-                            option.value === 'kepala_keluarga' &&
-                            headTakenBy(field.name, config.fields, watchedFormData)
-                          ),
-                      )
-                      .map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label ?? option.value}
-                        </option>
-                      ))}
+                    {/* Pilihan bersyarat (mis. Suami/Istri sesuai data pemohon);
+                        Kepala Keluarga yang sudah dipilih di baris repeater
+                        one_head ditandai di bawah daftar. */}
+                    <SelectOptions
+                      takenLabel="Sudah dipilih"
+                      choices={roleOptions(field, familyMembers, watchedFormData)
+                        .filter((option) =>
+                          matchesCondition(option.visible_when, watchedFormData ?? {}),
+                        )
+                        .map((option) => ({
+                          value: option.value,
+                          label: option.label ?? option.value,
+                          takenNote:
+                            option.value === 'kepala_keluarga'
+                              ? headTakenBy(field.name, config.fields, watchedFormData)
+                              : undefined,
+                        }))}
+                    />
                   </select>
                 )}
 
@@ -619,6 +621,9 @@ export function DynamicSuratForm({
                     errors={errors}
                     catalogs={{ familyMembers, occupations }}
                     answers={watchedFormData}
+                    headWithLabel={
+                      config.fields.find((other) => other.name === field.oneHead?.with)?.label
+                    }
                   />
                 )}
 

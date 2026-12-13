@@ -3,10 +3,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 
 import { useAuth } from '@/features/auth/contexts/AuthContext'
+import { invalidatePublicVillageInfo } from '@/features/info-desa/usePublicVillageInfo'
 import { queryKeys } from '@/shared/lib/queryKeys'
 import {
   LETTER_SIGNAL_DEBOUNCE_MS,
   PUBLIC_ALERT_REFRESH_JITTER_MS,
+  PUBLIC_ANNOUNCEMENT_REFRESH_JITTER_MS,
   REALTIME_EVENTS,
   WEB_PUSH_SIGNAL_DEBOUNCE_MS,
   realtimeChannels,
@@ -72,6 +74,8 @@ const createSubscriberRefresh = (queryClient: QueryClient) =>
  * Query, lalu data diambil ulang lewat REST seperti biasa.
  *
  * - `disaster-alerts` (publik): selalu, termasuk pengunjung tanpa login.
+ * - `announcements` (publik): selalu. Bar pengumuman yang sedang tampil
+ *   dimuat ulang (tersebar acak), menu Pengumuman milik Staf lewat sinyal.
  * - Channel akun: selama ada sesi login (akun aktif, tidak wajib ganti
  *   kata sandi; selain itu ditolak backend). Warga juga menerima perubahan
  *   suratnya dari sini.
@@ -84,6 +88,9 @@ const createSubscriberRefresh = (queryClient: QueryClient) =>
  *   ulang (akun disetujui/diblokir, foto profil baru) dan statusnya dimuat ulang.
  * - `web-push-subscribers.staff` (Staf): perangkat berlangganan, berhenti,
  *   atau berganti status; daftar Pelanggan Notifikasi diinvalidasi.
+ * - Akses akun berubah (dinonaktifkan, berganti peran, wajib ganti kata
+ *   sandi) lewat channel akun: sesi diperiksa ulang, jadi akun nonaktif
+ *   langsung keluar dan peran baru langsung memakai menunya.
  * Channel private ditinggalkan saat logout atau akun berganti.
  */
 export function RealtimeBridge() {
@@ -110,6 +117,7 @@ export function RealtimeBridge() {
       onRealtimeReconnect(() => {
         void queryClient.invalidateQueries({ predicate: (query) => query.meta?.realtime === true })
         ALL_REALTIME_SIGNALS.forEach(emitRealtimeSignal)
+        invalidatePublicVillageInfo()
       }),
     [queryClient],
   )
@@ -140,6 +148,31 @@ export function RealtimeBridge() {
   }, [queryClient])
 
   useEffect(() => {
+    const timers = new Set<ReturnType<typeof setTimeout>>()
+
+    const unsubscribe = subscribeRealtime(
+      ['announcements'],
+      { type: 'public', name: realtimeChannels.announcements },
+      {
+        [REALTIME_EVENTS.announcementChanged]: () => {
+          emitRealtimeSignal('announcements')
+
+          const timer = setTimeout(() => {
+            timers.delete(timer)
+            invalidatePublicVillageInfo()
+          }, Math.random() * PUBLIC_ANNOUNCEMENT_REFRESH_JITTER_MS)
+          timers.add(timer)
+        },
+      },
+    )
+
+    return () => {
+      unsubscribe()
+      timers.forEach((timer) => clearTimeout(timer))
+    }
+  }, [])
+
+  useEffect(() => {
     if (!userId) return undefined
 
     return subscribeRealtime(
@@ -149,6 +182,7 @@ export function RealtimeBridge() {
         [REALTIME_EVENTS.notificationCreated]: () => {
           void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all })
         },
+        [REALTIME_EVENTS.accountChanged]: () => void revalidateUser(),
         [REALTIME_EVENTS.letterChanged]: letterRefresh.run,
         // Permintaan milik akun ini (aktivasi, ganti foto) diputuskan.
         [REALTIME_EVENTS.accountRegistrationChanged]: () => {

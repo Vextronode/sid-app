@@ -26,7 +26,7 @@ import { notifySuccess } from '@/shared/lib/toast'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { isFormDirty } from '@/shared/lib/isFormDirty'
 import { todayDate as today } from '@/shared/lib/localDate'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 import type {
   AddOrgMemberPayload,
   EndOrgMemberPayload,
@@ -886,7 +886,7 @@ export default function OrganisasiManager({ title, subtitle, orgTypes }: Organis
       closeModal()
       notifySuccess(successMessage)
     } catch (err) {
-      const message = getApiErrorMessage(err, fallback)
+      const message = notifyApiError(err, fallback)
       if (modal) setFormError(message)
       else setActionError(message)
     } finally {

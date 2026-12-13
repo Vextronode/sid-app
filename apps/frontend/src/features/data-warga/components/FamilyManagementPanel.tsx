@@ -29,7 +29,7 @@ import { confirmDialog } from '@/shared/lib/dialog'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { isFormDirty } from '@/shared/lib/isFormDirty'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage, apiErrorStatus } from '@/shared/lib/apiError'
+import { apiErrorStatus, notifyApiError } from '@/shared/lib/apiError'
 import { RevealableValue } from '@/components/ui/RevealableValue'
 import { revealFamilyNumber } from '@/shared/lib/identityApi'
 import type { StatusTone } from '@/components/ui/StatusPill'
@@ -175,7 +175,7 @@ export default function FamilyManagementPanel({
   })
 
   const showError = (err: unknown) => {
-    setMessage(getApiErrorMessage(err, 'Permintaan gagal. Silakan coba lagi.'))
+    setMessage(notifyApiError(err, 'Permintaan gagal. Silakan coba lagi.'))
   }
 
   const openCreate = () => {

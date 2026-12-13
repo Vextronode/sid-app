@@ -338,7 +338,7 @@ Tanpa realtime, browser menanyakan data berkala ke server (polling): jumlah noti
 - Bila salah satunya mati, aplikasi tetap jalan: polling kembali ke interval di atas. Selama WebSocket tersambung, polling hanya berjalan tiap 5 menit sebagai jaring pengaman.
 - Dengan `QUEUE_CONNECTION=sync`, sinyal dikirim di dalam request. Bila `reverb:start` tidak jalan, aksi (mis. menyetujui surat) tetap berhasil; galat pengirimannya hanya dicatat di `storage/logs/laravel.log`.
 - Frontend tidak perlu env tambahan; alamat dan key Reverb dibaca dari `GET /api/realtime/config`.
-- Cek cepat: buka DevTools → Network → filter **WS**. Harus ada koneksi ke `127.0.0.1:8080/app/...` berstatus 101, dan pesan `notification.created` / `letter.changed` / `disaster-alerts.changed` muncul saat ada perubahan. `php artisan reverb:start --debug` menampilkan koneksi dan pesan di terminal.
+- Cek cepat: buka DevTools → Network → filter **WS**. Harus ada koneksi ke `127.0.0.1:8080/app/...` berstatus 101, dan pesan `notification.created` / `letter.changed` / `disaster-alerts.changed` / `announcement.changed` / `account.changed` muncul saat ada perubahan. `php artisan reverb:start --debug` menampilkan koneksi dan pesan di terminal.
 
 ### Notifikasi Web Push (opsional)
 

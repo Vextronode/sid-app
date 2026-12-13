@@ -4,7 +4,7 @@
 | Atribut Dokumen | Keterangan |
 |---|---|
 | Kode Dokumen | SID-ARCH-SYS-001 |
-| Status | Berlaku (Aktif) - Versi 1.7 (diselaraskan ke source 2026-12-05) |
+| Status | Berlaku (Aktif) - Versi 1.9 (diselaraskan ke source 2026-12-13) |
 | Nama Aplikasi | SIDUTama (nama desa dan identitasnya diambil dari data `villages`, bukan di-hardcode) |
 | Kode Proyek | SID |
 | Audiens | Seluruh developer, Reviewer, Tech Lead, QA Coordinator, kontributor baru |
@@ -67,7 +67,7 @@ Aplikasi pihak ketiga memanggil `/api/integrations/v1` dari server-nya dengan be
 
 Aplikasi pihak ketiga (Cimart, SIGAP) memanggil `sid-api` lewat `/api/integrations/v1` dengan bearer token client. Antrean (`sid_worker`) mengirim Web Push, notifikasi peringatan SIGAP, dan event broadcast realtime ke Reverb; scheduler (`sid_scheduler`) menjalankan pengingat approval, pengingat masa berlaku surat, dan pembersihan pengumuman/peringatan.
 
-**Realtime.** Reverb (`sid_reverb`) meneruskan sinyal `{ type, id }` lewat WebSocket: notifikasi baru, perubahan surat, dan perubahan peringatan bencana. Browser lalu mengambil ulang data lewat REST seperti biasa. Realtime bersifat opsional: bila Reverb, worker, atau proxy WebSocket bermasalah, frontend kembali ke polling (30–60 detik) tanpa ada fitur yang rusak. Detail: `SID-ARCH-BE-001` 7.1, `SID-ARCH-FE-001` 6.10.
+**Realtime.** Reverb (`sid_reverb`) meneruskan sinyal `{ type, id }` lewat WebSocket: notifikasi baru, perubahan surat, peringatan bencana, pengumuman beranda, antrean pengajuan dan permintaan akun, pelanggan notifikasi, serta perubahan akses akun (dinonaktifkan atau berganti peran, sehingga layar pemiliknya langsung keluar atau memakai menu barunya). Browser lalu mengambil ulang data lewat REST seperti biasa. Realtime bersifat opsional: bila Reverb, worker, atau proxy WebSocket bermasalah, frontend kembali ke polling (30–60 detik) tanpa ada fitur yang rusak. Detail: `SID-ARCH-BE-001` 7.1, `SID-ARCH-FE-001` 6.10.
 
 Autentikasi Frontend–Backend: Laravel Sanctum SPA cookie (HttpOnly) + XSRF token. Detail di `SID-ARCH-FE-001` dan `SID-ARCH-BE-001`.
 
@@ -81,7 +81,7 @@ Tier hanyalah label navigasi/guard frontend di atas `users.role` (9 nilai).
 |---|---|---|---|
 | 1 | Superadmin | *(belum ada)* | Tidak diimplementasikan |
 | 2 | Admin Desa / Eksekutif | `staf_sid`, `kepala_desa`, `sekretaris_desa` | Staf SIDUTama (`staf_sid`, tampil "Staf {nama aplikasi}", satu per desa, diganti lewat rotasi) = operator penuh desanya (CMS, kependudukan, jabatan, konfigurasi, semua surat). Kades/Sekdes = approver final tanpa akses CMS, membaca Data Penduduk & KK, Data Usaha Warga, dan Data CPMI seluruh desa |
-| 3 | Staff Desa | `kasi_pemerintahan`, `kaur_tu_umum` | Notifikasi & akses surat selesai sesuai `assigned_role`, menerapkan aksi data, membaca daftar warga; bukan approver. Kasi Pemerintahan memegang Layanan Kependudukan (F01–F11 dan A11 Ahli Waris: verifikasi hasil Disdukcapil lalu Terapkan; membaca Data CPMI) dan mengelola Data Penduduk & KK, termasuk memeriksa Pengajuan Data penduduk bersama Staf SIDUTama; Kaur TU & Umum memegang Persuratan Desa (A01–A10, A12, A13; membaca Data Usaha Warga dari A01). Kasi Pelayanan adalah jabatan tanpa akun |
+| 3 | Staff Desa | `kasi_pemerintahan`, `kaur_tu_umum` | Notifikasi & akses surat selesai sesuai `assigned_role`, menerapkan aksi data, membaca daftar warga, Data Usaha Warga, dan Data CPMI seluruh desa; bukan approver. Kasi Pemerintahan memegang Layanan Kependudukan (F01–F11 dan A11 Ahli Waris: verifikasi hasil Disdukcapil lalu Terapkan) dan mengelola Data Penduduk & KK, termasuk memeriksa Pengajuan Data penduduk bersama Staf SIDUTama; Kaur TU & Umum memegang Persuratan Desa (A01–A10, A12, A13). Kasi Pelayanan adalah jabatan tanpa akun |
 | 4 | RT/RW/Kadus | `rt`, `rw`, `kadus` | RT approver wilayah; RW & Kadus hanya FYI read-only. Ketiganya memutus aktivasi akun dan ganti foto warga di wilayahnya sesuai jenjang (menu Manajemen Akun). Ketiganya membaca Data Penduduk & KK, Data Usaha Warga, dan Data CPMI di wilayahnya (RT: RT-nya; RW: RT di RW-nya; Kadus: RW/RT di dusunnya) |
 | 5 | Warga | `warga` | Daftar akun (langsung masuk dengan akses terbatas, akses penuh setelah disetujui petugas wilayah; belum terdata = Pengajuan Data lebih dulu), ajukan surat, setujui/tolak permintaan saksi, unduh surat sendiri setelah terbit (ambil surat ber-TTD & stempel basah di kantor desa), minta ganti foto profil, lihat Usaha Saya dan Data CPMI Saya di Profil |
 
@@ -124,6 +124,8 @@ Lokasi hosting staging/produksi (kampus/desa) **tidak diverifikasi** dari source
 | 1.1 | - | Tier vs role, terminologi pipeline, koreksi Non-NIK, CMS eksklusif Staf SIDUTama |
 | 1.2 | 2026-10-06 | Sosio-ekonomi KK dan pekerjaan baku per desa |
 | 1.3 | 2026-10-16 | Kategori surat dihapus; jenis surat data-driven, TTD pihak terkait, snapshot, aksi data; Web Push; identitas desa dari DB & halaman publik; topologi Docker/VPS; kotak "Endpoint Verifikasi QR" dihapus dari diagram komponen karena tidak ada di source |
+| 1.9 | 2026-12-13 | Kasi Pemerintahan dan Kaur TU & Umum membaca Data Usaha Warga dan Data CPMI seluruh desa (cakupan Data Penduduk, lepas dari `assigned_role`) |
+| 1.8 | 2026-12-12 | Realtime pengumuman beranda (channel publik `announcements`) dan perubahan akses akun (`account.changed` ke channel akun) |
 | 1.7 | 2026-12-05 | Akses terbatas pendaftar online dan notifikasi keputusan; Pengajuan Data penduduk publik; Data Usaha Warga dan Data CPMI untuk RT/RW/Kadus (wilayahnya) dan Kades/Sekdes; penyaring kata kasar dan emoji |
 | 1.6 | 2026-11-21 | Realtime Laravel Reverb: komponen `sid_reverb` dan jalur WebSocket `/app/` di diagram, topologi Docker dan development, polling jadi cadangan |
 | 1.5 | 2026-11-19 | F11 Pendataan CPMI (layanan tanpa surat) dan Data CPMI; Data Usaha Warga; pilihan kertas A4/F4; aktivasi akun dan ganti foto berjenjang wilayah; lupa sandi tanpa email; pelanggan notifikasi; 2.5 integrasi pihak ketiga (Cimart, SIGAP); pembagian Persuratan Desa/Layanan Kependudukan per Kasi/Kaur dikoreksi |

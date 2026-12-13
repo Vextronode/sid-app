@@ -140,12 +140,19 @@ MigrantWorkerDetail:
         employer_contact: { type: string, nullable: true }
         agency_contact: { type: string, nullable: true }
         salary_facilities: { type: string, nullable: true }
+        can_view_letter:
+          type: boolean
+          description: |
+            Pembaca boleh membuka pengajuan F11-nya (`LetterPolicy::view`, mis. petugas
+            F11 atau Kades/Sekdes). Dokumen di bawah tetap terbuka untuk semua pembaca
+            Data CPMI ini.
         documents:
           type: array
           description: |
             Lampiran isian (kind `field`) pengajuannya: `pas_foto`, `scan_ktp`, `scan_kk`,
             `scan_akta_lahir`, `scan_ijazah`, `scan_paspor`, `scan_izin_keluarga`,
             `scan_perjanjian_kerja`, `scan_surat_sehat`, `scan_bpjs_tk`. `url` dibuka lewat
-            `GET /letters/{letter}/attachments/{attachment}` (hak lihat surat).
+            `GET /letters/{letter}/attachments/{attachment}` (hak lihat surat, atau hak
+            lihat Data CPMI ini).
           items:
             $ref: '../letters/letters.yaml#/LetterAttachment'

@@ -28,6 +28,9 @@ export default defineConfig(({ mode }) => {
           'assets/icons/icon-192.png',
           'assets/icons/icon-512.png',
           'assets/icons/icon-512-maskable.png',
+          // Logo di halaman galat mandiri (offline, server mati): harus ada
+          // di cache walau halaman masuk belum pernah dibuka.
+          'assets/image/Logo-SID-mark.webp',
         ],
 
         manifest: {

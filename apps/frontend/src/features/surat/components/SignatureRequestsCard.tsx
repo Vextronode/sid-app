@@ -14,7 +14,7 @@ import {
 import type { SignatureBlock, SignatureRequest } from '../api/signatureApi'
 import { confirmDialog } from '@/shared/lib/dialog'
 import { notifySuccess } from '@/shared/lib/toast'
-import { getApiErrorMessage } from '@/shared/lib/apiError'
+import { getApiErrorMessage, notifyApiError } from '@/shared/lib/apiError'
 
 // Saksi, atau pihak terkait yang diminta persetujuannya (mis. kepala KK tujuan).
 const isWitness = (request: SignatureRequest) => request.slot_label.startsWith('Saksi')
@@ -82,7 +82,7 @@ export function SignatureRequestsCard() {
 
       return true
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Aksi gagal diproses.'))
+      setError(notifyApiError(requestError, 'Aksi gagal diproses.'))
 
       return false
     } finally {
